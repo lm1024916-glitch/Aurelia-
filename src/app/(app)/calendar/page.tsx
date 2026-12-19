@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   CalendarPlus,
@@ -43,6 +43,15 @@ export default function CalendarPage() {
   const [drawerDate, setDrawerDate] = useState<string | null>(null);
   const [draggedTaskId, setDraggedTaskId] = useState<number | null>(null);
   const [dropHighlight, setDropHighlight] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!drawerDate) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerDate(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerDate]);
 
   const cursorObj = useMemo(() => parseDateKey(cursorDate), [cursorDate]);
 
@@ -491,9 +500,10 @@ export default function CalendarPage() {
                                   2,
                                   "0"
                                 )}:00`;
-                                const endStr = `${String(
-                                  Math.min(23, h + 1)
-                                ).padStart(2, "0")}:00`;
+                                const endStr =
+                                  h >= 23
+                                    ? "23:45"
+                                    : `${String(h + 1).padStart(2, "0")}:00`;
                                 openQuickAdd({
                                   scheduled_date: colDate,
                                   start_time: startStr,

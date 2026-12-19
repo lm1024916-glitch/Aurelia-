@@ -1,3 +1,4 @@
+import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { resolveThemeId } from "@/lib/themes";
 import type {
@@ -19,6 +20,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   announcement_text: "",
   announcement_tone: "warm",
   feature_not_to_do: true,
+  feature_goals_habits: true,
   feature_pro_themes: true,
   feature_signups_enabled: true,
   waitlist_mode: false,
@@ -40,6 +42,7 @@ function mapSettingsRow(row: Record<string, unknown> | null): AppSettings {
       ? row.announcement_tone
       : "warm") as AnnouncementTone,
     feature_not_to_do: row.feature_not_to_do !== false,
+    feature_goals_habits: row.feature_goals_habits !== false,
     feature_pro_themes: row.feature_pro_themes !== false,
     feature_signups_enabled: row.feature_signups_enabled !== false,
     waitlist_mode: Boolean(row.waitlist_mode),
@@ -67,6 +70,9 @@ function mapUserRow(row: Record<string, unknown>): UserProfile {
 }
 
 export async function getPublicSettings(): Promise<AppSettings> {
+  if (!getSupabasePublicEnv()) {
+    return DEFAULT_APP_SETTINGS;
+  }
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_settings")
@@ -100,6 +106,15 @@ export function checkSuperAdminMatch(
 }
 
 export async function getServerAppContext(): Promise<ServerAppContext> {
+  if (!getSupabasePublicEnv()) {
+    return {
+      userId: null,
+      email: null,
+      profile: null,
+      settings: DEFAULT_APP_SETTINGS,
+      isSuperAdmin: false,
+    };
+  }
   const supabase = await createClient();
   const [{ data: claimsData }, { data: settingsData }] = await Promise.all([
     supabase.auth.getClaims(),

@@ -9,16 +9,19 @@ import {
   CalendarDays,
   Check,
   Clock,
+  Compass,
   Flame,
   History,
   Palette,
   Sparkles,
   Sun,
+  Trees,
 } from "lucide-react";
+import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { THEME_PRESETS } from "@/lib/themes";
 import type { AppSettings, ThemeId } from "@/types/aurelia";
 
-type PreviewTab = "today" | "calendar" | "leftout" | "boundaries";
+type PreviewTab = "today" | "calendar" | "goals" | "leftout" | "boundaries";
 
 export function LandingShowcase({ settings }: { settings: AppSettings }) {
   const [previewTheme, setPreviewTheme] = useState<ThemeId>(
@@ -62,6 +65,16 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
     { id: 1, text: "No doomscrolling before 10:00 AM", streak: 14, kept: true },
     { id: 2, text: "Decline unscheduled morning calls", streak: 9, kept: true },
     { id: 3, text: "No screens after 10:30 PM", streak: 6, kept: false },
+  ]);
+
+  const [demoSteps, setDemoSteps] = useState([
+    { id: 1, text: "Define Q1 calm weekly cadence", done: true },
+    { id: 2, text: "Block 90m Tuesday & Thursday deep focus", done: true },
+    { id: 3, text: "Ship milestone 1 before Feb 2027", done: false },
+  ]);
+  const [demoHabits, setDemoHabits] = useState([
+    { id: 1, text: "20m Morning Walk", done: true },
+    { id: 2, text: "Read 15 Pages", done: false },
   ]);
 
   useEffect(() => {
@@ -145,9 +158,9 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
             transition={{ duration: 0.5, delay: 0.12 }}
             className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg"
           >
-            {settings.app_title} unites an editorial calendar, chronological
-            daily focus, guilt-free missed task rollover, and a dedicated
-            Not-To-Do boundary list in one tactile workspace.
+            {settings.app_title} unites an editorial calendar, natural-language
+            scheduling, 2027 goals &amp; daily habits, guilt-free rollover, and
+            a calm Forest consistency layer on one serene canvas.
           </motion.p>
 
           <motion.div
@@ -216,6 +229,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
                 [
                   ["today", "Today's Focus", Sun],
                   ["calendar", "Calendar Grid", CalendarDays],
+                  ["goals", "2027 Goals & Forest", Compass],
                   ["leftout", "Left-Out Rollover", History],
                   ["boundaries", "Not-To-Do List", Ban],
                 ] as [
@@ -375,6 +389,108 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               </motion.div>
             )}
 
+            {activeTab === "goals" && (
+              <motion.div
+                key="goals-preview"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="grid grid-cols-1 gap-5 rounded-2xl bg-[var(--bg-canvas)]/60 p-4 sm:p-6 lg:grid-cols-3"
+              >
+                <div className="space-y-3 lg:col-span-2">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-secondary)]">
+                      2027 North Star Goal &amp; Daily Habits
+                    </p>
+                    <h3 className="font-editorial text-2xl text-[var(--text-primary)]">
+                      Build my calm creative studio in 2027
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {demoSteps.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() =>
+                          setDemoSteps((prev) =>
+                            prev.map((item) =>
+                              item.id === s.id
+                                ? { ...item, done: !item.done }
+                                : item
+                            )
+                          )
+                        }
+                        className="flex w-full items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-left text-sm"
+                      >
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                            s.done
+                              ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                              : "border-[var(--border-strong)]"
+                          }`}
+                        >
+                          {s.done && <Check className="h-3 w-3 stroke-[3]" />}
+                        </span>
+                        <span
+                          className={
+                            s.done
+                              ? "text-[var(--text-muted)] line-through"
+                              : "text-[var(--text-primary)]"
+                          }
+                        >
+                          {s.text}
+                        </span>
+                      </button>
+                    ))}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {demoHabits.map((h) => (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() =>
+                            setDemoHabits((prev) =>
+                              prev.map((item) =>
+                                item.id === h.id
+                                  ? { ...item, done: !item.done }
+                                  : item
+                              )
+                            )
+                          }
+                          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                            h.done
+                              ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)]/15 text-[var(--accent-secondary)]"
+                              : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          <Check className="h-3 w-3" />
+                          {h.text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-center">
+                  <ForestTreeArtwork
+                    stage={
+                      demoSteps.filter((s) => s.done).length +
+                        demoHabits.filter((h) => h.done).length >=
+                      4
+                        ? 4
+                        : 3
+                    }
+                    species="sakura"
+                    size={96}
+                  />
+                  <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-secondary)]">
+                    <Trees className="h-3.5 w-3.5" /> Forest Grove Active
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                    Toggle steps &amp; habits to watch your tree bloom
+                  </p>
+                </div>
+              </motion.div>
+            )}
+
             {activeTab === "leftout" && (
               <motion.div
                 key="leftout-preview"
@@ -490,10 +606,10 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
 
               <ul className="mt-6 space-y-2.5 text-sm text-[var(--text-secondary)]">
                 {[
-                  "Today's Focus chronological timeline",
+                  "Today's Focus & natural-language scheduling",
                   "Month, Week & Day calendar views",
-                  "Left-Out missed task rollover tracker",
-                  "Not-To-Do daily boundaries & streaks",
+                  "2027 North Star goals, habits & Forest rewards",
+                  "Left-Out rollover & Not-To-Do boundaries",
                   "Warm Linen & Minimalist Snow themes",
                 ].map((f) => (
                   <li key={f} className="flex items-center gap-2.5">

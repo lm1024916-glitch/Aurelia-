@@ -13,15 +13,20 @@ export function AuthClient({
   nextPath = "/today",
   initialError = "",
   googleEnabled = false,
+  envConfigured = true,
 }: {
   settings: AppSettings;
   initialMode?: "login" | "signup";
   nextPath?: string;
   initialError?: string;
   googleEnabled?: boolean;
+  envConfigured?: boolean;
 }) {
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(
+    () => (envConfigured ? createClient() : null),
+    [envConfigured]
+  );
 
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [fullName, setFullName] = useState("");
@@ -37,6 +42,12 @@ export function AuthClient({
 
   const handleGoogleSignIn = async () => {
     setErrorMsg("");
+    if (!supabase) {
+      setErrorMsg(
+        "Supabase environment variables are not configured on this deployment yet."
+      );
+      return;
+    }
     if (!googleEnabled) {
       setErrorMsg(
         "Google OAuth is not enabled in your Supabase project yet. Enable Google under Authentication → Providers in Supabase (and add http://localhost:3000/auth/callback to Redirect URLs), or sign in / create your account with Email & Password below."
@@ -65,6 +76,12 @@ export function AuthClient({
     e.preventDefault();
     setErrorMsg("");
     setSuccessMsg("");
+    if (!supabase) {
+      setErrorMsg(
+        "Supabase environment variables are not configured on this deployment yet."
+      );
+      return;
+    }
     if (!email.trim()) {
       setErrorMsg("Please enter your email address.");
       return;
@@ -92,6 +109,12 @@ export function AuthClient({
     e.preventDefault();
     setErrorMsg("");
     setSuccessMsg("");
+    if (!supabase) {
+      setErrorMsg(
+        "Supabase environment variables are not configured on this deployment yet."
+      );
+      return;
+    }
     setLoading(true);
 
     if (mode === "login") {

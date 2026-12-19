@@ -44,6 +44,8 @@ interface AdminOverviewResponse {
     totalTasks: number;
     completedTasks: number;
     totalBoundaries: number;
+    totalGoals?: number;
+    totalHabits?: number;
     suspendedUsers: number;
     planDistribution: {
       free: number;
@@ -77,6 +79,7 @@ export function AdminConsoleClient() {
   const [announcementTone, setAnnouncementTone] =
     useState<AnnouncementTone>("warm");
   const [featureNotToDo, setFeatureNotToDo] = useState(true);
+  const [featureGoalsHabits, setFeatureGoalsHabits] = useState(true);
   const [featureProThemes, setFeatureProThemes] = useState(true);
   const [featureSignups, setFeatureSignups] = useState(true);
   const [waitlistMode, setWaitlistMode] = useState(false);
@@ -100,6 +103,7 @@ export function AdminConsoleClient() {
     setAnnouncementText(s.announcement_text);
     setAnnouncementTone(s.announcement_tone as AnnouncementTone);
     setFeatureNotToDo(s.feature_not_to_do);
+    setFeatureGoalsHabits(s.feature_goals_habits !== false);
     setFeatureProThemes(s.feature_pro_themes);
     setFeatureSignups(s.feature_signups_enabled);
     setWaitlistMode(s.waitlist_mode);
@@ -181,6 +185,7 @@ export function AdminConsoleClient() {
   const handleSaveGlobalControls = async (
     override?: Partial<{
       feature_not_to_do: boolean;
+      feature_goals_habits: boolean;
       feature_pro_themes: boolean;
       feature_signups_enabled: boolean;
       waitlist_mode: boolean;
@@ -197,6 +202,8 @@ export function AdminConsoleClient() {
       announcement_text: announcementText,
       announcement_tone: announcementTone,
       feature_not_to_do: override?.feature_not_to_do ?? featureNotToDo,
+      feature_goals_habits:
+        override?.feature_goals_habits ?? featureGoalsHabits,
       feature_pro_themes: override?.feature_pro_themes ?? featureProThemes,
       feature_signups_enabled:
         override?.feature_signups_enabled ?? featureSignups,
@@ -461,6 +468,15 @@ export function AdminConsoleClient() {
               onToggle={(val) => {
                 setFeatureNotToDo(val);
                 void handleSaveGlobalControls({ feature_not_to_do: val });
+              }}
+            />
+            <FeatureToggleRow
+              title="2027 Goals, Habits & Forest"
+              description="Show North Star goals, daily habits, and Forest consistency sanctuary."
+              checked={featureGoalsHabits}
+              onToggle={(val) => {
+                setFeatureGoalsHabits(val);
+                void handleSaveGlobalControls({ feature_goals_habits: val });
               }}
             />
             <FeatureToggleRow

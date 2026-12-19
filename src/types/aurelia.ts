@@ -18,6 +18,7 @@ export type ColorLabel =
   | "plum"
   | "slate";
 export type AnnouncementTone = "warm" | "info" | "alert";
+export type GoalStatus = "active" | "completed" | "archived";
 
 export interface ChecklistItem {
   id: string;
@@ -56,6 +57,7 @@ export interface TaskRecord {
   priority: TaskPriority;
   status: TaskStatus;
   is_milestone: boolean;
+  goal_step_id: number | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -92,10 +94,62 @@ export interface AppSettings {
   announcement_text: string;
   announcement_tone: AnnouncementTone;
   feature_not_to_do: boolean;
+  feature_goals_habits: boolean;
   feature_pro_themes: boolean;
   feature_signups_enabled: boolean;
   waitlist_mode: boolean;
   updated_at: string;
+}
+
+export interface GoalRecord {
+  id: number;
+  user_id: string;
+  title: string;
+  why_note: string;
+  target_year: number;
+  target_date: string | null;
+  category: string;
+  color_label: ColorLabel;
+  is_primary: boolean;
+  status: GoalStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GoalStepRecord {
+  id: number;
+  goal_id: number;
+  user_id: string;
+  title: string;
+  notes: string;
+  due_date: string | null;
+  position: number;
+  is_done: boolean;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HabitRecord {
+  id: number;
+  user_id: string;
+  title: string;
+  cue: string;
+  category: string;
+  color_label: ColorLabel;
+  target_per_week: number;
+  is_archived: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HabitLogRecord {
+  id: number;
+  habit_id: number;
+  user_id: string;
+  log_date: string;
+  completed: boolean;
+  created_at: string;
 }
 
 export interface WaitlistEntry {

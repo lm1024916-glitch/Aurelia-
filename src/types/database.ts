@@ -19,6 +19,7 @@ export type Database = {
           announcement_tone: string;
           app_title: string;
           default_theme: string;
+          feature_goals_habits: boolean;
           feature_not_to_do: boolean;
           feature_pro_themes: boolean;
           feature_signups_enabled: boolean;
@@ -33,6 +34,7 @@ export type Database = {
           announcement_tone?: string;
           app_title?: string;
           default_theme?: string;
+          feature_goals_habits?: boolean;
           feature_not_to_do?: boolean;
           feature_pro_themes?: boolean;
           feature_signups_enabled?: boolean;
@@ -47,6 +49,7 @@ export type Database = {
           announcement_tone?: string;
           app_title?: string;
           default_theme?: string;
+          feature_goals_habits?: boolean;
           feature_not_to_do?: boolean;
           feature_pro_themes?: boolean;
           feature_signups_enabled?: boolean;
@@ -56,6 +59,205 @@ export type Database = {
           waitlist_mode?: boolean;
         };
         Relationships: [];
+      };
+      goal_steps: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          due_date: string | null;
+          goal_id: number;
+          id: number;
+          is_done: boolean;
+          notes: string;
+          position: number;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          due_date?: string | null;
+          goal_id: number;
+          id?: never;
+          is_done?: boolean;
+          notes?: string;
+          position?: number;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          due_date?: string | null;
+          goal_id?: number;
+          id?: never;
+          is_done?: boolean;
+          notes?: string;
+          position?: number;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "goal_steps_goal_id_fkey";
+            columns: ["goal_id"];
+            isOneToOne: false;
+            referencedRelation: "goals";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "goal_steps_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      goals: {
+        Row: {
+          category: string;
+          color_label: string;
+          created_at: string;
+          id: number;
+          is_primary: boolean;
+          status: string;
+          target_date: string | null;
+          target_year: number;
+          title: string;
+          updated_at: string;
+          user_id: string;
+          why_note: string;
+        };
+        Insert: {
+          category?: string;
+          color_label?: string;
+          created_at?: string;
+          id?: never;
+          is_primary?: boolean;
+          status?: string;
+          target_date?: string | null;
+          target_year?: number;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+          why_note?: string;
+        };
+        Update: {
+          category?: string;
+          color_label?: string;
+          created_at?: string;
+          id?: never;
+          is_primary?: boolean;
+          status?: string;
+          target_date?: string | null;
+          target_year?: number;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+          why_note?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "goals_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      habit_logs: {
+        Row: {
+          completed: boolean;
+          created_at: string;
+          habit_id: number;
+          id: number;
+          log_date: string;
+          user_id: string;
+        };
+        Insert: {
+          completed?: boolean;
+          created_at?: string;
+          habit_id: number;
+          id?: never;
+          log_date?: string;
+          user_id: string;
+        };
+        Update: {
+          completed?: boolean;
+          created_at?: string;
+          habit_id?: number;
+          id?: never;
+          log_date?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "habit_logs_habit_id_fkey";
+            columns: ["habit_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "habit_logs_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      habits: {
+        Row: {
+          category: string;
+          color_label: string;
+          created_at: string;
+          cue: string;
+          id: number;
+          is_archived: boolean;
+          target_per_week: number;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          category?: string;
+          color_label?: string;
+          created_at?: string;
+          cue?: string;
+          id?: never;
+          is_archived?: boolean;
+          target_per_week?: number;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          category?: string;
+          color_label?: string;
+          created_at?: string;
+          cue?: string;
+          id?: never;
+          is_archived?: boolean;
+          target_per_week?: number;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "habits_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       not_to_do_items: {
         Row: {
@@ -155,6 +357,7 @@ export type Database = {
           content: string;
           created_at: string;
           end_time: string | null;
+          goal_step_id: number | null;
           id: number;
           is_milestone: boolean;
           priority: string;
@@ -173,6 +376,7 @@ export type Database = {
           content?: string;
           created_at?: string;
           end_time?: string | null;
+          goal_step_id?: number | null;
           id?: never;
           is_milestone?: boolean;
           priority?: string;
@@ -191,6 +395,7 @@ export type Database = {
           content?: string;
           created_at?: string;
           end_time?: string | null;
+          goal_step_id?: number | null;
           id?: never;
           is_milestone?: boolean;
           priority?: string;
@@ -202,6 +407,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "tasks_goal_step_id_fkey";
+            columns: ["goal_step_id"];
+            isOneToOne: false;
+            referencedRelation: "goal_steps";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "tasks_user_id_fkey";
             columns: ["user_id"];

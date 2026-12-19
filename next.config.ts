@@ -1,7 +1,28 @@
 import type { NextConfig } from "next";
 
+const resolvedSupabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+  process.env.SUPABASE_URL?.trim();
+
+const resolvedSupabaseKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY?.trim() ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+  process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ||
+  process.env.SUPABASE_PUBLISHABLE_DEFAULT_KEY?.trim() ||
+  process.env.SUPABASE_ANON_KEY?.trim();
+
 const nextConfig: NextConfig = {
+  devIndicators: false,
   allowedDevOrigins: ["*.trycloudflare.com", "10.101.152.105", "192.168.137.1"],
+  env: {
+    ...(resolvedSupabaseUrl
+      ? { NEXT_PUBLIC_SUPABASE_URL: resolvedSupabaseUrl }
+      : {}),
+    ...(resolvedSupabaseKey
+      ? { NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: resolvedSupabaseKey }
+      : {}),
+  },
   images: {
     remotePatterns: [
       {

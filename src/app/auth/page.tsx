@@ -1,15 +1,15 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getServerAppContext } from "@/lib/auth";
+import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { AuthClient } from "@/components/auth/AuthClient";
 
 async function checkGoogleProviderEnabled(): Promise<boolean> {
   try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) return false;
-    const res = await fetch(`${url}/auth/v1/settings`, {
-      headers: { apikey: key },
+    const env = getSupabasePublicEnv();
+    if (!env) return false;
+    const res = await fetch(`${env.url}/auth/v1/settings`, {
+      headers: { apikey: env.key },
       cache: "no-store",
     });
     if (!res.ok) return false;
@@ -47,12 +47,14 @@ export default async function AuthPage({
     sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//")
       ? sp.next
       : "/today";
-  const initialError =
-    sp.message
-      ? sp.message
-      : sp.error === "auth_callback_failed"
-      ? "Authentication link expired or cancelled. Please try signing in again."
-      : "";
+  const envConfigured = Boolean(getSupabasePublicEnv());
+  const initialError = !envConfigured
+    ? "Supabase environment variables are missing in this deployment. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in your hosting settings and redeploy."
+    : sp.message
+    ? sp.message
+    : sp.error === "auth_callback_failed"
+    ? "Authentication link expired or cancelled. Please try signing in again."
+    : "";
 
   return (
     <AuthClient
@@ -61,6 +63,7 @@ export default async function AuthPage({
       nextPath={nextPath}
       initialError={initialError}
       googleEnabled={googleEnabled}
+      envConfigured={envConfigured}
     />
   );
 }

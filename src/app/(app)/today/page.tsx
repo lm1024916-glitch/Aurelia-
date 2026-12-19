@@ -1,24 +1,35 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
   Ban,
   CalendarPlus,
+  Check,
   CheckCircle2,
   Clock,
+  Compass,
+  Flame,
+  Repeat,
   Sparkles,
+  Trees,
+  Wand2,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { TaskCard } from "@/components/tasks/TaskCard";
+import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import {
   formatEditorialDate,
+  formatShortDate,
+  formatTime,
   getDurationMinutes,
   getTimeGreeting,
   getTodayKey,
 } from "@/lib/date";
+import { isHabitDoneOnDate } from "@/lib/forest";
+import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 
 export default function TodayPage() {
   const {
@@ -27,9 +38,20 @@ export default function TodayPage() {
     tasks,
     boundaries,
     boundaryLogs,
+    goals,
+    goalSteps,
+    habits,
+    habitLogs,
+    forest,
     loadingData,
     openQuickAdd,
+    createTask,
+    toggleHabitDate,
+    toggleGoalStep,
   } = useAurelia();
+
+  const [naturalText, setNaturalText] = useState("");
+  const [creatingNatural, setCreatingNatural] = useState(false);
 
   const todayKey = getTodayKey();
   const firstName =
@@ -104,6 +126,49 @@ export default function TodayPage() {
 
   const timedTasks = todayTasks.filter((t) => Boolean(t.start_time));
   const anytimeTasks = todayTasks.filter((t) => !t.start_time);
+
+  const primaryGoal = useMemo(() => {
+    const active = goals.filter((g) => g.status === "active");
+    return active.find((g) => g.is_primary) ?? active[0] ?? null;
+  }, [goals]);
+
+  const primarySteps = useMemo(() => {
+    if (!primaryGoal) return [];
+    return goalSteps
+      .filter((s) => s.goal_id === primaryGoal.id)
+      .sort((a, b) => a.position - b.position || a.id - b.id);
+  }, [goalSteps, primaryGoal]);
+
+  const nextGoalStep = useMemo(
+    () => primarySteps.find((s) => !s.is_done) ?? null,
+    [primarySteps]
+  );
+
+  const parsedNatural = useMemo(() => {
+    if (!naturalText.trim()) return null;
+    return parseNaturalTaskInput(naturalText, todayKey);
+  }, [naturalText, todayKey]);
+
+  const handleNaturalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!parsedNatural || !parsedNatural.title.trim()) return;
+    setCreatingNatural(true);
+    const created = await createTask({
+      title: parsedNatural.title,
+      scheduled_date: parsedNatural.scheduledDate,
+      start_time: parsedNatural.startTime,
+      end_time: parsedNatural.endTime,
+      category: parsedNatural.category,
+      color_label: parsedNatural.colorLabel,
+      priority: parsedNatural.priority,
+      is_milestone: parsedNatural.isMilestone,
+      status: "scheduled",
+    });
+    setCreatingNatural(false);
+    if (created) {
+      setNaturalText("");
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -217,6 +282,59 @@ export default function TodayPage() {
         </div>
       </section>
 
+      {/* Natural Language Quick-Capture Bar */}
+      <section className="surface-card p-4 sm:p-5">
+        <form onSubmit={handleNaturalSubmit} className="space-y-2.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Wand2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--accent-primary)]" />
+              <input
+                type="text"
+                value={naturalText}
+                onChange={(e) => setNaturalText(e.target.value)}
+                placeholder="Type naturally: 'Deep focus on 2027 plan tomorrow at 9am for 90m #DeepFocus !high'"
+                className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!parsedNatural || creatingNatural}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-50"
+            >
+              {creatingNatural ? "Scheduling..." : "Instant Schedule"}
+            </button>
+          </div>
+
+          {parsedNatural && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                &ldquo;{parsedNatural.title}&rdquo;
+              </span>
+              <span className="tabular-time rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5">
+                {parsedNatural.scheduledDate === todayKey
+                  ? "Today"
+                  : formatShortDate(parsedNatural.scheduledDate)}
+              </span>
+              <span className="tabular-time rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5">
+                {parsedNatural.startTime
+                  ? `${formatTime(parsedNatural.startTime, profile.time_format)}${
+                      parsedNatural.endTime
+                        ? ` – ${formatTime(parsedNatural.endTime, profile.time_format)}`
+                        : ""
+                    }`
+                  : "Anytime"}
+              </span>
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5">
+                {parsedNatural.category}
+              </span>
+              <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 capitalize text-[var(--accent-primary)]">
+                {parsedNatural.priority}
+              </span>
+            </div>
+          )}
+        </form>
+      </section>
+
       {/* Chronological Schedule */}
       {loadingData ? (
         <div className="space-y-3">
@@ -260,7 +378,8 @@ export default function TodayPage() {
                   <Clock className="h-3.5 w-3.5" /> Chronological Timeline
                 </h2>
                 <span className="tabular-time text-xs text-[var(--text-muted)]">
-                  {timedTasks.length} blocks
+                  {timedTasks.length}{" "}
+                  {timedTasks.length === 1 ? "block" : "blocks"}
                 </span>
               </div>
               <div className="space-y-3">
@@ -278,7 +397,8 @@ export default function TodayPage() {
                   <CheckCircle2 className="h-3.5 w-3.5" /> Flexible & Anytime
                 </h2>
                 <span className="tabular-time text-xs text-[var(--text-muted)]">
-                  {anytimeTasks.length} items
+                  {anytimeTasks.length}{" "}
+                  {anytimeTasks.length === 1 ? "item" : "items"}
                 </span>
               </div>
               <div className="space-y-3">
@@ -289,6 +409,167 @@ export default function TodayPage() {
             </div>
           )}
         </div>
+      )}
+
+      {/* Calm Companion Row: Daily Habits + 2027 North Star & Living Forest */}
+      {settings.feature_goals_habits && (
+        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {/* Daily Habits Check-In */}
+          <div className="surface-card flex flex-col justify-between space-y-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                <Repeat className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+                Daily Habits
+              </h2>
+              <Link
+                href="/goals"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+              >
+                Manage <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+
+            {habits.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/35 p-4 text-xs text-[var(--text-secondary)]">
+                No daily habits yet.{" "}
+                <Link
+                  href="/goals"
+                  className="font-semibold text-[var(--accent-primary)] underline"
+                >
+                  Create your daily rituals
+                </Link>{" "}
+                to grow your Forest every day.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {habits.slice(0, 5).map((habit) => {
+                  const doneToday = isHabitDoneOnDate(
+                    habit.id,
+                    habitLogs,
+                    todayKey
+                  );
+                  return (
+                    <button
+                      key={habit.id}
+                      type="button"
+                      onClick={() => void toggleHabitDate(habit, todayKey)}
+                      className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-left transition hover:border-[var(--accent-secondary)]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-full border transition ${
+                            doneToday
+                              ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                              : "border-[var(--border-strong)]"
+                          }`}
+                        >
+                          {doneToday && <Check className="h-3 w-3 stroke-[3]" />}
+                        </span>
+                        <span
+                          className={`text-sm font-medium ${
+                            doneToday
+                              ? "text-[var(--text-muted)] line-through"
+                              : "text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {habit.title}
+                        </span>
+                      </div>
+                      {habit.cue && (
+                        <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
+                          {habit.cue}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 2027 North Star Goal + Forest Growth */}
+          <div className="surface-card flex flex-col justify-between gap-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                <Trees className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+                2027 Goal &amp; Forest
+              </h2>
+              <Link
+                href="/goals"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+              >
+                Open Sanctuary <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4">
+              <div className="min-w-0 flex-1 space-y-2">
+                {primaryGoal ? (
+                  <>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+                      <Compass className="h-3.5 w-3.5" />
+                      {primaryGoal.target_year} North Star
+                    </div>
+                    <p className="truncate font-editorial text-2xl text-[var(--text-primary)]">
+                      {primaryGoal.title}
+                    </p>
+                    {nextGoalStep ? (
+                      <button
+                        type="button"
+                        onClick={() => void toggleGoalStep(nextGoalStep)}
+                        className="inline-flex max-w-full items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-left text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-[var(--border-strong)]" />
+                        <span className="truncate">
+                          Next step: {nextGoalStep.title}
+                        </span>
+                      </button>
+                    ) : (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {primarySteps.length === 0
+                          ? "Break this goal into smaller steps in Goals & Forest."
+                          : "All steps completed — celebrate this milestone!"}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="font-editorial text-2xl text-[var(--text-primary)]">
+                      Your Living Forest
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {forest.stageLabel} · {forest.nextStageHint}
+                    </p>
+                    <Link
+                      href="/goals"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                    >
+                      Pick your one big 2027 goal →
+                    </Link>
+                  </>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[var(--text-muted)]">
+                  <span className="tabular-time inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium text-[var(--text-primary)]">
+                    {forest.stageLabel}
+                  </span>
+                  <span className="tabular-time inline-flex items-center gap-1">
+                    <Flame className="h-3 w-3 text-[var(--accent-primary)]" />
+                    {forest.activeStreak}d streak · {forest.treesGrown} trees
+                  </span>
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                <ForestTreeArtwork
+                  stage={forest.todaySummary.stage}
+                  species={forest.todaySummary.species}
+                  size={84}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
       )}
     </div>
   );

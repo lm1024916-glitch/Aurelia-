@@ -54,6 +54,9 @@ export async function PATCH(request: Request) {
   if (typeof body.feature_not_to_do === "boolean") {
     updates.feature_not_to_do = body.feature_not_to_do;
   }
+  if (typeof body.feature_goals_habits === "boolean") {
+    updates.feature_goals_habits = body.feature_goals_habits;
+  }
   if (typeof body.feature_pro_themes === "boolean") {
     updates.feature_pro_themes = body.feature_pro_themes;
   }

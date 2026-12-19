@@ -9,14 +9,23 @@ export async function GET() {
   }
 
   const supabase = await createClient();
-  const [usersRes, tasksRes, boundariesRes, settingsRes, waitlistRes] =
-    await Promise.all([
+  const [
+    usersRes,
+    tasksRes,
+    boundariesRes,
+    goalsRes,
+    habitsRes,
+    settingsRes,
+    waitlistRes,
+  ] = await Promise.all([
       supabase
         .from("users")
         .select("*")
         .order("created_at", { ascending: false }),
       supabase.from("tasks").select("id, user_id, status, created_at"),
       supabase.from("not_to_do_items").select("id, user_id"),
+      supabase.from("goals").select("id, user_id, status"),
+      supabase.from("habits").select("id, user_id"),
       supabase.from("app_settings").select("*").eq("id", 1).single(),
       supabase
         .from("waitlist_entries")
@@ -81,6 +90,8 @@ export async function GET() {
       totalTasks: tasks.length,
       completedTasks,
       totalBoundaries: boundaries.length,
+      totalGoals: (goalsRes.data ?? []).length,
+      totalHabits: (habitsRes.data ?? []).length,
       suspendedUsers: suspendedCount,
       planDistribution: {
         free: freeCount,

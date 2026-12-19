@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import {
   Ban,
   CalendarDays,
+  Compass,
   History,
   Layers,
   LogOut,
@@ -58,14 +59,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         shortLabel: "Calendar",
         icon: CalendarDays,
       },
-      {
-        href: "/left-out",
-        label: "Left-Out Tasks",
-        shortLabel: "Left-Out",
-        icon: History,
-        badge: leftOutCount,
-      },
     ];
+
+    if (settings.feature_goals_habits) {
+      items.push({
+        href: "/goals",
+        label: "Goals & Forest",
+        shortLabel: "Goals",
+        icon: Compass,
+      });
+    }
+
+    items.push({
+      href: "/left-out",
+      label: "Left-Out Tasks",
+      shortLabel: "Left-Out",
+      icon: History,
+      badge: leftOutCount,
+    });
 
     if (settings.feature_not_to_do) {
       items.push({
@@ -101,7 +112,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
 
     return items;
-  }, [isSuperAdmin, leftOutCount, settings.feature_not_to_do]);
+  }, [
+    isSuperAdmin,
+    leftOutCount,
+    settings.feature_goals_habits,
+    settings.feature_not_to_do,
+  ]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -262,6 +278,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <div className="flex items-center gap-2">
+            {isSuperAdmin && (
+              <Link
+                href="/admin"
+                className={`flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] ${
+                  pathname === "/admin"
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                    : "bg-[var(--bg-subtle)]/65 text-[var(--text-secondary)]"
+                }`}
+                aria-label="Admin Console"
+                title="Admin Console"
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </Link>
+            )}
+            <Link
+              href="/settings"
+              className={`flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] ${
+                pathname === "/settings"
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                  : "bg-[var(--bg-subtle)]/65 text-[var(--text-secondary)]"
+              }`}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
             <ThemeSwitcher compact />
             <button
               type="button"
@@ -297,7 +339,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav className="surface-glass fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-2xl px-1.5 py-1.5 md:hidden">
-        {navItems.slice(0, 6).map((item) => {
+        {navItems
+          .filter((item) => item.href !== "/settings" && item.href !== "/admin")
+          .slice(0, 6)
+          .map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
           return (

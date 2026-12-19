@@ -1,10 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import type { Database } from "@/types/database";
 
 const PROTECTED_PREFIXES = [
   "/today",
   "/calendar",
+  "/goals",
   "/left-out",
   "/boundaries",
   "/tasks",
@@ -18,10 +20,12 @@ export async function updateSession(request: NextRequest) {
     request,
   });
 
-  const supabase = createServerClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
+  const env = getSupabasePublicEnv();
+  if (!env) {
+    return supabaseResponse;
+  }
+
+  const supabase = createServerClient<Database>(env.url, env.key, {
       cookies: {
         getAll() {
           return request.cookies.getAll();

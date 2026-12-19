@@ -13,12 +13,21 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertCircle, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, getTodayKey, normalizeTimeString } from "@/lib/date";
+import {
+  computeForestMetrics,
+  type ForestMetrics,
+} from "@/lib/forest";
 import { resolveThemeId, THEME_MAP } from "@/lib/themes";
 import type { Database, Json } from "@/types/database";
 import type {
   AppSettings,
   ChecklistItem,
   ColorLabel,
+  GoalRecord,
+  GoalStatus,
+  GoalStepRecord,
+  HabitLogRecord,
+  HabitRecord,
   NotToDoItem,
   NotToDoLog,
   TaskPriority,
@@ -40,6 +49,7 @@ export interface CreateTaskInput {
   priority?: TaskPriority;
   status?: TaskStatus;
   is_milestone?: boolean;
+  goal_step_id?: number | null;
 }
 
 export interface UpdateTaskInput {
@@ -54,14 +64,38 @@ export interface UpdateTaskInput {
   priority?: TaskPriority;
   status?: TaskStatus;
   is_milestone?: boolean;
+  goal_step_id?: number | null;
   completed_at?: string | null;
 }
 
 export interface QuickAddDefaults {
+  title?: string;
+  category?: string;
+  color_label?: ColorLabel;
+  goal_step_id?: number | null;
   scheduled_date?: string;
   start_time?: string | null;
   end_time?: string | null;
   editingTask?: TaskRecord | null;
+}
+
+export interface CreateGoalInput {
+  title: string;
+  why_note?: string;
+  target_year?: number;
+  target_date?: string | null;
+  category?: string;
+  color_label?: ColorLabel;
+  is_primary?: boolean;
+  initialSteps?: string[];
+}
+
+export interface CreateHabitInput {
+  title: string;
+  cue?: string;
+  category?: string;
+  color_label?: ColorLabel;
+  target_per_week?: number;
 }
 
 interface ToastItem {
@@ -78,13 +112,18 @@ interface AureliaContextValue {
   tasks: TaskRecord[];
   boundaries: NotToDoItem[];
   boundaryLogs: NotToDoLog[];
+  goals: GoalRecord[];
+  goalSteps: GoalStepRecord[];
+  habits: HabitRecord[];
+  habitLogs: HabitLogRecord[];
+  forest: ForestMetrics;
   loadingData: boolean;
   quickAddOpen: boolean;
   quickAddDefaults: QuickAddDefaults;
   openQuickAdd: (defaults?: QuickAddDefaults) => void;
   closeQuickAdd: () => void;
   setTheme: (nextTheme: ThemeId) => Promise<void>;
-  refreshAll: () => Promise<void>;
+  refreshAll: (silent?: boolean) => Promise<void>;
   createTask: (input: CreateTaskInput) => Promise<TaskRecord | null>;
   updateTask: (id: number, patch: UpdateTaskInput) => Promise<TaskRecord | null>;
   deleteTask: (id: number) => Promise<boolean>;
@@ -97,6 +136,36 @@ interface AureliaContextValue {
   }) => Promise<NotToDoItem | null>;
   toggleBoundaryKept: (item: NotToDoItem, dateKey?: string) => Promise<void>;
   deleteBoundary: (id: number) => Promise<boolean>;
+  createGoal: (input: CreateGoalInput) => Promise<GoalRecord | null>;
+  updateGoal: (
+    id: number,
+    patch: Partial<
+      Pick<
+        GoalRecord,
+        | "title"
+        | "why_note"
+        | "target_year"
+        | "target_date"
+        | "category"
+        | "color_label"
+        | "is_primary"
+        | "status"
+      >
+    >
+  ) => Promise<GoalRecord | null>;
+  setPrimaryGoal: (id: number) => Promise<void>;
+  deleteGoal: (id: number) => Promise<boolean>;
+  createGoalStep: (input: {
+    goal_id: number;
+    title: string;
+    notes?: string;
+    due_date?: string | null;
+  }) => Promise<GoalStepRecord | null>;
+  toggleGoalStep: (step: GoalStepRecord) => Promise<void>;
+  deleteGoalStep: (id: number) => Promise<boolean>;
+  createHabit: (input: CreateHabitInput) => Promise<HabitRecord | null>;
+  toggleHabitDate: (habit: HabitRecord, dateKey?: string) => Promise<void>;
+  deleteHabit: (id: number) => Promise<boolean>;
   updateProfile: (
     patch: Partial<
       Pick<
@@ -147,6 +216,8 @@ function mapTaskRow(row: Record<string, unknown>): TaskRecord {
     priority: (row.priority ?? "medium") as TaskPriority,
     status: (row.status ?? "scheduled") as TaskStatus,
     is_milestone: Boolean(row.is_milestone),
+    goal_step_id:
+      row.goal_step_id != null ? Number(row.goal_step_id) : null,
     completed_at: row.completed_at ? String(row.completed_at) : null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
@@ -192,6 +263,10 @@ export function AureliaProvider({
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [boundaries, setBoundaries] = useState<NotToDoItem[]>([]);
   const [boundaryLogs, setBoundaryLogs] = useState<NotToDoLog[]>([]);
+  const [goals, setGoals] = useState<GoalRecord[]>([]);
+  const [goalSteps, setGoalSteps] = useState<GoalStepRecord[]>([]);
+  const [habits, setHabits] = useState<HabitRecord[]>([]);
+  const [habitLogs, setHabitLogs] = useState<HabitLogRecord[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -226,9 +301,19 @@ export function AureliaProvider({
     }
   }, [theme, settings.feature_pro_themes, profile.plan, isSuperAdmin]);
 
-  const refreshAll = useCallback(async () => {
-    setLoadingData(true);
-    const [tasksRes, boundariesRes, logsRes] = await Promise.all([
+  const refreshAll = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoadingData(true);
+    }
+    const [
+      tasksRes,
+      boundariesRes,
+      logsRes,
+      goalsRes,
+      stepsRes,
+      habitsRes,
+      habitLogsRes,
+    ] = await Promise.all([
       supabase
         .from("tasks")
         .select("*")
@@ -246,6 +331,30 @@ export function AureliaProvider({
         .eq("user_id", profile.id)
         .order("log_date", { ascending: false })
         .limit(400),
+      supabase
+        .from("goals")
+        .select("*")
+        .eq("user_id", profile.id)
+        .order("is_primary", { ascending: false })
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("goal_steps")
+        .select("*")
+        .eq("user_id", profile.id)
+        .order("position", { ascending: true })
+        .order("id", { ascending: true }),
+      supabase
+        .from("habits")
+        .select("*")
+        .eq("user_id", profile.id)
+        .eq("is_archived", false)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("habit_logs")
+        .select("*")
+        .eq("user_id", profile.id)
+        .order("log_date", { ascending: false })
+        .limit(600),
     ]);
 
     if (tasksRes.data) {
@@ -259,6 +368,18 @@ export function AureliaProvider({
     if (logsRes.data) {
       setBoundaryLogs(logsRes.data as NotToDoLog[]);
     }
+    if (goalsRes.data) {
+      setGoals(goalsRes.data as GoalRecord[]);
+    }
+    if (stepsRes.data) {
+      setGoalSteps(stepsRes.data as GoalStepRecord[]);
+    }
+    if (habitsRes.data) {
+      setHabits(habitsRes.data as HabitRecord[]);
+    }
+    if (habitLogsRes.data) {
+      setHabitLogs(habitLogsRes.data as HabitLogRecord[]);
+    }
     setLoadingData(false);
   }, [profile.id, supabase]);
 
@@ -266,7 +387,7 @@ export function AureliaProvider({
     void refreshAll();
   }, [refreshAll]);
 
-  // Realtime sync for app_settings and user suspension/plan changes
+  // Realtime sync for app_settings, user account, tasks, and boundaries across devices
   useEffect(() => {
     const channel = supabase
       .channel(`aurelia-realtime-${profile.id}`)
@@ -299,20 +420,169 @@ export function AureliaProvider({
           }
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "tasks",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setTasks((prev) => prev.filter((t) => t.id !== deletedId));
+            return;
+          }
+          const mapped = mapTaskRow(payload.new as Record<string, unknown>);
+          setTasks((prev) => {
+            const exists = prev.some((t) => t.id === mapped.id);
+            return exists
+              ? prev.map((t) => (t.id === mapped.id ? mapped : t))
+              : [...prev, mapped];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "not_to_do_items",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setBoundaries((prev) => prev.filter((b) => b.id !== deletedId));
+            return;
+          }
+          const item = payload.new as NotToDoItem;
+          setBoundaries((prev) => {
+            const exists = prev.some((b) => b.id === item.id);
+            return exists
+              ? prev.map((b) => (b.id === item.id ? item : b))
+              : [item, ...prev];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "goals",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setGoals((prev) => prev.filter((g) => g.id !== deletedId));
+            return;
+          }
+          const goal = payload.new as GoalRecord;
+          setGoals((prev) => {
+            const exists = prev.some((g) => g.id === goal.id);
+            return exists
+              ? prev.map((g) => (g.id === goal.id ? goal : g))
+              : [goal, ...prev];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "goal_steps",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setGoalSteps((prev) => prev.filter((s) => s.id !== deletedId));
+            return;
+          }
+          const step = payload.new as GoalStepRecord;
+          setGoalSteps((prev) => {
+            const exists = prev.some((s) => s.id === step.id);
+            return exists
+              ? prev.map((s) => (s.id === step.id ? step : s))
+              : [...prev, step];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "habits",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setHabits((prev) => prev.filter((h) => h.id !== deletedId));
+            return;
+          }
+          const habit = payload.new as HabitRecord;
+          setHabits((prev) => {
+            if (habit.is_archived) return prev.filter((h) => h.id !== habit.id);
+            const exists = prev.some((h) => h.id === habit.id);
+            return exists
+              ? prev.map((h) => (h.id === habit.id ? habit : h))
+              : [...prev, habit];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "habit_logs",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setHabitLogs((prev) => prev.filter((l) => l.id !== deletedId));
+            return;
+          }
+          const log = payload.new as HabitLogRecord;
+          setHabitLogs((prev) => {
+            const exists = prev.some((l) => l.id === log.id);
+            return exists
+              ? prev.map((l) => (l.id === log.id ? log : l))
+              : [log, ...prev];
+          });
+        }
+      )
       .subscribe();
 
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshAll(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       void supabase.removeChannel(channel);
     };
-  }, [profile.id, router, supabase]);
+  }, [profile.id, refreshAll, router, supabase]);
 
-  // Global Cmd/Ctrl + K Quick-Add shortcut
+  // Global Cmd/Ctrl + K Quick-Add shortcut & Esc close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setQuickAddDefaults({});
         setQuickAddOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setQuickAddOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -366,6 +636,7 @@ export function AureliaProvider({
         priority: input.priority ?? "medium",
         status: input.status ?? "scheduled",
         is_milestone: Boolean(input.is_milestone),
+        goal_step_id: input.goal_step_id ?? null,
         completed_at:
           input.status === "completed" ? new Date().toISOString() : null,
       };
@@ -583,6 +854,345 @@ export function AureliaProvider({
     [profile.id, pushToast, supabase]
   );
 
+  const createGoal = useCallback(
+    async (input: CreateGoalInput): Promise<GoalRecord | null> => {
+      const shouldBePrimary =
+        input.is_primary ?? goals.filter((g) => g.status === "active").length === 0;
+
+      if (shouldBePrimary) {
+        await supabase
+          .from("goals")
+          .update({ is_primary: false })
+          .eq("user_id", profile.id)
+          .eq("is_primary", true);
+      }
+
+      const { data, error } = await supabase
+        .from("goals")
+        .insert({
+          user_id: profile.id,
+          title: input.title.trim(),
+          why_note: input.why_note?.trim() ?? "",
+          target_year: input.target_year ?? 2027,
+          target_date: input.target_date || null,
+          category: input.category?.trim() || "Personal",
+          color_label: input.color_label ?? "sage",
+          is_primary: shouldBePrimary,
+          status: "active" as GoalStatus,
+        })
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not create goal", "error");
+        return null;
+      }
+
+      const createdGoal = data as GoalRecord;
+      const cleanSteps = (input.initialSteps ?? [])
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (cleanSteps.length > 0) {
+        const { data: insertedSteps } = await supabase
+          .from("goal_steps")
+          .insert(
+            cleanSteps.map((stepTitle, idx) => ({
+              goal_id: createdGoal.id,
+              user_id: profile.id,
+              title: stepTitle,
+              position: idx,
+            }))
+          )
+          .select("*");
+        if (insertedSteps) {
+          setGoalSteps((prev) => [...prev, ...(insertedSteps as GoalStepRecord[])]);
+        }
+      }
+
+      setGoals((prev) => [
+        createdGoal,
+        ...prev.map((g) =>
+          shouldBePrimary ? { ...g, is_primary: false } : g
+        ),
+      ]);
+      pushToast(`Goal planted: "${createdGoal.title}"`);
+      return createdGoal;
+    },
+    [goals, profile.id, pushToast, supabase]
+  );
+
+  const updateGoal = useCallback(
+    async (
+      id: number,
+      patch: Partial<
+        Pick<
+          GoalRecord,
+          | "title"
+          | "why_note"
+          | "target_year"
+          | "target_date"
+          | "category"
+          | "color_label"
+          | "is_primary"
+          | "status"
+        >
+      >
+    ): Promise<GoalRecord | null> => {
+      const { data, error } = await supabase
+        .from("goals")
+        .update(patch)
+        .eq("id", id)
+        .eq("user_id", profile.id)
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not update goal", "error");
+        return null;
+      }
+      const updated = data as GoalRecord;
+      setGoals((prev) => prev.map((g) => (g.id === id ? updated : g)));
+      return updated;
+    },
+    [profile.id, pushToast, supabase]
+  );
+
+  const setPrimaryGoal = useCallback(
+    async (id: number) => {
+      await supabase
+        .from("goals")
+        .update({ is_primary: false })
+        .eq("user_id", profile.id)
+        .neq("id", id);
+
+      const { data, error } = await supabase
+        .from("goals")
+        .update({ is_primary: true, status: "active" })
+        .eq("id", id)
+        .eq("user_id", profile.id)
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not set primary goal", "error");
+        return;
+      }
+
+      const updated = data as GoalRecord;
+      setGoals((prev) =>
+        prev.map((g) =>
+          g.id === id ? updated : { ...g, is_primary: false }
+        )
+      );
+      pushToast(`"${updated.title}" is now your North Star goal`);
+    },
+    [profile.id, pushToast, supabase]
+  );
+
+  const deleteGoal = useCallback(
+    async (id: number): Promise<boolean> => {
+      const { error } = await supabase
+        .from("goals")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", profile.id);
+
+      if (error) {
+        pushToast(error.message, "error");
+        return false;
+      }
+      setGoals((prev) => prev.filter((g) => g.id !== id));
+      setGoalSteps((prev) => prev.filter((s) => s.goal_id !== id));
+      pushToast("Goal removed", "info");
+      return true;
+    },
+    [profile.id, pushToast, supabase]
+  );
+
+  const createGoalStep = useCallback(
+    async (input: {
+      goal_id: number;
+      title: string;
+      notes?: string;
+      due_date?: string | null;
+    }): Promise<GoalStepRecord | null> => {
+      const nextPos =
+        goalSteps.filter((s) => s.goal_id === input.goal_id).length;
+      const { data, error } = await supabase
+        .from("goal_steps")
+        .insert({
+          goal_id: input.goal_id,
+          user_id: profile.id,
+          title: input.title.trim(),
+          notes: input.notes?.trim() ?? "",
+          due_date: input.due_date || null,
+          position: nextPos,
+        })
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not add step", "error");
+        return null;
+      }
+      const created = data as GoalStepRecord;
+      setGoalSteps((prev) => [...prev, created]);
+      pushToast("Milestone step added");
+      return created;
+    },
+    [goalSteps, profile.id, pushToast, supabase]
+  );
+
+  const toggleGoalStep = useCallback(
+    async (step: GoalStepRecord) => {
+      const nextDone = !step.is_done;
+      const { data, error } = await supabase
+        .from("goal_steps")
+        .update({
+          is_done: nextDone,
+          completed_at: nextDone ? new Date().toISOString() : null,
+        })
+        .eq("id", step.id)
+        .eq("user_id", profile.id)
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not update step", "error");
+        return;
+      }
+      const updated = data as GoalStepRecord;
+      setGoalSteps((prev) => prev.map((s) => (s.id === step.id ? updated : s)));
+      pushToast(
+        nextDone
+          ? `Step completed — Forest nourished`
+          : `Step reopened`,
+        nextDone ? "success" : "info"
+      );
+    },
+    [profile.id, pushToast, supabase]
+  );
+
+  const deleteGoalStep = useCallback(
+    async (id: number): Promise<boolean> => {
+      const { error } = await supabase
+        .from("goal_steps")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", profile.id);
+
+      if (error) {
+        pushToast(error.message, "error");
+        return false;
+      }
+      setGoalSteps((prev) => prev.filter((s) => s.id !== id));
+      return true;
+    },
+    [profile.id, pushToast, supabase]
+  );
+
+  const createHabit = useCallback(
+    async (input: CreateHabitInput): Promise<HabitRecord | null> => {
+      const { data, error } = await supabase
+        .from("habits")
+        .insert({
+          user_id: profile.id,
+          title: input.title.trim(),
+          cue: input.cue?.trim() ?? "",
+          category: input.category?.trim() || "Health",
+          color_label: input.color_label ?? "sage",
+          target_per_week: Math.min(7, Math.max(1, input.target_per_week ?? 7)),
+        })
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not create habit", "error");
+        return null;
+      }
+      const created = data as HabitRecord;
+      setHabits((prev) => [...prev, created]);
+      pushToast(`Daily habit added: "${created.title}"`);
+      return created;
+    },
+    [profile.id, pushToast, supabase]
+  );
+
+  const toggleHabitDate = useCallback(
+    async (habit: HabitRecord, dateKey = getTodayKey()) => {
+      const existing = habitLogs.find(
+        (l) => l.habit_id === habit.id && l.log_date === dateKey
+      );
+      const nextCompleted = !(existing?.completed ?? false);
+
+      const { data, error } = await supabase
+        .from("habit_logs")
+        .upsert(
+          {
+            habit_id: habit.id,
+            user_id: profile.id,
+            log_date: dateKey,
+            completed: nextCompleted,
+          },
+          { onConflict: "habit_id,log_date" }
+        )
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not log habit", "error");
+        return;
+      }
+      const saved = data as HabitLogRecord;
+      setHabitLogs((prev) => [
+        saved,
+        ...prev.filter(
+          (l) => !(l.habit_id === habit.id && l.log_date === dateKey)
+        ),
+      ]);
+      pushToast(
+        nextCompleted
+          ? `"${habit.title}" checked in — Forest nourished`
+          : `"${habit.title}" unchecked`,
+        nextCompleted ? "success" : "info"
+      );
+    },
+    [habitLogs, profile.id, pushToast, supabase]
+  );
+
+  const deleteHabit = useCallback(
+    async (id: number): Promise<boolean> => {
+      const { error } = await supabase
+        .from("habits")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", profile.id);
+
+      if (error) {
+        pushToast(error.message, "error");
+        return false;
+      }
+      setHabits((prev) => prev.filter((h) => h.id !== id));
+      setHabitLogs((prev) => prev.filter((l) => l.habit_id !== id));
+      pushToast("Habit removed", "info");
+      return true;
+    },
+    [profile.id, pushToast, supabase]
+  );
+
+  const forest = useMemo(
+    () =>
+      computeForestMetrics({
+        tasks,
+        habitLogs,
+        goalSteps,
+        boundaries,
+        boundaryLogs,
+      }),
+    [tasks, habitLogs, goalSteps, boundaries, boundaryLogs]
+  );
+
   const updateProfile = useCallback(
     async (
       patch: Partial<
@@ -632,6 +1242,11 @@ export function AureliaProvider({
       tasks,
       boundaries,
       boundaryLogs,
+      goals,
+      goalSteps,
+      habits,
+      habitLogs,
+      forest,
       loadingData,
       quickAddOpen,
       quickAddDefaults,
@@ -646,6 +1261,16 @@ export function AureliaProvider({
       createBoundary,
       toggleBoundaryKept,
       deleteBoundary,
+      createGoal,
+      updateGoal,
+      setPrimaryGoal,
+      deleteGoal,
+      createGoalStep,
+      toggleGoalStep,
+      deleteGoalStep,
+      createHabit,
+      toggleHabitDate,
+      deleteHabit,
       updateProfile,
       applySettingsUpdate,
       pushToast,
@@ -658,6 +1283,11 @@ export function AureliaProvider({
       tasks,
       boundaries,
       boundaryLogs,
+      goals,
+      goalSteps,
+      habits,
+      habitLogs,
+      forest,
       loadingData,
       quickAddOpen,
       quickAddDefaults,
@@ -672,6 +1302,16 @@ export function AureliaProvider({
       createBoundary,
       toggleBoundaryKept,
       deleteBoundary,
+      createGoal,
+      updateGoal,
+      setPrimaryGoal,
+      deleteGoal,
+      createGoalStep,
+      toggleGoalStep,
+      deleteGoalStep,
+      createHabit,
+      toggleHabitDate,
+      deleteHabit,
       updateProfile,
       applySettingsUpdate,
       pushToast,

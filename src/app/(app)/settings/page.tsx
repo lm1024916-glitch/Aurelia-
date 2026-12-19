@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   Check,
@@ -8,9 +9,11 @@ import {
   Crown,
   Download,
   Lock,
+  LogOut,
   Palette,
   User,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { THEME_PRESETS } from "@/lib/themes";
 import type { TimeFormat } from "@/types/aurelia";
@@ -23,9 +26,15 @@ export default function SettingsPage() {
     setTheme,
     tasks,
     boundaries,
+    goals,
+    goalSteps,
+    habits,
+    habitLogs,
     updateProfile,
     pushToast,
   } = useAurelia();
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
 
   const [fullName, setFullName] = useState(profile.full_name);
   const [timeFormat, setTimeFormat] = useState<TimeFormat>(profile.time_format);
@@ -68,6 +77,10 @@ export default function SettingsPage() {
       },
       tasks,
       not_to_do_items: boundaries,
+      goals,
+      goal_steps: goalSteps,
+      habits,
+      habit_logs: habitLogs,
     };
     downloadFile(
       JSON.stringify(payload, null, 2),
@@ -299,6 +312,29 @@ export default function SettingsPage() {
             <Download className="h-3.5 w-3.5" /> Export Tasks CSV
           </button>
         </div>
+      </section>
+
+      {/* Sign Out */}
+      <section className="surface-card flex items-center justify-between gap-4 p-6">
+        <div>
+          <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
+            Session
+          </h2>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Signed in as {profile.email}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            await supabase.auth.signOut();
+            router.push("/");
+            router.refresh();
+          }}
+          className="inline-flex items-center gap-2 rounded-xl border border-[#C44F44]/30 px-4 py-2 text-xs font-semibold text-[#C44F44] transition hover:bg-[#C44F44]/10"
+        >
+          <LogOut className="h-3.5 w-3.5" /> Sign Out
+        </button>
       </section>
     </div>
   );

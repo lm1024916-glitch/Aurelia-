@@ -10,11 +10,13 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Wand2,
   X,
   CheckSquare,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
-import { getTodayKey } from "@/lib/date";
+import { getTodayKey, minutesToTime, timeToMinutes } from "@/lib/date";
+import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import {
   COLOR_LABELS,
   DEFAULT_CATEGORIES,
@@ -52,6 +54,8 @@ export function QuickAddModal() {
   const [priority, setPriority] = useState<TaskPriority>("medium");
   const [status, setStatus] = useState<TaskStatus>("scheduled");
   const [isMilestone, setIsMilestone] = useState(false);
+  const [goalStepId, setGoalStepId] = useState<number | null>(null);
+  const [naturalInput, setNaturalInput] = useState("");
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [newSubtask, setNewSubtask] = useState("");
   const [saving, setSaving] = useState(false);
@@ -75,9 +79,11 @@ export function QuickAddModal() {
       setPriority(editing.priority);
       setStatus(editing.status);
       setIsMilestone(editing.is_milestone);
+      setGoalStepId(editing.goal_step_id);
+      setNaturalInput("");
       setChecklist(editing.checklist);
     } else {
-      setTitle("");
+      setTitle(quickAddDefaults.title ?? "");
       setContent("");
       setScheduledDate(quickAddDefaults.scheduled_date ?? getTodayKey());
       const hasDefaultTime = Boolean(quickAddDefaults.start_time);
@@ -89,16 +95,61 @@ export function QuickAddModal() {
         quickAddDefaults.end_time ??
           (hasDefaultTime ? "10:00" : "10:00")
       );
-      setCategory("Work");
-      setCustomCategory("");
-      setColorLabel("terracotta");
+      setCategory(quickAddDefaults.category ?? "Work");
+      setCustomCategory(
+        quickAddDefaults.category &&
+          !(DEFAULT_CATEGORIES as readonly string[]).includes(
+            quickAddDefaults.category
+          )
+          ? quickAddDefaults.category
+          : ""
+      );
+      setColorLabel(quickAddDefaults.color_label ?? "terracotta");
       setPriority("medium");
       setStatus("scheduled");
       setIsMilestone(false);
+      setGoalStepId(quickAddDefaults.goal_step_id ?? null);
+      setNaturalInput("");
       setChecklist([]);
     }
     setNewSubtask("");
   }, [quickAddOpen, editing, quickAddDefaults]);
+
+  const parsedPreview = React.useMemo(() => {
+    if (!naturalInput.trim()) return null;
+    return parseNaturalTaskInput(
+      naturalInput,
+      quickAddDefaults.scheduled_date ?? getTodayKey()
+    );
+  }, [naturalInput, quickAddDefaults.scheduled_date]);
+
+  const applyNaturalParse = (raw: string) => {
+    setNaturalInput(raw);
+    if (!raw.trim()) return;
+    const parsed = parseNaturalTaskInput(
+      raw,
+      quickAddDefaults.scheduled_date ?? getTodayKey()
+    );
+    setTitle(parsed.title);
+    setScheduledDate(parsed.scheduledDate);
+    if (parsed.startTime) {
+      setUnscheduledTime(false);
+      setStartTime(parsed.startTime);
+      setEndTime(parsed.endTime ?? "10:00");
+    } else if (/\b(anytime|flexible)\b/i.test(raw)) {
+      setUnscheduledTime(true);
+    }
+    if ((DEFAULT_CATEGORIES as readonly string[]).includes(parsed.category)) {
+      setCategory(parsed.category);
+      setCustomCategory("");
+    } else {
+      setCategory(parsed.category);
+      setCustomCategory(parsed.category);
+    }
+    setColorLabel(parsed.colorLabel);
+    setPriority(parsed.priority);
+    setIsMilestone(parsed.isMilestone);
+  };
 
   const handleAddSubtask = () => {
     const trimmed = newSubtask.trim();
@@ -138,6 +189,7 @@ export function QuickAddModal() {
         priority,
         status,
         is_milestone: isMilestone,
+        goal_step_id: goalStepId,
       });
       setSaving(false);
       if (updated) {
@@ -209,13 +261,41 @@ export function QuickAddModal() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              {!editing && (
+                <div className="rounded-2xl border border-[var(--accent-primary)]/25 bg-[var(--accent-soft)]/50 p-3">
+                  <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
+                    <Wand2 className="h-3.5 w-3.5" /> Natural Language Entry
+                  </label>
+                  <input
+                    autoFocus
+                    type="text"
+                    value={naturalInput}
+                    onChange={(e) => applyNaturalParse(e.target.value)}
+                    placeholder="Try: Deep work on 2027 plan tomorrow 9am for 90m #DeepFocus !high"
+                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                  {parsedPreview && parsedPreview.recognizedTokens.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {parsedPreview.recognizedTokens.map((tok, i) => (
+                        <span
+                          key={`${tok}-${i}`}
+                          className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                        >
+                          {tok}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
                 <input
-                  autoFocus
+                  autoFocus={Boolean(editing)}
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="What deserves your focus?"
+                  placeholder="Task title — what deserves your focus?"
                   className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-4 py-3 text-base font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
                 />
               </div>
@@ -242,7 +322,20 @@ export function QuickAddModal() {
                     type="time"
                     disabled={unscheduledTime}
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setStartTime(nextStart);
+                      const startMins = timeToMinutes(nextStart);
+                      const endMins = timeToMinutes(endTime);
+                      if (
+                        startMins !== null &&
+                        (endMins === null || endMins <= startMins)
+                      ) {
+                        setEndTime(
+                          minutesToTime(Math.min(23 * 60 + 45, startMins + 60))
+                        );
+                      }
+                    }}
                     className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-45 focus:border-[var(--accent-primary)] focus:outline-none"
                   />
                 </label>
