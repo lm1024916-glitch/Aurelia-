@@ -25,6 +25,7 @@ import {
   timeToMinutes,
 } from "@/lib/date";
 import { COLOR_LABELS } from "@/lib/themes";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import type { TaskRecord } from "@/types/aurelia";
 
 type CalendarViewMode = "month" | "week" | "day";
@@ -36,13 +37,19 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function CalendarPage() {
   const { profile, tasks, updateTask, openQuickAdd, pushToast } = useAurelia();
-  const todayKey = getTodayKey();
+  const { todayKey, hydrated } = useHydratedToday();
 
   const [view, setView] = useState<CalendarViewMode>("month");
   const [cursorDate, setCursorDate] = useState<string>(todayKey);
   const [drawerDate, setDrawerDate] = useState<string | null>(null);
   const [draggedTaskId, setDraggedTaskId] = useState<number | null>(null);
   const [dropHighlight, setDropHighlight] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (hydrated) {
+      setCursorDate(getTodayKey());
+    }
+  }, [hydrated]);
 
   useEffect(() => {
     if (!drawerDate) return;

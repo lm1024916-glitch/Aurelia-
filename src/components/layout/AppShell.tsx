@@ -21,7 +21,7 @@ import {
   Sun,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { getTodayKey } from "@/lib/date";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { QuickAddModal } from "@/components/tasks/QuickAddModal";
@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     openFocusStudio,
   } = useAurelia();
 
-  const todayKey = getTodayKey();
+  const { todayKey } = useHydratedToday();
 
   const leftOutCount = useMemo(
     () =>

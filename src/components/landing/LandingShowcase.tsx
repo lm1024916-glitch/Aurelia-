@@ -21,7 +21,8 @@ import {
   Wand2,
 } from "lucide-react";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
-import { formatShortDate, formatTime, getTodayKey } from "@/lib/date";
+import { formatShortDate, formatTime } from "@/lib/date";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import { STAGE_LABELS, type TreeSpecies, type TreeStage } from "@/lib/forest";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import { THEME_PRESETS } from "@/lib/themes";
@@ -49,14 +50,15 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
   );
   const [activeTab, setActiveTab] = useState<PreviewTab>("today");
   const [heroNaturalInput, setHeroNaturalInput] = useState(SAMPLE_PROMPTS[0]);
+  const { todayKey } = useHydratedToday();
 
   const parsedHero = useMemo(
     () =>
       parseNaturalTaskInput(
         heroNaturalInput.trim() || SAMPLE_PROMPTS[0],
-        getTodayKey()
+        todayKey
       ),
-    [heroNaturalInput]
+    [heroNaturalInput, todayKey]
   );
 
   const [demoTasks, setDemoTasks] = useState([

@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
-import { getTodayKey } from "@/lib/date";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import type { NotToDoItem } from "@/types/aurelia";
 
 const BOUNDARY_CATEGORIES = ["Focus", "Digital", "Health", "Work", "Sleep"];
@@ -35,7 +35,7 @@ export default function BoundariesPage() {
     deleteBoundary,
   } = useAurelia();
 
-  const todayKey = getTodayKey();
+  const { todayKey } = useHydratedToday();
   const [ruleText, setRuleText] = useState("");
   const [category, setCategory] = useState("Focus");
   const [isRecurring, setIsRecurring] = useState(true);

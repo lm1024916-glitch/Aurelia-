@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
-import { addDays, formatShortDate, getTodayKey } from "@/lib/date";
+import { addDays, formatShortDate } from "@/lib/date";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import {
   computeHabitStreak,
   computeHabitWeeklyProgress,
@@ -59,7 +60,7 @@ export function GoalsForestClient() {
     deleteHabit,
   } = useAurelia();
 
-  const todayKey = getTodayKey();
+  const { todayKey } = useHydratedToday();
   const rolling7Days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(todayKey, i - 6)),
     [todayKey]

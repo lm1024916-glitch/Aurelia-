@@ -28,10 +28,9 @@ import {
   formatShortDate,
   formatTime,
   getDurationMinutes,
-  getTimeGreeting,
-  getTodayKey,
   timeToMinutes,
 } from "@/lib/date";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import { isHabitDoneOnDate } from "@/lib/forest";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import type { MoodPulse } from "@/types/aurelia";
@@ -69,7 +68,7 @@ export default function TodayPage() {
   const [naturalText, setNaturalText] = useState("");
   const [creatingNatural, setCreatingNatural] = useState(false);
 
-  const todayKey = getTodayKey();
+  const { todayKey, greeting, hydrated } = useHydratedToday();
   const todayCheckin = useMemo(
     () => dailyCheckins.find((c) => c.checkin_date === todayKey) ?? null,
     [dailyCheckins, todayKey]
@@ -178,6 +177,7 @@ export default function TodayPage() {
   const activeOrNextTask = useMemo(() => {
     const active = todayTasks.find((t) => t.status === "in_progress");
     if (active) return { mode: "now" as const, task: active };
+    if (!hydrated) return null;
     const now = new Date();
     const nowMins = now.getHours() * 60 + now.getMinutes();
     const upcoming = todayTasks.find((t) => {
@@ -255,7 +255,7 @@ export default function TodayPage() {
             </div>
 
             <h1 className="font-editorial text-4xl leading-tight text-[var(--text-primary)] sm:text-5xl">
-              {getTimeGreeting()}, <span className="editorial-gradient-text italic">{firstName}</span>.
+              {greeting}, <span className="editorial-gradient-text italic">{firstName}</span>.
             </h1>
             <p className="text-sm text-[var(--text-secondary)] sm:text-base">
               {formatEditorialDate(todayKey)} ·{" "}

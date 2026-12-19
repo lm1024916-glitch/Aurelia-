@@ -19,6 +19,7 @@ import {
   formatTime,
   getTodayKey,
 } from "@/lib/date";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import { COLOR_LABELS, PRIORITY_META } from "@/lib/themes";
 import type { TaskRecord } from "@/types/aurelia";
 
@@ -29,12 +30,18 @@ type ActiveActionPopover =
 export default function LeftOutPage() {
   const { profile, tasks, updateTask, toggleTaskCompleted, pushToast } =
     useAurelia();
-  const todayKey = getTodayKey();
+  const { todayKey, hydrated } = useHydratedToday();
 
   const [popover, setPopover] = useState<ActiveActionPopover>(null);
   const [pickDate, setPickDate] = useState(addDays(todayKey, 1));
   const [pickStart, setPickStart] = useState("09:00");
   const [pickEnd, setPickEnd] = useState("10:00");
+
+  React.useEffect(() => {
+    if (hydrated) {
+      setPickDate(addDays(getTodayKey(), 1));
+    }
+  }, [hydrated]);
 
   const leftOutTasks = useMemo(() => {
     return tasks
