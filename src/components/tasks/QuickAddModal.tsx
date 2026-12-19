@@ -1,0 +1,514 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Calendar,
+  Clock,
+  Flag,
+  Plus,
+  Sparkles,
+  Tag,
+  Trash2,
+  X,
+  CheckSquare,
+} from "lucide-react";
+import { useAurelia } from "@/components/providers/AureliaProvider";
+import { getTodayKey } from "@/lib/date";
+import {
+  COLOR_LABELS,
+  DEFAULT_CATEGORIES,
+  PRIORITY_META,
+  STATUS_META,
+} from "@/lib/themes";
+import type {
+  ChecklistItem,
+  ColorLabel,
+  TaskPriority,
+  TaskStatus,
+} from "@/types/aurelia";
+
+export function QuickAddModal() {
+  const {
+    quickAddOpen,
+    quickAddDefaults,
+    closeQuickAdd,
+    createTask,
+    updateTask,
+    pushToast,
+  } = useAurelia();
+
+  const editing = quickAddDefaults.editingTask ?? null;
+
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [scheduledDate, setScheduledDate] = useState(getTodayKey());
+  const [startTime, setStartTime] = useState("09:00");
+  const [endTime, setEndTime] = useState("10:00");
+  const [unscheduledTime, setUnscheduledTime] = useState(false);
+  const [category, setCategory] = useState("Work");
+  const [customCategory, setCustomCategory] = useState("");
+  const [colorLabel, setColorLabel] = useState<ColorLabel>("terracotta");
+  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [status, setStatus] = useState<TaskStatus>("scheduled");
+  const [isMilestone, setIsMilestone] = useState(false);
+  const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
+  const [newSubtask, setNewSubtask] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!quickAddOpen) return;
+    if (editing) {
+      setTitle(editing.title);
+      setContent(editing.content);
+      setScheduledDate(editing.scheduled_date);
+      setUnscheduledTime(!editing.start_time);
+      setStartTime(editing.start_time ?? "09:00");
+      setEndTime(editing.end_time ?? "10:00");
+      setCategory(editing.category);
+      setCustomCategory(
+        (DEFAULT_CATEGORIES as readonly string[]).includes(editing.category)
+          ? ""
+          : editing.category
+      );
+      setColorLabel(editing.color_label);
+      setPriority(editing.priority);
+      setStatus(editing.status);
+      setIsMilestone(editing.is_milestone);
+      setChecklist(editing.checklist);
+    } else {
+      setTitle("");
+      setContent("");
+      setScheduledDate(quickAddDefaults.scheduled_date ?? getTodayKey());
+      const hasDefaultTime = Boolean(quickAddDefaults.start_time);
+      setUnscheduledTime(false);
+      setStartTime(
+        hasDefaultTime ? (quickAddDefaults.start_time ?? "09:00") : "09:00"
+      );
+      setEndTime(
+        quickAddDefaults.end_time ??
+          (hasDefaultTime ? "10:00" : "10:00")
+      );
+      setCategory("Work");
+      setCustomCategory("");
+      setColorLabel("terracotta");
+      setPriority("medium");
+      setStatus("scheduled");
+      setIsMilestone(false);
+      setChecklist([]);
+    }
+    setNewSubtask("");
+  }, [quickAddOpen, editing, quickAddDefaults]);
+
+  const handleAddSubtask = () => {
+    const trimmed = newSubtask.trim();
+    if (!trimmed) return;
+    setChecklist((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), text: trimmed, done: false },
+    ]);
+    setNewSubtask("");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      pushToast("Please enter a task title.", "error");
+      return;
+    }
+
+    if (!unscheduledTime && startTime && endTime && endTime <= startTime) {
+      pushToast("End time must be after start time.", "error");
+      return;
+    }
+
+    setSaving(true);
+    const resolvedCategory = customCategory.trim() || category;
+
+    if (editing) {
+      const updated = await updateTask(editing.id, {
+        title: title.trim(),
+        content: content.trim(),
+        checklist,
+        scheduled_date: scheduledDate,
+        start_time: unscheduledTime ? null : startTime || null,
+        end_time: unscheduledTime ? null : endTime || null,
+        category: resolvedCategory,
+        color_label: colorLabel,
+        priority,
+        status,
+        is_milestone: isMilestone,
+      });
+      setSaving(false);
+      if (updated) {
+        pushToast(`Updated "${updated.title}"`);
+        closeQuickAdd();
+      }
+      return;
+    }
+
+    const created = await createTask({
+      title: title.trim(),
+      content: content.trim(),
+      checklist,
+      scheduled_date: scheduledDate,
+      start_time: unscheduledTime ? null : startTime || null,
+      end_time: unscheduledTime ? null : endTime || null,
+      category: resolvedCategory,
+      color_label: colorLabel,
+      priority,
+      status: "scheduled",
+      is_milestone: isMilestone,
+    });
+    setSaving(false);
+    if (created) {
+      closeQuickAdd();
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {quickAddOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={closeQuickAdd}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 360, damping: 30 }}
+            onClick={(e) => e.stopPropagation()}
+            className="surface-card max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-[24px] p-6 sm:rounded-[24px] sm:p-7"
+          >
+            <div className="mb-5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="font-editorial text-2xl leading-none">
+                    {editing ? "Refine Scheduled Block" : "Schedule Intentional Block"}
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Press Esc anytime to close · Cmd/Ctrl + K
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeQuickAdd}
+                className="rounded-xl p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]"
+                aria-label="Close modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div>
+                <input
+                  autoFocus
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="What deserves your focus?"
+                  className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-4 py-3 text-base font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+
+              {/* Date & Time Block */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                  <span className="flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5" /> Date
+                  </span>
+                  <input
+                    type="date"
+                    value={scheduledDate}
+                    onChange={(e) => setScheduledDate(e.target.value)}
+                    className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                  <span className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" /> Start Time
+                  </span>
+                  <input
+                    type="time"
+                    disabled={unscheduledTime}
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-45 focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                  <span className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" /> End Time
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setUnscheduledTime((v) => !v)}
+                      className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                    >
+                      {unscheduledTime ? "Set hours" : "Anytime"}
+                    </button>
+                  </span>
+                  <input
+                    type="time"
+                    disabled={unscheduledTime}
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-45 focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {/* Categories & Color Labels */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                    <Tag className="h-3.5 w-3.5" /> Category
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {DEFAULT_CATEGORIES.map((cat) => {
+                      const active = !customCategory && category === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => {
+                            setCategory(cat);
+                            setCustomCategory("");
+                          }}
+                          className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                            active
+                              ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                              : "border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    placeholder="Or type a custom category..."
+                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <span className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">
+                      Color Marker
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(Object.keys(COLOR_LABELS) as ColorLabel[]).map((key) => {
+                        const meta = COLOR_LABELS[key];
+                        const active = colorLabel === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setColorLabel(key)}
+                            title={meta.label}
+                            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+                              active
+                                ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] font-semibold"
+                                : "border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
+                            }`}
+                          >
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ backgroundColor: meta.dot }}
+                            />
+                            {meta.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Flag className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      {(["low", "medium", "high", "urgent"] as TaskPriority[]).map(
+                        (p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setPriority(p)}
+                            className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition ${
+                              priority === p
+                                ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                                : "bg-[var(--bg-subtle)]/70 text-[var(--text-secondary)]"
+                            }`}
+                          >
+                            {PRIORITY_META[p].label}
+                          </button>
+                        )
+                      )}
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={isMilestone}
+                        onChange={(e) => setIsMilestone(e.target.checked)}
+                        className="accent-[var(--accent-primary)]"
+                      />
+                      Highlight on calendar
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {editing && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    Status:
+                  </span>
+                  {(
+                    ["scheduled", "in_progress", "completed", "archived"] as TaskStatus[]
+                  ).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatus(st)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                        status === st
+                          ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                          : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {STATUS_META[st].label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Rich Content / Notes */}
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                  Context, Notes & Preparation
+                </label>
+                <textarea
+                  rows={3}
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Write detailed agenda, links, thoughts, or intention for this block..."
+                  className="w-full resize-none rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+
+              {/* Subtasks / Checklist */}
+              <div className="space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/35 p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                  <CheckSquare className="h-3.5 w-3.5" /> Action Checklist
+                </div>
+                {checklist.length > 0 && (
+                  <ul className="space-y-1.5">
+                    {checklist.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-1.5 text-sm"
+                      >
+                        <label className="flex flex-1 cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={item.done}
+                            onChange={() =>
+                              setChecklist((prev) =>
+                                prev.map((c) =>
+                                  c.id === item.id ? { ...c, done: !c.done } : c
+                                )
+                              )
+                            }
+                            className="accent-[var(--accent-primary)]"
+                          />
+                          <span
+                            className={
+                              item.done
+                                ? "text-[var(--text-muted)] line-through"
+                                : "text-[var(--text-primary)]"
+                            }
+                          >
+                            {item.text}
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChecklist((prev) =>
+                              prev.filter((c) => c.id !== item.id)
+                            )
+                          }
+                          className="text-[var(--text-muted)] hover:text-[#C44F44]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newSubtask}
+                    onChange={(e) => setNewSubtask(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddSubtask();
+                      }
+                    }}
+                    placeholder="Add a checklist step..."
+                    className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddSubtask}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={closeQuickAdd}
+                  className="rounded-xl px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                >
+                  {saving
+                    ? "Saving..."
+                    : editing
+                    ? "Save Changes"
+                    : "Schedule Task"}
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
