@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Headphones,
   Pencil,
   Play,
   Sparkles,
@@ -36,6 +37,7 @@ export function TaskCard({
     updateTask,
     deleteTask,
     openQuickAdd,
+    openFocusStudio,
     pushToast,
   } = useAurelia();
 
@@ -78,9 +80,9 @@ export function TaskCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ type: "spring", stiffness: 360, damping: 32 }}
-      className={`group relative overflow-hidden rounded-[20px] border transition-colors ${
+      className={`surface-interactive group relative overflow-hidden rounded-[22px] border transition-colors ${
         isInProgress
-          ? "border-[var(--accent-primary)]/45 bg-[var(--bg-surface)] shadow-md"
+          ? "accent-glow-ring border-[var(--accent-primary)]/45 bg-[var(--bg-surface)]"
           : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
       } ${compact ? "p-3.5" : "p-4 sm:p-5"}`}
     >
@@ -203,23 +205,36 @@ export function TaskCard({
             {/* Action buttons */}
             <div className="flex items-center gap-1">
               {!isCompleted && task.status !== "archived" && (
-                <button
-                  type="button"
-                  onClick={() => void handleToggleInProgress()}
-                  title={isInProgress ? "Pause progress" : "Mark In Progress"}
-                  className={`rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
-                    isInProgress
-                      ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    <Play className="h-3 w-3" />
-                    <span className="hidden sm:inline">
-                      {isInProgress ? "Active" : "Start"}
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openFocusStudio(task)}
+                    title="Open in Ambient Focus Studio"
+                    className="rounded-xl px-2 py-1.5 text-xs font-medium text-[var(--accent-secondary)] transition hover:bg-[var(--accent-secondary)]/12"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Headphones className="h-3.5 w-3.5" />
+                      <span className="hidden lg:inline">Focus</span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleInProgress()}
+                    title={isInProgress ? "Pause progress" : "Mark In Progress"}
+                    className={`rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
+                      isInProgress
+                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Play className="h-3 w-3" />
+                      <span className="hidden sm:inline">
+                        {isInProgress ? "Active" : "Start"}
+                      </span>
+                    </span>
+                  </button>
+                </>
               )}
 
               {hasRichDetails && (

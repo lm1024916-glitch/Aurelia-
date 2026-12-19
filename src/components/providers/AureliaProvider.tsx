@@ -23,11 +23,13 @@ import type {
   AppSettings,
   ChecklistItem,
   ColorLabel,
+  DailyCheckinRecord,
   GoalRecord,
   GoalStatus,
   GoalStepRecord,
   HabitLogRecord,
   HabitRecord,
+  MoodPulse,
   NotToDoItem,
   NotToDoLog,
   TaskPriority,
@@ -116,12 +118,17 @@ interface AureliaContextValue {
   goalSteps: GoalStepRecord[];
   habits: HabitRecord[];
   habitLogs: HabitLogRecord[];
+  dailyCheckins: DailyCheckinRecord[];
   forest: ForestMetrics;
   loadingData: boolean;
   quickAddOpen: boolean;
   quickAddDefaults: QuickAddDefaults;
   openQuickAdd: (defaults?: QuickAddDefaults) => void;
   closeQuickAdd: () => void;
+  focusStudioOpen: boolean;
+  focusStudioTask: TaskRecord | null;
+  openFocusStudio: (task?: TaskRecord | null) => void;
+  closeFocusStudio: () => void;
   setTheme: (nextTheme: ThemeId) => Promise<void>;
   refreshAll: (silent?: boolean) => Promise<void>;
   createTask: (input: CreateTaskInput) => Promise<TaskRecord | null>;
@@ -166,6 +173,12 @@ interface AureliaContextValue {
   createHabit: (input: CreateHabitInput) => Promise<HabitRecord | null>;
   toggleHabitDate: (habit: HabitRecord, dateKey?: string) => Promise<void>;
   deleteHabit: (id: number) => Promise<boolean>;
+  upsertDailyCheckin: (input: {
+    checkin_date?: string;
+    mood?: MoodPulse;
+    intention?: string;
+    reflection?: string;
+  }) => Promise<DailyCheckinRecord | null>;
   updateProfile: (
     patch: Partial<
       Pick<
@@ -267,11 +280,16 @@ export function AureliaProvider({
   const [goalSteps, setGoalSteps] = useState<GoalStepRecord[]>([]);
   const [habits, setHabits] = useState<HabitRecord[]>([]);
   const [habitLogs, setHabitLogs] = useState<HabitLogRecord[]>([]);
+  const [dailyCheckins, setDailyCheckins] = useState<DailyCheckinRecord[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddDefaults, setQuickAddDefaults] = useState<QuickAddDefaults>(
     {}
+  );
+  const [focusStudioOpen, setFocusStudioOpen] = useState(false);
+  const [focusStudioTask, setFocusStudioTask] = useState<TaskRecord | null>(
+    null
   );
 
   const pushToast = useCallback(
@@ -313,6 +331,7 @@ export function AureliaProvider({
       stepsRes,
       habitsRes,
       habitLogsRes,
+      checkinsRes,
     ] = await Promise.all([
       supabase
         .from("tasks")
@@ -355,6 +374,12 @@ export function AureliaProvider({
         .eq("user_id", profile.id)
         .order("log_date", { ascending: false })
         .limit(600),
+      supabase
+        .from("daily_checkins")
+        .select("*")
+        .eq("user_id", profile.id)
+        .order("checkin_date", { ascending: false })
+        .limit(60),
     ]);
 
     if (tasksRes.data) {
@@ -379,6 +404,9 @@ export function AureliaProvider({
     }
     if (habitLogsRes.data) {
       setHabitLogs(habitLogsRes.data as HabitLogRecord[]);
+    }
+    if (checkinsRes.data) {
+      setDailyCheckins(checkinsRes.data as DailyCheckinRecord[]);
     }
     setLoadingData(false);
   }, [profile.id, supabase]);
@@ -559,6 +587,29 @@ export function AureliaProvider({
           });
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "daily_checkins",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setDailyCheckins((prev) => prev.filter((c) => c.id !== deletedId));
+            return;
+          }
+          const checkin = payload.new as DailyCheckinRecord;
+          setDailyCheckins((prev) => {
+            const exists = prev.some((c) => c.id === checkin.id);
+            return exists
+              ? prev.map((c) => (c.id === checkin.id ? checkin : c))
+              : [checkin, ...prev];
+          });
+        }
+      )
       .subscribe();
 
     const onVisibility = () => {
@@ -597,6 +648,16 @@ export function AureliaProvider({
   const closeQuickAdd = useCallback(() => {
     setQuickAddOpen(false);
     setQuickAddDefaults({});
+  }, []);
+
+  const openFocusStudio = useCallback((task: TaskRecord | null = null) => {
+    setFocusStudioTask(task);
+    setFocusStudioOpen(true);
+  }, []);
+
+  const closeFocusStudio = useCallback(() => {
+    setFocusStudioOpen(false);
+    setFocusStudioTask(null);
   }, []);
 
   const setTheme = useCallback(
@@ -1193,6 +1254,45 @@ export function AureliaProvider({
     [tasks, habitLogs, goalSteps, boundaries, boundaryLogs]
   );
 
+  const upsertDailyCheckin = useCallback(
+    async (input: {
+      checkin_date?: string;
+      mood?: MoodPulse;
+      intention?: string;
+      reflection?: string;
+    }): Promise<DailyCheckinRecord | null> => {
+      const dateKey = input.checkin_date ?? getTodayKey();
+      const existing = dailyCheckins.find((c) => c.checkin_date === dateKey);
+      const { data, error } = await supabase
+        .from("daily_checkins")
+        .upsert(
+          {
+            user_id: profile.id,
+            checkin_date: dateKey,
+            mood: input.mood ?? existing?.mood ?? "calm",
+            intention: input.intention ?? existing?.intention ?? "",
+            reflection: input.reflection ?? existing?.reflection ?? "",
+          },
+          { onConflict: "user_id,checkin_date" }
+        )
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        pushToast(error?.message ?? "Could not save check-in", "error");
+        return null;
+      }
+      const saved = data as DailyCheckinRecord;
+      setDailyCheckins((prev) => [
+        saved,
+        ...prev.filter((c) => c.checkin_date !== dateKey),
+      ]);
+      pushToast("Daily intention saved", "success");
+      return saved;
+    },
+    [dailyCheckins, profile.id, pushToast, supabase]
+  );
+
   const updateProfile = useCallback(
     async (
       patch: Partial<
@@ -1246,12 +1346,17 @@ export function AureliaProvider({
       goalSteps,
       habits,
       habitLogs,
+      dailyCheckins,
       forest,
       loadingData,
       quickAddOpen,
       quickAddDefaults,
       openQuickAdd,
       closeQuickAdd,
+      focusStudioOpen,
+      focusStudioTask,
+      openFocusStudio,
+      closeFocusStudio,
       setTheme,
       refreshAll,
       createTask,
@@ -1271,6 +1376,7 @@ export function AureliaProvider({
       createHabit,
       toggleHabitDate,
       deleteHabit,
+      upsertDailyCheckin,
       updateProfile,
       applySettingsUpdate,
       pushToast,
@@ -1287,12 +1393,17 @@ export function AureliaProvider({
       goalSteps,
       habits,
       habitLogs,
+      dailyCheckins,
       forest,
       loadingData,
       quickAddOpen,
       quickAddDefaults,
       openQuickAdd,
       closeQuickAdd,
+      focusStudioOpen,
+      focusStudioTask,
+      openFocusStudio,
+      closeFocusStudio,
       setTheme,
       refreshAll,
       createTask,
@@ -1312,6 +1423,7 @@ export function AureliaProvider({
       createHabit,
       toggleHabitDate,
       deleteHabit,
+      upsertDailyCheckin,
       updateProfile,
       applySettingsUpdate,
       pushToast,

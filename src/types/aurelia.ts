@@ -19,6 +19,7 @@ export type ColorLabel =
   | "slate";
 export type AnnouncementTone = "warm" | "info" | "alert";
 export type GoalStatus = "active" | "completed" | "archived";
+export type MoodPulse = "calm" | "focused" | "energized" | "tired" | "overwhelmed";
 
 export interface ChecklistItem {
   id: string;
@@ -157,4 +158,15 @@ export interface WaitlistEntry {
   email: string;
   full_name: string;
   created_at: string;
+}
+
+export interface DailyCheckinRecord {
+  id: number;
+  user_id: string;
+  checkin_date: string;
+  mood: MoodPulse;
+  intention: string;
+  reflection: string;
+  created_at: string;
+  updated_at: string;
 }

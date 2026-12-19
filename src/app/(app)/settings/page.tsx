@@ -30,6 +30,7 @@ export default function SettingsPage() {
     goalSteps,
     habits,
     habitLogs,
+    dailyCheckins,
     updateProfile,
     pushToast,
   } = useAurelia();
@@ -81,6 +82,7 @@ export default function SettingsPage() {
       goal_steps: goalSteps,
       habits,
       habit_logs: habitLogs,
+      daily_checkins: dailyCheckins,
     };
     downloadFile(
       JSON.stringify(payload, null, 2),

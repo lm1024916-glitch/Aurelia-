@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -12,8 +12,11 @@ import {
   Clock,
   Compass,
   Flame,
+  Headphones,
+  HeartHandshake,
   Repeat,
   Sparkles,
+  Sun,
   Trees,
   Wand2,
 } from "lucide-react";
@@ -27,9 +30,19 @@ import {
   getDurationMinutes,
   getTimeGreeting,
   getTodayKey,
+  timeToMinutes,
 } from "@/lib/date";
 import { isHabitDoneOnDate } from "@/lib/forest";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
+import type { MoodPulse } from "@/types/aurelia";
+
+const MOOD_OPTIONS: { id: MoodPulse; label: string; hint: string }[] = [
+  { id: "calm", label: "Calm", hint: "Move steadily through what matters." },
+  { id: "focused", label: "Focused", hint: "Protect your deep blocks fiercely." },
+  { id: "energized", label: "Energized", hint: "Great day to tackle a bold milestone." },
+  { id: "tired", label: "Low Energy", hint: "Protect 1 priority block and release the rest." },
+  { id: "overwhelmed", label: "Overwhelmed", hint: "Shrink the day to one small next step." },
+];
 
 export default function TodayPage() {
   const {
@@ -42,18 +55,31 @@ export default function TodayPage() {
     goalSteps,
     habits,
     habitLogs,
+    dailyCheckins,
     forest,
     loadingData,
     openQuickAdd,
+    openFocusStudio,
     createTask,
     toggleHabitDate,
     toggleGoalStep,
+    upsertDailyCheckin,
   } = useAurelia();
 
   const [naturalText, setNaturalText] = useState("");
   const [creatingNatural, setCreatingNatural] = useState(false);
 
   const todayKey = getTodayKey();
+  const todayCheckin = useMemo(
+    () => dailyCheckins.find((c) => c.checkin_date === todayKey) ?? null,
+    [dailyCheckins, todayKey]
+  );
+  const [intentionDraft, setIntentionDraft] = useState("");
+  const [savingIntention, setSavingIntention] = useState(false);
+
+  useEffect(() => {
+    setIntentionDraft(todayCheckin?.intention ?? "");
+  }, [todayCheckin?.intention]);
   const firstName =
     profile.full_name?.trim().split(" ")[0] ||
     profile.email.split("@")[0] ||
@@ -149,6 +175,36 @@ export default function TodayPage() {
     return parseNaturalTaskInput(naturalText, todayKey);
   }, [naturalText, todayKey]);
 
+  const activeOrNextTask = useMemo(() => {
+    const active = todayTasks.find((t) => t.status === "in_progress");
+    if (active) return { mode: "now" as const, task: active };
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const upcoming = todayTasks.find((t) => {
+      if (t.status === "completed") return false;
+      const start = timeToMinutes(t.start_time);
+      return start !== null && start + 30 >= nowMins;
+    });
+    if (upcoming) return { mode: "next" as const, task: upcoming };
+    const anyPending = todayTasks.find((t) => t.status !== "completed");
+    return anyPending ? { mode: "next" as const, task: anyPending } : null;
+  }, [todayTasks]);
+
+  const activeMood = todayCheckin?.mood ?? "calm";
+  const activeMoodMeta =
+    MOOD_OPTIONS.find((m) => m.id === activeMood) ?? MOOD_OPTIONS[0];
+
+  const handleSaveIntention = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingIntention(true);
+    await upsertDailyCheckin({
+      checkin_date: todayKey,
+      mood: activeMood,
+      intention: intentionDraft.trim(),
+    });
+    setSavingIntention(false);
+  };
+
   const handleNaturalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!parsedNatural || !parsedNatural.title.trim()) return;
@@ -174,13 +230,32 @@ export default function TodayPage() {
     <div className="space-y-8">
       {/* Editorial Hero Header & Progress Ring */}
       <section className="surface-card relative overflow-hidden p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
-              Today&apos;s Focus
-            </p>
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[var(--accent-primary)]/12 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-12 h-60 w-60 rounded-full bg-[var(--accent-secondary)]/10 blur-3xl" />
+
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
+                <Sun className="h-3 w-3" /> Today&apos;s Focus
+              </span>
+              {activeOrNextTask && (
+                <button
+                  type="button"
+                  onClick={() => openFocusStudio(activeOrNextTask.task)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 px-3 py-1 text-[11px] font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-secondary)]"
+                >
+                  <Headphones className="h-3 w-3 text-[var(--accent-secondary)]" />
+                  {activeOrNextTask.mode === "now" ? "In Flow:" : "Up Next:"}{" "}
+                  <span className="max-w-[180px] truncate">
+                    {activeOrNextTask.task.title}
+                  </span>
+                </button>
+              )}
+            </div>
+
             <h1 className="font-editorial text-4xl leading-tight text-[var(--text-primary)] sm:text-5xl">
-              {getTimeGreeting()}, <span className="italic">{firstName}</span>.
+              {getTimeGreeting()}, <span className="editorial-gradient-text italic">{firstName}</span>.
             </h1>
             <p className="text-sm text-[var(--text-secondary)] sm:text-base">
               {formatEditorialDate(todayKey)} ·{" "}
@@ -198,7 +273,7 @@ export default function TodayPage() {
             </p>
 
             {/* Quick Contextual Pills */}
-            <div className="flex flex-wrap items-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               {inProgressCount > 0 && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)]">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent-primary)]" />
@@ -230,8 +305,8 @@ export default function TodayPage() {
             </div>
           </div>
 
-          {/* Progress Ring + Action */}
-          <div className="flex items-center gap-5 self-start rounded-[22px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-5 py-4 lg:self-auto">
+          {/* Luminous Progress Ring + Actions */}
+          <div className="flex items-center gap-5 self-start rounded-[24px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 px-5 py-4 shadow-sm lg:self-auto">
             <div className="relative h-24 w-24 shrink-0">
               <svg className="h-24 w-24 -rotate-90" viewBox="0 0 100 100">
                 <circle
@@ -270,15 +345,87 @@ export default function TodayPage() {
               <p className="tabular-time text-sm font-semibold text-[var(--text-primary)]">
                 {completedCount} of {todayTasks.length} complete
               </p>
-              <button
-                type="button"
-                onClick={() => openQuickAdd({ scheduled_date: todayKey })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
-              >
-                <CalendarPlus className="h-3.5 w-3.5" /> Add Task
-              </button>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openQuickAdd({ scheduled_date: todayKey })}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" /> Add Task
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openFocusStudio(activeOrNextTask?.task ?? null)
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-secondary)]"
+                  title="Enter Ambient Focus Studio"
+                >
+                  <Headphones className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+                  Focus
+                </button>
+              </div>
             </div>
           </div>
+        </div>
+
+        {/* Daily Pulse & Morning Intention Bar */}
+        <div className="relative mt-6 grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-5 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-2 lg:col-span-6">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-secondary)]">
+                <HeartHandshake className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                Daily Pulse:
+              </span>
+              <span className="text-[var(--text-muted)]">
+                {activeMoodMeta.hint}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {MOOD_OPTIONS.map((m) => {
+                const selected = activeMood === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() =>
+                      void upsertDailyCheckin({
+                        checkin_date: todayKey,
+                        mood: m.id,
+                      })
+                    }
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      selected
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleSaveIntention}
+            className="flex items-center gap-2 lg:col-span-6"
+          >
+            <input
+              type="text"
+              value={intentionDraft}
+              onChange={(e) => setIntentionDraft(e.target.value)}
+              placeholder="Today's anchor intention (e.g., Protect 2 calm hours before noon)..."
+              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={savingIntention}
+              className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-primary)] disabled:opacity-50"
+            >
+              {savingIntention ? "..." : "Set Anchor"}
+            </button>
+          </form>
         </div>
       </section>
 

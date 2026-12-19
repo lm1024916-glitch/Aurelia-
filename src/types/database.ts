@@ -60,6 +60,47 @@ export type Database = {
         };
         Relationships: [];
       };
+      daily_checkins: {
+        Row: {
+          checkin_date: string;
+          created_at: string;
+          id: number;
+          intention: string;
+          mood: string;
+          reflection: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          checkin_date?: string;
+          created_at?: string;
+          id?: never;
+          intention?: string;
+          mood?: string;
+          reflection?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          checkin_date?: string;
+          created_at?: string;
+          id?: never;
+          intention?: string;
+          mood?: string;
+          reflection?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_checkins_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       goal_steps: {
         Row: {
           completed_at: string | null;

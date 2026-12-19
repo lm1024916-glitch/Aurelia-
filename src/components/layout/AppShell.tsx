@@ -8,6 +8,8 @@ import {
   Ban,
   CalendarDays,
   Compass,
+  Flame,
+  Headphones,
   History,
   Layers,
   LogOut,
@@ -23,6 +25,8 @@ import { getTodayKey } from "@/lib/date";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { QuickAddModal } from "@/components/tasks/QuickAddModal";
+import { FocusStudioModal } from "@/components/focus/FocusStudioModal";
+import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 
 interface NavItem {
   href: string;
@@ -36,7 +40,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
-  const { profile, settings, isSuperAdmin, tasks, openQuickAdd } = useAurelia();
+  const {
+    profile,
+    settings,
+    isSuperAdmin,
+    tasks,
+    forest,
+    openQuickAdd,
+    openFocusStudio,
+  } = useAurelia();
 
   const todayKey = getTodayKey();
 
@@ -160,20 +172,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* Quick-Add Trigger */}
-          <button
-            type="button"
-            onClick={() => openQuickAdd()}
-            className="flex w-full items-center justify-between rounded-2xl bg-[var(--accent-primary)] px-3.5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-sm transition hover:opacity-95"
-          >
-            <span className="flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Schedule Task
-            </span>
-            <kbd className="rounded-lg bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide">
-              ⌘K
-            </kbd>
-          </button>
+          {/* Quick-Add & Focus Studio Triggers */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => openQuickAdd()}
+              className="accent-glow-ring flex w-full items-center justify-between rounded-2xl bg-[var(--accent-primary)] px-3.5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
+            >
+              <span className="flex items-center gap-2">
+                <Plus className="h-4 w-4" />
+                Schedule Task
+              </span>
+              <kbd className="rounded-lg bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide">
+                ⌘K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openFocusStudio(null)}
+              className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-secondary)] hover:bg-[var(--bg-hover)]"
+            >
+              <span className="flex items-center gap-2">
+                <Headphones className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+                Focus Studio
+              </span>
+              <span className="rounded-full bg-[var(--accent-secondary)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--accent-secondary)]">
+                Audio
+              </span>
+            </button>
+          </div>
 
           {/* Navigation Links */}
           <nav className="space-y-1">
@@ -218,8 +246,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        {/* Bottom Theme & Profile Area */}
+        {/* Bottom Forest Pill, Theme & Profile Area */}
         <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
+          {settings.feature_goals_habits && (
+            <Link
+              href="/goals"
+              className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/65 px-3 py-2 transition hover:border-[var(--accent-secondary)]/60"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">
+                  {forest.stageLabel}
+                </p>
+                <p className="tabular-time flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
+                  <Flame className="h-2.5 w-2.5 text-[var(--accent-primary)]" />
+                  {forest.activeStreak}d streak · {forest.treesGrown} trees
+                </p>
+              </div>
+              <ForestTreeArtwork
+                stage={forest.todaySummary.stage}
+                species={forest.todaySummary.species}
+                size={34}
+              />
+            </Link>
+          )}
           <ThemeSwitcher />
 
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-2.5">
@@ -304,6 +353,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Settings className="h-4 w-4" />
             </Link>
+            <button
+              type="button"
+              onClick={() => openFocusStudio(null)}
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 text-[var(--accent-secondary)]"
+              aria-label="Focus Studio"
+              title="Focus Studio"
+            >
+              <Headphones className="h-4 w-4" />
+            </button>
             <ThemeSwitcher compact />
             <button
               type="button"
@@ -370,6 +428,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <QuickAddModal />
+      <FocusStudioModal />
     </div>
   );
 }
