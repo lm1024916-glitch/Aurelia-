@@ -2,11 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Bell,
   Check,
   Clock,
   Copy,
   Download,
+  ExternalLink,
   Globe,
   Lock,
   Plus,
@@ -26,6 +28,11 @@ import {
   buildContentBlockerFilterList,
   resolveEffectiveBlockingPattern,
 } from "@/lib/wellbeing/blockingRules";
+import {
+  ANDROID_APK_DOWNLOAD_URL,
+  ANDROID_RELEASES_URL,
+  isMobileClientUserAgent,
+} from "@/lib/wellbeing/nativeBridge";
 import type { WellbeingBlockingRule } from "@/types/wellbeing";
 
 const SHIELD_DURATION_OPTIONS = [
@@ -57,9 +64,23 @@ export function TargetedBlockingPanel() {
     strictLock,
     isStrictLocked,
     extensionConnected,
+    nativeAppDetected,
+    nativePermissions,
+    nativeSelectedApps,
+    dnsConfirmed,
+    enforcementMode,
+    isEnforcementVerified,
     notificationPermission,
     openPaywall,
     pingExtension,
+    refreshNativeStatus,
+    requestNativeUsageAccess,
+    requestNativeOverlay,
+    requestNativeAccessibility,
+    requestNativeNotifications,
+    openNativePermissionWizard,
+    openNativeAppPicker,
+    confirmDnsConfigured,
     requestShieldNotifications,
     toggleBlockingRule,
     toggleBlockingScope,
@@ -77,9 +98,9 @@ export function TargetedBlockingPanel() {
   );
   const [copiedFilter, setCopiedFilter] = useState(false);
   const [copiedDns, setCopiedDns] = useState(false);
+  const [isMobileClient, setIsMobileClient] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Activation / Timed Shield Lock modal state
   const [promptRule, setPromptRule] = useState<WellbeingBlockingRule | null>(
     null
   );
@@ -88,6 +109,10 @@ export function TargetedBlockingPanel() {
   const [selectedDurationMinutes, setSelectedDurationMinutes] = useState(30);
   const [selectedStrictMode, setSelectedStrictMode] = useState(true);
   const [activatingShield, setActivatingShield] = useState(false);
+
+  useEffect(() => {
+    setIsMobileClient(isMobileClientUserAgent());
+  }, []);
 
   useEffect(() => {
     if (!isStrictLocked) return;
@@ -107,10 +132,11 @@ export function TargetedBlockingPanel() {
     [blockingRules]
   );
 
-  const androidDnsHostnames = useMemo(
-    () => buildAndroidDnsHostnames(blockingRules),
-    [blockingRules]
-  );
+  const androidDnsHostnames = useMemo(() => {
+    const enabled = buildAndroidDnsHostnames(blockingRules);
+    if (enabled.length > 0) return enabled;
+    return ["instagram.com", "youtube.com", "tiktok.com"];
+  }, [blockingRules]);
 
   const strictRemaining = useMemo(() => {
     if (!strictLock || !isStrictLocked) return null;
@@ -120,6 +146,10 @@ export function TargetedBlockingPanel() {
   const modalOpen = Boolean(promptRule || promptLockAllOnly);
 
   const openActivationModalForRule = (rule: WellbeingBlockingRule) => {
+    refreshNativeStatus();
+    if (!nativeAppDetected) {
+      pingExtension();
+    }
     setPromptRule(rule);
     setPromptLockAllOnly(false);
     setSelectedFeedOnly(rule.allow_core_features);
@@ -131,6 +161,10 @@ export function TargetedBlockingPanel() {
     if (!hasProAccess) {
       openPaywall("strict_mode");
       return;
+    }
+    refreshNativeStatus();
+    if (!nativeAppDetected) {
+      pingExtension();
     }
     setPromptRule(null);
     setPromptLockAllOnly(true);
@@ -170,11 +204,20 @@ export function TargetedBlockingPanel() {
       return;
     }
 
-    // Enabling a new shield asks upfront for notifications, scope & lock duration
     openActivationModalForRule(rule);
   };
 
   const handleConfirmShieldActivation = async () => {
+    if (!isEnforcementVerified) {
+      pushToast(
+        nativeAppDetected
+          ? "Grant all required Android permissions below first so your phone actually locks the app."
+          : "Verify your Android App, Desktop Extension, or Private DNS first before starting a lock.",
+        "error"
+      );
+      return;
+    }
+
     setActivatingShield(true);
     try {
       const targetNames = enabledRules.map((r) => r.target_name);
@@ -217,7 +260,6 @@ export function TargetedBlockingPanel() {
         });
       }
 
-      setSetupOpen(true);
       setPromptRule(null);
       setPromptLockAllOnly(false);
     } finally {
@@ -237,14 +279,10 @@ export function TargetedBlockingPanel() {
   };
 
   const handleCopyDnsHostnames = async () => {
-    if (androidDnsHostnames.length === 0) {
-      pushToast("Enable at least one shield rule first.", "info");
-      return;
-    }
     try {
       await navigator.clipboard.writeText(androidDnsHostnames.join("\n"));
       setCopiedDns(true);
-      pushToast("Copied domains for Android Private DNS blocklist");
+      pushToast("Copied blocked domains for Private DNS");
       setTimeout(() => setCopiedDns(false), 2000);
     } catch {
       pushToast("Copy the domains manually from below.", "info");
@@ -283,6 +321,17 @@ export function TargetedBlockingPanel() {
     }
   };
 
+  const enforcementBadgeLabel =
+    enforcementMode === "android_native_ready"
+      ? "Phone Shield Armed"
+      : enforcementMode === "android_native_needs_permission"
+      ? "Grant Phone Permissions"
+      : enforcementMode === "extension_connected"
+      ? "Browser Extension Linked"
+      : enforcementMode === "dns_verified"
+      ? "Private DNS Verified"
+      : "Device Setup Needed";
+
   return (
     <section className="surface-card space-y-5 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -291,22 +340,44 @@ export function TargetedBlockingPanel() {
             <Shield className="h-5 w-5" />
           </span>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-                Targeted Feed Blocking
+                Targeted Feed &amp; App Blocking
               </h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
                 {!hasProAccess && <Lock className="h-2.5 w-2.5" />} Pro
               </span>
+              {hasProAccess && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                    isEnforcementVerified
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  }`}
+                >
+                  {enforcementBadgeLabel}
+                </span>
+              )}
             </div>
             <p className="text-xs text-[var(--text-secondary)]">
-              Block short-form feeds (Reels, Shorts, For You) or entire platforms
-              with timed Strict Lock and live cross-browser sync.
+              Pause Instagram, Reels, Shorts, or any selected phone app with OS
+              permission verification and unbreakable timed locks.
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {hasProAccess && nativeAppDetected && (
+            <button
+              type="button"
+              onClick={openNativeAppPicker}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              Pick Phone Apps ({nativeSelectedApps.length})
+            </button>
+          )}
+
           {hasProAccess && enabledCount > 0 && !isStrictLocked && (
             <button
               type="button"
@@ -328,7 +399,7 @@ export function TargetedBlockingPanel() {
             }}
             className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
           >
-            <Plus className="h-3.5 w-3.5" /> Add Feed Target
+            <Plus className="h-3.5 w-3.5" /> Add Target
           </button>
 
           <button
@@ -340,16 +411,182 @@ export function TargetedBlockingPanel() {
               }
               setSetupOpen((v) => !v);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Enforcement ({enabledCount} active)
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            Permissions &amp; Setup
           </button>
         </div>
       </div>
 
+      {/* Real Device Enforcement Banner (Never shows a fake "Active" lock when unverified!) */}
+      {hasProAccess && !isEnforcementVerified && (
+        <div className="space-y-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="space-y-1">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  {nativeAppDetected
+                    ? "Android Phone Permissions Needed Before App Locking Works"
+                    : "Browser Sandbox Notice: Install Aurelia Android App to Actually Pause Instagram"}
+                </p>
+                <p className="leading-relaxed text-[var(--text-secondary)]">
+                  {nativeAppDetected
+                    ? "To pause Instagram or Reels on your phone and prevent bypassing your timer, grant Usage Access, Display Over Other Apps, and Aurelia Shield Accessibility Service."
+                    : "Web browsers cannot pause standalone native apps like Instagram on your phone. To truly block Instagram until the timer finishes, install the Aurelia Android App (.apk), configure Android Private DNS, or link the Desktop Chrome Extension."}
+                </p>
+              </div>
+            </div>
+
+            {nativeAppDetected ? (
+              <button
+                type="button"
+                onClick={openNativePermissionWizard}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" /> Grant Phone Permissions
+              </button>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={ANDROID_APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
+                >
+                  <Smartphone className="h-3.5 w-3.5" /> Download Android APK
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSetupOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  <Globe className="h-3.5 w-3.5" /> Setup Extension / DNS
+                </button>
+              </div>
+            )}
+          </div>
+
+          {nativeAppDetected && (
+            <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
+              <button
+                type="button"
+                onClick={requestNativeUsageAccess}
+                className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              >
+                <span className="font-medium text-[var(--text-primary)]">
+                  Usage Access
+                </span>
+                <span
+                  className={
+                    nativePermissions.usageAccess
+                      ? "font-semibold text-emerald-600"
+                      : "font-semibold text-[var(--accent-primary)]"
+                  }
+                >
+                  {nativePermissions.usageAccess ? "On" : "Allow"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={requestNativeOverlay}
+                className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              >
+                <span className="font-medium text-[var(--text-primary)]">
+                  Overlay
+                </span>
+                <span
+                  className={
+                    nativePermissions.overlay
+                      ? "font-semibold text-emerald-600"
+                      : "font-semibold text-[var(--accent-primary)]"
+                  }
+                >
+                  {nativePermissions.overlay ? "On" : "Allow"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={requestNativeAccessibility}
+                className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              >
+                <span className="font-medium text-[var(--text-primary)]">
+                  Accessibility
+                </span>
+                <span
+                  className={
+                    nativePermissions.accessibility
+                      ? "font-semibold text-emerald-600"
+                      : "font-semibold text-[var(--accent-primary)]"
+                  }
+                >
+                  {nativePermissions.accessibility ? "On" : "Enable"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={requestNativeNotifications}
+                className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              >
+                <span className="font-medium text-[var(--text-primary)]">
+                  Notifications
+                </span>
+                <span
+                  className={
+                    nativePermissions.notifications
+                      ? "font-semibold text-emerald-600"
+                      : "font-semibold text-[var(--accent-primary)]"
+                  }
+                >
+                  {nativePermissions.notifications ? "On" : "Allow"}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Selected Native Phone Apps Strip */}
+      {hasProAccess && nativeAppDetected && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Smartphone className="h-4 w-4 text-[var(--accent-primary)]" />
+            <span className="font-semibold text-[var(--text-primary)]">
+              Selected Phone Apps:
+            </span>
+            {nativeSelectedApps.length > 0 ? (
+              nativeSelectedApps.map((app) => (
+                <span
+                  key={app.packageName}
+                  className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-primary)]"
+                >
+                  {app.label} ({app.feedOnly ? "Reels/Shorts" : "Full Pause"})
+                </span>
+              ))
+            ) : (
+              <span className="text-[var(--text-secondary)]">
+                None chosen yet — tap &ldquo;Pick Phone Apps&rdquo; to select
+                Instagram or any installed app.
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={isStrictLocked}
+            onClick={openNativeAppPicker}
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+          >
+            Choose Installed Apps
+          </button>
+        </div>
+      )}
+
       {/* Live Shield Lock Status Banner */}
-      {hasProAccess && (isStrictLocked || enabledCount > 0) && (
+      {hasProAccess && isEnforcementVerified && (isStrictLocked || enabledCount > 0) && (
         <div
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
             isStrictLocked
@@ -371,13 +608,13 @@ export function TargetedBlockingPanel() {
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
                 {isStrictLocked
-                  ? `Rules stay locked against edits or disabling until ${new Date(
+                  ? `Enforced via ${enforcementBadgeLabel} until ${new Date(
                       strictLock!.endsAtMs
                     ).toLocaleTimeString([], {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}.`
-                  : "Lock shields for a set timer or pair with Extension / Android Private DNS below."}
+                  : `Protected via ${enforcementBadgeLabel}. Tap Lock Active to enforce a fixed timer.`}
               </p>
             </div>
           </div>
@@ -393,18 +630,6 @@ export function TargetedBlockingPanel() {
                 Allow Notifications
               </button>
             )}
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                extensionConnected
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-              }`}
-            >
-              <Globe className="h-3 w-3" />
-              {extensionConnected
-                ? "Extension Synced"
-                : "Browser Bridge Ready"}
-            </span>
           </div>
         </div>
       )}
@@ -474,7 +699,7 @@ export function TargetedBlockingPanel() {
                   <p className="mt-1 text-xs text-[var(--accent-secondary)]">
                     {rule.allow_core_features
                       ? `Feed-Only · Kept open: ${rule.allowed_sections}`
-                      : "Full Site / App Shield · Entire domain blocked"}
+                      : "Full App / Site Pause · Entire app locked"}
                   </p>
                 </div>
 
@@ -565,7 +790,7 @@ export function TargetedBlockingPanel() {
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" />
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                Real Device Enforcement &amp; Permissions
+                Device Permissions &amp; Blocker Connections
               </h3>
             </div>
             <button
@@ -578,20 +803,81 @@ export function TargetedBlockingPanel() {
             </button>
           </div>
 
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Browsers run websites inside a security sandbox, so a web tab alone
-            cannot force-close another native app without OS-level setup. Connect
-            the tools below for actual page and app blocking:
-          </p>
-
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-            {/* Desktop Chrome/Edge Companion */}
+            {/* 1. Aurelia Native Android App */}
+            <div className="flex flex-col justify-between space-y-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                    <Smartphone className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                    1. Android App (Real App Lock)
+                  </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      nativePermissions.allGranted
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {nativePermissions.allGranted
+                      ? "Permissions On"
+                      : nativeAppDetected
+                      ? "Grant Perms"
+                      : "Install APK"}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  Install the official Aurelia Android APK to grant Usage Access,
+                  Display Over Apps &amp; Accessibility Service and actually pause
+                  Instagram or any phone app.
+                </p>
+              </div>
+              {nativeAppDetected ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={openNativePermissionWizard}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-primary-ink)]"
+                  >
+                    Permission Wizard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openNativeAppPicker}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                  >
+                    Pick Apps
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={ANDROID_APK_DOWNLOAD_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-primary-ink)]"
+                  >
+                    <Download className="h-3 w-3" /> Download APK
+                  </a>
+                  <a
+                    href={ANDROID_RELEASES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                  >
+                    <ExternalLink className="h-3 w-3" /> Releases
+                  </a>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Desktop Chrome/Edge Companion */}
             <div className="flex flex-col justify-between space-y-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                     <Globe className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    1. Desktop Browser Shield
+                    2. Desktop Browser Extension
                   </p>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -608,9 +894,7 @@ export function TargetedBlockingPanel() {
                   <code className="rounded bg-[var(--bg-subtle)] px-1">
                     extensions/aurelia-shield
                   </code>{" "}
-                  in Chrome / Edge / Brave. It syncs directly with Aurelia,
-                  blocks Reels/Shorts or entire sites, and respects your Strict
-                  Lock timer.
+                  in Chrome / Edge to enforce blocking on desktop web tabs.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -624,20 +908,19 @@ export function TargetedBlockingPanel() {
                 <button
                   type="button"
                   onClick={handleDownloadExtensionConfig}
-                  className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-primary-ink)]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
                 >
                   <Download className="h-3 w-3" /> Export JSON
                 </button>
               </div>
             </div>
 
-            {/* Android Native App Blocking */}
+            {/* 3. Android Private DNS / Content Blocker */}
             <div className="flex flex-col justify-between space-y-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                    <Smartphone className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    2. Android Native App Block
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                    3. Private DNS / AdGuard Fallback
                   </p>
                   <button
                     type="button"
@@ -656,52 +939,28 @@ export function TargetedBlockingPanel() {
                     )}
                   </button>
                 </div>
-                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                  To block the standalone Instagram/YouTube Android app OS-wide
-                  outside the browser, paste these domains into{" "}
-                  <strong>NextDNS / Control D</strong> and enable it under{" "}
-                  <em>Settings → Network → Private DNS</em>:
-                </p>
+                <pre className="max-h-16 overflow-x-auto rounded-lg bg-[var(--bg-canvas)] p-2 text-[10px] text-[var(--text-secondary)]">
+                  {androidDnsHostnames.join("\n")}
+                </pre>
               </div>
-              <pre className="max-h-20 overflow-x-auto rounded-lg bg-[var(--bg-canvas)] p-2 text-[10px] text-[var(--text-secondary)]">
-                {androidDnsHostnames.length > 0
-                  ? androidDnsHostnames.join("\n")
-                  : "Enable a shield rule above to list domains."}
-              </pre>
-            </div>
-
-            {/* Content Blocker Rules */}
-            <div className="flex flex-col justify-between space-y-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-[var(--text-primary)]">
-                    3. Mobile Browser Filter List
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyFilter()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1 text-[10px] font-medium text-[var(--text-primary)]"
-                  >
-                    {copiedFilter ? (
-                      <>
-                        <Check className="h-3 w-3 text-[var(--accent-secondary)]" />{" "}
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" /> Copy Rules
-                      </>
-                    )}
-                  </button>
-                </div>
-                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                  For AdGuard (Android/iOS), uBlock Origin, or Safari Content
-                  Blockers:
-                </p>
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={dnsConfirmed}
+                    onChange={(e) => confirmDnsConfigured(e.target.checked)}
+                    className="accent-[var(--accent-primary)]"
+                  />
+                  Private DNS / Blocker Active
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyFilter()}
+                  className="text-[10px] font-semibold text-[var(--accent-primary)] underline"
+                >
+                  {copiedFilter ? "Copied!" : "Filter List"}
+                </button>
               </div>
-              <pre className="max-h-20 overflow-x-auto rounded-lg bg-[var(--bg-canvas)] p-2 text-[10px] text-[var(--text-secondary)]">
-                {filterListText}
-              </pre>
             </div>
           </div>
         </div>
@@ -720,11 +979,11 @@ export function TargetedBlockingPanel() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                  <ShieldAlert className="h-3 w-3" /> Shield Permissions &amp; Lock
+                  <ShieldAlert className="h-3 w-3" /> Permissions &amp; Real Lock Gate
                 </span>
                 <h3 className="font-editorial mt-1.5 text-2xl text-[var(--text-primary)]">
                   {promptRule
-                    ? `Activate ${promptRule.target_name}`
+                    ? `Pause ${promptRule.target_name}`
                     : `Lock ${enabledCount} Active Shields`}
                 </h3>
               </div>
@@ -738,22 +997,164 @@ export function TargetedBlockingPanel() {
               </button>
             </div>
 
-            {/* 1. Notification Permission Step */}
+            {/* Step 1: Verified Blocker & Phone Permission Check */}
+            <div
+              className={`space-y-2.5 rounded-2xl border p-3.5 text-xs ${
+                isEnforcementVerified
+                  ? "border-emerald-500/35 bg-emerald-500/10"
+                  : "border-amber-500/40 bg-amber-500/10"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  1. Real Device Access &amp; Permission Verification
+                </p>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    isEnforcementVerified
+                      ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                      : "bg-amber-500/20 text-amber-800 dark:text-amber-300"
+                  }`}
+                >
+                  {isEnforcementVerified ? "Verified Ready" : "Action Needed"}
+                </span>
+              </div>
+
+              {nativeAppDetected ? (
+                <div className="space-y-2">
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    Grant Android permissions so Aurelia can detect and pause
+                    Instagram or selected phone apps:
+                  </p>
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                    <button
+                      type="button"
+                      onClick={requestNativeUsageAccess}
+                      className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-[11px]"
+                    >
+                      <span>Usage Access</span>
+                      <strong
+                        className={
+                          nativePermissions.usageAccess
+                            ? "text-emerald-600"
+                            : "text-[var(--accent-primary)]"
+                        }
+                      >
+                        {nativePermissions.usageAccess ? "Granted" : "Grant"}
+                      </strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={requestNativeOverlay}
+                      className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-[11px]"
+                    >
+                      <span>Overlay</span>
+                      <strong
+                        className={
+                          nativePermissions.overlay
+                            ? "text-emerald-600"
+                            : "text-[var(--accent-primary)]"
+                        }
+                      >
+                        {nativePermissions.overlay ? "Granted" : "Grant"}
+                      </strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={requestNativeAccessibility}
+                      className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-[11px]"
+                    >
+                      <span>Shield Service</span>
+                      <strong
+                        className={
+                          nativePermissions.accessibility
+                            ? "text-emerald-600"
+                            : "text-[var(--accent-primary)]"
+                        }
+                      >
+                        {nativePermissions.accessibility ? "On" : "Enable"}
+                      </strong>
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={openNativeAppPicker}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                    >
+                      <Smartphone className="h-3 w-3 text-[var(--accent-primary)]" />
+                      Pick Installed Phone Apps ({nativeSelectedApps.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={refreshNativeStatus}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Recheck
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2.5 text-[11px]">
+                  <p className="leading-relaxed text-[var(--text-secondary)]">
+                    Aurelia locks apps for real—never just for show. Connect one
+                    real blocker on this device to unlock activation:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={ANDROID_APK_DOWNLOAD_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 font-semibold text-[var(--accent-primary-ink)]"
+                    >
+                      <Download className="h-3 w-3" />
+                      {isMobileClient ? "Install Aurelia Android APK" : "Get Android APK"}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={pingExtension}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold text-[var(--text-primary)]"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      {extensionConnected ? "Extension Connected" : "Check Extension"}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
+                    <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[var(--text-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={dnsConfirmed}
+                        onChange={(e) => confirmDnsConfigured(e.target.checked)}
+                        className="accent-[var(--accent-primary)]"
+                      />
+                      I applied Private DNS / Mobile Blocker domains
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyDnsHostnames()}
+                      className="font-semibold text-[var(--accent-primary)] underline"
+                    >
+                      {copiedDns ? "Copied Domains" : "Copy Domains"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Step 2: Notification Permission */}
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Bell className="h-4 w-4 text-[var(--accent-primary)]" />
                   <div>
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
-                      1. Notification &amp; Alert Permission
+                      2. Notification &amp; Timer Chimes
                     </p>
                     <p className="text-[11px] text-[var(--text-secondary)]">
                       {notificationPermission === "granted" &&
                       profile.notifications_enabled
-                        ? "Granted — Aurelia will chime & notify when lock completes."
-                        : notificationPermission === "denied"
-                        ? "Browser notifications blocked — enable in site settings if wanted."
-                        : "Grant alert permission so Aurelia notifies when shield locks or unlocks."}
+                        ? "Granted — Aurelia notifies when shield locks or unlocks."
+                        : "Allow alerts so timer completion sounds play."}
                     </p>
                   </div>
                 </div>
@@ -762,7 +1163,12 @@ export function TargetedBlockingPanel() {
                 !profile.notifications_enabled ? (
                   <button
                     type="button"
-                    onClick={() => void requestShieldNotifications()}
+                    onClick={() => {
+                      if (nativeAppDetected) {
+                        requestNativeNotifications();
+                      }
+                      void requestShieldNotifications();
+                    }}
                     className="rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
                   >
                     Allow Alerts
@@ -775,11 +1181,11 @@ export function TargetedBlockingPanel() {
               </div>
             </div>
 
-            {/* 2. Feed-Only vs Full Platform Scope */}
+            {/* Step 3: Blocking Scope */}
             {promptRule && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-[var(--text-primary)]">
-                  2. What should be blocked?
+                  3. Pause Scope
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
@@ -795,8 +1201,7 @@ export function TargetedBlockingPanel() {
                       Feed-Only (Reels / Shorts)
                     </p>
                     <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                      Blocks {promptRule.target_pattern} while keeping DMs and
-                      search open.
+                      Blocks short-form feed while keeping DMs and Search open.
                     </p>
                   </button>
 
@@ -810,21 +1215,21 @@ export function TargetedBlockingPanel() {
                     }`}
                   >
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
-                      Full Site / App Domain
+                      Full App Pause
                     </p>
                     <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                      Blocks the entire platform during this lock session.
+                      Locks opening the entire app until timer ends.
                     </p>
                   </button>
                 </div>
               </div>
             )}
 
-            {/* 3. Timed Lock Duration */}
+            {/* Step 4: Timed Lock Duration */}
             <div className="space-y-2.5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                 <Clock className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                {promptRule ? "3. Lock Duration" : "2. Lock Duration"}
+                {promptRule ? "4. Lock Duration" : "3. Lock Duration"}
               </p>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {SHIELD_DURATION_OPTIONS.map((opt) => (
@@ -856,8 +1261,8 @@ export function TargetedBlockingPanel() {
                       Strict Shield Lock
                     </strong>
                     <span className="block text-[11px] text-[var(--text-secondary)]">
-                      Cannot turn off, pause, or reduce shields inside Aurelia
-                      or the Chrome extension until the timer hits zero.
+                      Prevents pausing or unlocking inside Aurelia or the paused
+                      phone app until countdown reaches 00:00.
                     </span>
                   </span>
                 </label>
@@ -874,12 +1279,14 @@ export function TargetedBlockingPanel() {
               </button>
               <button
                 type="button"
-                disabled={activatingShield}
+                disabled={activatingShield || !isEnforcementVerified}
                 onClick={() => void handleConfirmShieldActivation()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                {activatingShield
+                {!isEnforcementVerified
+                  ? "Verify Device Above First"
+                  : activatingShield
                   ? "Activating..."
                   : selectedDurationMinutes > 0
                   ? `Activate & Lock (${selectedDurationMinutes}m)`

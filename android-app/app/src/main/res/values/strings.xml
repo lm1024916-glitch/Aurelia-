@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aurelia</string>
+    <string name="accessibility_service_label">Aurelia Distraction Shield</string>
+    <string name="accessibility_service_description">Monitors active apps and Reels/Shorts feeds so Aurelia can pause apps you chose until your timed shield session ends. No messages, passwords, or private inputs are collected.</string>
+</resources>

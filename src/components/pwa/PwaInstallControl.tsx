@@ -2,7 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, Download, Share, Smartphone, X } from "lucide-react";
+import { CheckCircle2, Download, Share, Shield, Smartphone, X } from "lucide-react";
+import {
+  ANDROID_APK_DOWNLOAD_URL,
+  getNativeBridge,
+  isAndroidClientUserAgent,
+} from "@/lib/wellbeing/nativeBridge";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -43,6 +48,8 @@ export function PwaInstallButton({
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
+  const [isAndroidBrowser, setIsAndroidBrowser] = useState(false);
   const [isIos, setIsIos] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
@@ -50,8 +57,13 @@ export function PwaInstallButton({
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    const native = Boolean(getNativeBridge());
+    setIsNativeApp(native);
+    setIsAndroidBrowser(isAndroidClientUserAgent());
+
     const nav = window.navigator as Navigator & { standalone?: boolean };
     const standalone =
+      native ||
       window.matchMedia("(display-mode: standalone)").matches ||
       nav.standalone === true;
     setIsInstalled(standalone);
@@ -100,7 +112,7 @@ export function PwaInstallButton({
     setGuideOpen(true);
   };
 
-  if (isInstalled && variant !== "card") {
+  if ((isInstalled || isNativeApp) && variant !== "card") {
     return null;
   }
 
@@ -118,26 +130,41 @@ export function PwaInstallButton({
                   Mobile &amp; Desktop App
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  {isInstalled
-                    ? "Running in standalone app mode."
-                    : "Install Aurelia on your phone home screen for full-screen focus."}
+                  {isNativeApp
+                    ? "Running in Aurelia Android App with native app-lock support."
+                    : isInstalled
+                    ? "Running in standalone PWA mode. Install the Android APK for native app locking."
+                    : "Install the Android APK for real Instagram/app locking, or add as a home screen app."}
                 </p>
               </div>
             </div>
 
-            {isInstalled || justInstalled ? (
+            {isNativeApp ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-secondary)]/15 px-3 py-1.5 text-xs font-semibold text-[var(--accent-secondary)]">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Installed
+                <CheckCircle2 className="h-3.5 w-3.5" /> Native Android Active
               </span>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleInstallClick()}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {deferredPrompt ? "Install App" : "How to Install"}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={ANDROID_APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+                >
+                  <Shield className="h-3.5 w-3.5" />
+                  Download Android APK
+                </a>
+                {!isInstalled && !justInstalled && (
+                  <button
+                    type="button"
+                    onClick={() => void handleInstallClick()}
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {deferredPrompt ? "Install PWA" : "PWA Guide"}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -231,29 +258,45 @@ export function PwaInstallButton({
                   </li>
                 </ol>
               ) : (
-                <ol className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  <li>
-                    <strong className="text-[var(--text-primary)]">
-                      Android Chrome:
-                    </strong>{" "}
-                    Tap the <strong className="text-[var(--text-primary)]">⋮</strong>{" "}
-                    menu (top right) and tap{" "}
-                    <strong className="text-[var(--text-primary)]">
-                      Install app
-                    </strong>{" "}
-                    (or <em>Add to Home screen</em>).
-                  </li>
-                  <li>
-                    <strong className="text-[var(--text-primary)]">
-                      Desktop Chrome / Edge:
-                    </strong>{" "}
-                    Click the{" "}
-                    <strong className="text-[var(--text-primary)]">
-                      Install
-                    </strong>{" "}
-                    icon in the right side of your address bar.
-                  </li>
-                </ol>
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)]/55 p-4 text-xs">
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      Android App (.apk) — Pause Real Phone Apps &amp; Instagram Reels
+                    </p>
+                    <p className="mt-1 leading-relaxed text-[var(--text-secondary)]">
+                      Installing the native Android app lets Aurelia request Usage
+                      Access &amp; Accessibility permissions to actually lock distracting
+                      apps on your phone.
+                    </p>
+                    <a
+                      href={ANDROID_APK_DOWNLOAD_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
+                    >
+                      <Shield className="h-3.5 w-3.5" />
+                      Download Aurelia Android APK
+                    </a>
+                  </div>
+
+                  <ol className="space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <li>
+                      <strong className="text-[var(--text-primary)]">
+                        {isAndroidBrowser ? "Or Add Web PWA in Chrome:" : "Android Chrome PWA:"}
+                      </strong>{" "}
+                      Tap <strong className="text-[var(--text-primary)]">⋮</strong> menu →{" "}
+                      <strong className="text-[var(--text-primary)]">Install app</strong>.
+                    </li>
+                    <li>
+                      <strong className="text-[var(--text-primary)]">
+                        Desktop Chrome / Edge:
+                      </strong>{" "}
+                      Click the{" "}
+                      <strong className="text-[var(--text-primary)]">Install</strong> icon in
+                      the address bar.
+                    </li>
+                  </ol>
+                </div>
               )}
 
               <button

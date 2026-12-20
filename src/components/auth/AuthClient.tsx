@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ExternalLink, Mail, Lock, Sparkles, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
 import type { AppSettings } from "@/types/aurelia";
 
 export function AuthClient({
@@ -37,11 +38,18 @@ export function AuthClient({
   const [errorMsg, setErrorMsg] = useState(initialError);
   const [successMsg, setSuccessMsg] = useState("");
   const [isEmbeddedWebView, setIsEmbeddedWebView] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
+  const [otpMode, setOtpMode] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const native = Boolean(getNativeBridge());
+    setIsNativeApp(native);
     const ua = window.navigator.userAgent || "";
     const embedded =
+      native ||
       /; wv\)|FBAN|FBAV|Instagram|Line\/|MicroMessenger|Twitter|Snapchat/i.test(
         ua
       );
@@ -174,6 +182,55 @@ export function AuthClient({
         "Verification link sent! Check your email inbox to activate your account."
       );
     }
+  };
+
+  const handleOtpAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setSuccessMsg("");
+    if (!supabase) {
+      setErrorMsg(
+        "Supabase environment variables are not configured on this deployment yet."
+      );
+      return;
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setErrorMsg("Enter your email address first.");
+      return;
+    }
+    setLoading(true);
+    if (!otpSent) {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: {
+          shouldCreateUser: !signupsBlocked,
+        },
+      });
+      setLoading(false);
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      setOtpSent(true);
+      setSuccessMsg(
+        "Sign-in code / link sent to your email. If your email shows a 6-digit code, enter it below (or open your login link in Chrome)."
+      );
+      return;
+    }
+
+    const { error } = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: otpCode.trim(),
+      type: "email",
+    });
+    setLoading(false);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+    router.push(nextPath);
+    router.refresh();
   };
 
   return (
@@ -332,28 +389,32 @@ export function AuthClient({
               {isEmbeddedWebView && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
                   <span>
-                    In-app browsers restrict Google OAuth. Use Email below or:
+                    {isNativeApp
+                      ? "Inside Aurelia Android App: sign in with Email & Password or an Email Code below."
+                      : "In-app browsers restrict Google OAuth. Use Email below or:"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const url = window.location.href;
-                      const isAndroid = /Android/i.test(
-                        window.navigator.userAgent
-                      );
-                      if (isAndroid) {
-                        window.location.href = `intent://${url.replace(
-                          /^https?:\/\//i,
-                          ""
-                        )}#Intent;scheme=https;package=com.android.chrome;end`;
-                      } else {
-                        window.open(url, "_blank", "noopener,noreferrer");
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)] underline"
-                  >
-                    <ExternalLink className="h-3 w-3" /> Open in Browser
-                  </button>
+                  {!isNativeApp && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url = window.location.href;
+                        const isAndroid = /Android/i.test(
+                          window.navigator.userAgent
+                        );
+                        if (isAndroid) {
+                          window.location.href = `intent://${url.replace(
+                            /^https?:\/\//i,
+                            ""
+                          )}#Intent;scheme=https;package=com.android.chrome;end`;
+                        } else {
+                          window.open(url, "_blank", "noopener,noreferrer");
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)] underline"
+                    >
+                      <ExternalLink className="h-3 w-3" /> Open in Browser
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -363,6 +424,65 @@ export function AuthClient({
                 <span className="h-px flex-1 bg-[var(--border-hairline)]" />
               </div>
 
+              {otpMode ? (
+                <form onSubmit={handleOtpAuth} className="space-y-4">
+                  <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                    Email Address
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@gmail.com"
+                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                      />
+                    </div>
+                  </label>
+
+                  {otpSent && (
+                    <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                      6-Digit Email Code
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value)}
+                        placeholder="123456"
+                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm tracking-widest text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                      />
+                    </label>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full rounded-2xl bg-[var(--accent-primary)] py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                  >
+                    {loading
+                      ? "Please wait..."
+                      : otpSent
+                      ? "Verify Code & Sign In"
+                      : "Send Email Sign-In Code"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpMode(false);
+                      setOtpSent(false);
+                      setOtpCode("");
+                      setErrorMsg("");
+                      setSuccessMsg("");
+                    }}
+                    className="w-full text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Back to Email &amp; Password
+                  </button>
+                </form>
+              ) : (
               <form onSubmit={handleEmailAuth} className="space-y-4">
                 {mode === "signup" && (
                   <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
@@ -424,6 +544,20 @@ export function AuthClient({
                     : "Create Workspace"}
                 </button>
               </form>
+              )}
+              {!otpMode && mode === "login" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpMode(true);
+                    setErrorMsg("");
+                    setSuccessMsg("");
+                  }}
+                  className="w-full text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                >
+                  Use 6-Digit Email Code instead (No Password)
+                </button>
+              )}
             </div>
           )}
         </div>

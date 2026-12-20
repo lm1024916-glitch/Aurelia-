@@ -21,6 +21,15 @@ import {
 } from "@/lib/wellbeing/blockingRules";
 import { hasWellbeingProAccess } from "@/lib/wellbeing/plans";
 import {
+  DEFAULT_NATIVE_PERMISSIONS,
+  getNativeBridge,
+  readNativePermissionStatus,
+  readNativeSelectedApps,
+  syncShieldToNativeBridge,
+  type NativePermissionStatus,
+  type NativeSelectedApp,
+} from "@/lib/wellbeing/nativeBridge";
+import {
   clearStrictLockState,
   isStrictLockActive,
   readStrictLockState,
@@ -37,6 +46,13 @@ import type {
   WellbeingUsageLog,
 } from "@/types/wellbeing";
 
+export type ShieldEnforcementMode =
+  | "android_native_ready"
+  | "android_native_needs_permission"
+  | "extension_connected"
+  | "dns_verified"
+  | "unverified";
+
 interface WellbeingContextValue {
   hasProAccess: boolean;
   loading: boolean;
@@ -47,9 +63,23 @@ interface WellbeingContextValue {
   strictLock: StrictTimerLockState | null;
   isStrictLocked: boolean;
   extensionConnected: boolean;
+  nativeAppDetected: boolean;
+  nativePermissions: NativePermissionStatus;
+  nativeSelectedApps: NativeSelectedApp[];
+  dnsConfirmed: boolean;
+  enforcementMode: ShieldEnforcementMode;
+  isEnforcementVerified: boolean;
   notificationPermission: NotificationPermission | "unsupported";
   openPaywall: (feature?: WellbeingProFeatureKey | null) => void;
   pingExtension: () => void;
+  refreshNativeStatus: () => void;
+  requestNativeUsageAccess: () => void;
+  requestNativeOverlay: () => void;
+  requestNativeAccessibility: () => void;
+  requestNativeNotifications: () => void;
+  openNativePermissionWizard: () => void;
+  openNativeAppPicker: () => void;
+  confirmDnsConfigured: (value: boolean) => void;
   requestShieldNotifications: () => Promise<NotificationPermission | "unsupported">;
   toggleBlockingRule: (rule: WellbeingBlockingRule) => Promise<boolean>;
   toggleBlockingScope: (
@@ -126,6 +156,13 @@ export function WellbeingProvider({
   const [usageLogs, setUsageLogs] = useState<WellbeingUsageLog[]>([]);
   const [strictLock, setStrictLock] = useState<StrictTimerLockState | null>(null);
   const [extensionConnected, setExtensionConnected] = useState(false);
+  const [nativeAppDetected, setNativeAppDetected] = useState(false);
+  const [nativePermissions, setNativePermissions] =
+    useState<NativePermissionStatus>(DEFAULT_NATIVE_PERMISSIONS);
+  const [nativeSelectedApps, setNativeSelectedApps] = useState<
+    NativeSelectedApp[]
+  >([]);
+  const [dnsConfirmed, setDnsConfirmed] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState<
     NotificationPermission | "unsupported"
   >("default");
@@ -134,12 +171,124 @@ export function WellbeingProvider({
     strictLockRef.current = strictLock;
   }, [strictLock]);
 
+  const refreshNativeStatus = useCallback(() => {
+    const bridge = getNativeBridge();
+    if (!bridge) {
+      setNativeAppDetected(false);
+      setNativePermissions(DEFAULT_NATIVE_PERMISSIONS);
+      setNativeSelectedApps([]);
+      return;
+    }
+    setNativeAppDetected(true);
+    const perms = readNativePermissionStatus();
+    setNativePermissions(perms);
+    setNativeSelectedApps(readNativeSelectedApps());
+    if (perms.notifications) {
+      setNotificationPermission("granted");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        setDnsConfirmed(
+          window.localStorage.getItem("aurelia_dns_blocker_confirmed_v1") ===
+            "true"
+        );
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+    refreshNativeStatus();
+
+    const handleNativeEvent = () => refreshNativeStatus();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        refreshNativeStatus();
+      }
+    };
+    window.addEventListener("aureliaNativeUpdated", handleNativeEvent);
+    window.addEventListener("focus", handleNativeEvent);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("aureliaNativeUpdated", handleNativeEvent);
+      window.removeEventListener("focus", handleNativeEvent);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [refreshNativeStatus]);
+
   useEffect(() => {
     if (typeof Notification === "undefined") {
       setNotificationPermission("unsupported");
       return;
     }
     setNotificationPermission(Notification.permission);
+  }, []);
+
+  const enforcementMode = useMemo<ShieldEnforcementMode>(() => {
+    if (nativeAppDetected) {
+      return nativePermissions.allGranted
+        ? "android_native_ready"
+        : "android_native_needs_permission";
+    }
+    if (extensionConnected) return "extension_connected";
+    if (dnsConfirmed) return "dns_verified";
+    return "unverified";
+  }, [
+    dnsConfirmed,
+    extensionConnected,
+    nativeAppDetected,
+    nativePermissions.allGranted,
+  ]);
+
+  const isEnforcementVerified = useMemo(
+    () =>
+      enforcementMode === "android_native_ready" ||
+      enforcementMode === "extension_connected" ||
+      enforcementMode === "dns_verified",
+    [enforcementMode]
+  );
+
+  const requestNativeUsageAccess = useCallback(() => {
+    getNativeBridge()?.requestUsageAccess();
+  }, []);
+
+  const requestNativeOverlay = useCallback(() => {
+    getNativeBridge()?.requestOverlayPermission();
+  }, []);
+
+  const requestNativeAccessibility = useCallback(() => {
+    getNativeBridge()?.requestAccessibilityPermission();
+  }, []);
+
+  const requestNativeNotifications = useCallback(() => {
+    getNativeBridge()?.requestNotificationPermission();
+  }, []);
+
+  const openNativePermissionWizard = useCallback(() => {
+    getNativeBridge()?.openPermissionWizard();
+  }, []);
+
+  const openNativeAppPicker = useCallback(() => {
+    getNativeBridge()?.openAppPicker();
+  }, []);
+
+  const confirmDnsConfigured = useCallback((value: boolean) => {
+    setDnsConfirmed(value);
+    if (typeof window !== "undefined") {
+      try {
+        if (value) {
+          window.localStorage.setItem(
+            "aurelia_dns_blocker_confirmed_v1",
+            "true"
+          );
+        } else {
+          window.localStorage.removeItem("aurelia_dns_blocker_confirmed_v1");
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -294,6 +443,12 @@ export function WellbeingProvider({
       },
       window.location.origin
     );
+    syncShieldToNativeBridge(
+      hasProAccess,
+      blockingRules,
+      appLimits,
+      strictLock
+    );
   }, [appLimits, blockingRules, hasProAccess, strictLock]);
 
   const pingExtension = useCallback(() => {
@@ -334,6 +489,15 @@ export function WellbeingProvider({
   const toggleBlockingRule = useCallback(
     async (rule: WellbeingBlockingRule): Promise<boolean> => {
       if (!requirePro("targeted_blocking")) return false;
+      if (!rule.is_enabled && !isEnforcementVerified) {
+        pushToast(
+          nativeAppDetected
+            ? "Grant Usage Access, Display Over Apps & Accessibility permissions first so your phone can pause this app."
+            : "Verify Aurelia Android App, Desktop Extension, or Private DNS first before enabling a shield.",
+          "error"
+        );
+        return false;
+      }
       if (rule.is_enabled && isStrictLockActive(strictLockRef.current)) {
         pushToast(
           "Strict Mode lock active — cannot disable feed shields until session finishes.",
@@ -384,7 +548,14 @@ export function WellbeingProvider({
         return false;
       }
     },
-    [profile.id, pushToast, requirePro, supabase]
+    [
+      isEnforcementVerified,
+      nativeAppDetected,
+      profile.id,
+      pushToast,
+      requirePro,
+      supabase,
+    ]
   );
 
   const updateBlockingSchedule = useCallback(
@@ -438,7 +609,14 @@ export function WellbeingProvider({
         return false;
       }
     },
-    [profile.id, pushToast, requirePro, supabase]
+    [
+      isEnforcementVerified,
+      nativeAppDetected,
+      profile.id,
+      pushToast,
+      requirePro,
+      supabase,
+    ]
   );
 
   const toggleBlockingScope = useCallback(
@@ -519,7 +697,14 @@ export function WellbeingProvider({
         return false;
       }
     },
-    [profile.id, pushToast, requirePro, supabase]
+    [
+      isEnforcementVerified,
+      nativeAppDetected,
+      profile.id,
+      pushToast,
+      requirePro,
+      supabase,
+    ]
   );
 
   const saveAppLimit = useCallback(
@@ -582,7 +767,14 @@ export function WellbeingProvider({
         return false;
       }
     },
-    [profile.id, pushToast, requirePro, supabase]
+    [
+      isEnforcementVerified,
+      nativeAppDetected,
+      profile.id,
+      pushToast,
+      requirePro,
+      supabase,
+    ]
   );
 
   const logUsageCheckIn = useCallback(
@@ -722,6 +914,15 @@ export function WellbeingProvider({
       if (!requirePro(input.strictMode ? "strict_mode" : "targeted_blocking")) {
         return null;
       }
+      if (!isEnforcementVerified) {
+        pushToast(
+          nativeAppDetected
+            ? "Grant required Android phone permissions first before locking shields."
+            : "Connect Aurelia Android App, Desktop Extension, or Private DNS first.",
+          "error"
+        );
+        return null;
+      }
       if (
         typeof Notification !== "undefined" &&
         Notification.permission === "granted" &&
@@ -744,7 +945,15 @@ export function WellbeingProvider({
         strictMode: input.strictMode,
       });
     },
-    [profile.notifications_enabled, requirePro, startFocusSession, updateProfile]
+    [
+      isEnforcementVerified,
+      nativeAppDetected,
+      profile.notifications_enabled,
+      pushToast,
+      requirePro,
+      startFocusSession,
+      updateProfile,
+    ]
   );
 
   const recordStrictBypassAttempt = useCallback(async () => {
@@ -887,9 +1096,23 @@ export function WellbeingProvider({
       strictLock,
       isStrictLocked,
       extensionConnected,
+      nativeAppDetected,
+      nativePermissions,
+      nativeSelectedApps,
+      dnsConfirmed,
+      enforcementMode,
+      isEnforcementVerified,
       notificationPermission,
       openPaywall,
       pingExtension,
+      refreshNativeStatus,
+      requestNativeUsageAccess,
+      requestNativeOverlay,
+      requestNativeAccessibility,
+      requestNativeNotifications,
+      openNativePermissionWizard,
+      openNativeAppPicker,
+      confirmDnsConfigured,
       requestShieldNotifications,
       toggleBlockingRule,
       toggleBlockingScope,
@@ -914,9 +1137,23 @@ export function WellbeingProvider({
       strictLock,
       isStrictLocked,
       extensionConnected,
+      nativeAppDetected,
+      nativePermissions,
+      nativeSelectedApps,
+      dnsConfirmed,
+      enforcementMode,
+      isEnforcementVerified,
       notificationPermission,
       openPaywall,
       pingExtension,
+      refreshNativeStatus,
+      requestNativeUsageAccess,
+      requestNativeOverlay,
+      requestNativeAccessibility,
+      requestNativeNotifications,
+      openNativePermissionWizard,
+      openNativeAppPicker,
+      confirmDnsConfigured,
       requestShieldNotifications,
       toggleBlockingRule,
       toggleBlockingScope,

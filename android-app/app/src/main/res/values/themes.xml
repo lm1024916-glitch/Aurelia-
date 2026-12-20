@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aurelia" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#C26A4A</item>
+        <item name="colorPrimaryDark">#9A4E33</item>
+        <item name="colorAccent">#5C7A67</item>
+        <item name="android:statusBarColor">#FAF8F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#FAF8F5</item>
+    </style>
+
+    <style name="Theme.Aurelia.LockOverlay" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#C26A4A</item>
+        <item name="android:statusBarColor">#0F1115</item>
+        <item name="android:navigationBarColor">#0F1115</item>
+        <item name="android:windowBackground">#0F1115</item>
+    </style>
+</resources>
