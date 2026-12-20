@@ -249,7 +249,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
                 <span className="tabular-time font-editorial text-4xl text-[var(--text-primary)]">
                   25:00
                 </span>
-                <span className="text-xs text-[var(--text-muted)]">Warm Rain</span>
+                <span className="text-xs text-[var(--text-muted)]">Felt Piano</span>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
                 Built-in Web Audio soundscapes &amp; orbital timer inside every task.
@@ -370,7 +370,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
             {
               icon: Headphones,
               title: "Ambient Focus Studio",
-              desc: "Click Focus on any task for an orbital countdown timer with Warm Rain, Forest Wind, and Brown Noise audio.",
+              desc: "Click Focus on any task for an orbital countdown timer with Rain, Cozy Fireplace, Ocean Waves, and Felt Piano.",
               accent: "var(--accent-secondary)",
             },
             {
