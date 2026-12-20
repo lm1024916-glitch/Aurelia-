@@ -11,7 +11,11 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButton
 
 class ShieldLockActivity : AppCompatActivity() {
@@ -50,7 +54,13 @@ class ShieldLockActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -67,6 +77,18 @@ class ShieldLockActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#0F1115"))
             val pad = (28 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad, pad, pad)
+        }
+
+        val lockPad = (28 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(
+                lockPad + bars.left,
+                lockPad + bars.top,
+                lockPad + bars.right,
+                lockPad + bars.bottom
+            )
+            insets
         }
 
         val eyebrow = TextView(this).apply {

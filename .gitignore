@@ -43,4 +43,7 @@ next-env.d.ts
 /android-app/local.properties
 /android-app/*.jks
 /android-app/*.base64.txt
+/android-app/keystore.properties
+/android-app/.idea/
+/android-app/*.iml
 /dist/

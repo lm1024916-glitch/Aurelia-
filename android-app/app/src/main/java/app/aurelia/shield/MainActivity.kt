@@ -21,11 +21,17 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.button.MaterialButton
 
@@ -41,7 +47,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var webView: WebView
     private lateinit var offlineOverlay: LinearLayout
+    private lateinit var splashOverlay: LinearLayout
     private lateinit var bridge: WebAppBridge
+    private var initialPageLoaded = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     private val notifPermissionLauncher = registerForActivityResult(
@@ -61,10 +69,24 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         PermissionHelper.createNotificationChannels(this)
 
-        rootContainer = FrameLayout(this)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#FAF8F5"))
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         swipeRefresh = SwipeRefreshLayout(this).apply {
             setColorSchemeColors(Color.parseColor("#C26A4A"))
@@ -86,9 +108,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         offlineOverlay = buildOfflineFallbackView()
+        splashOverlay = buildSplashOverlay()
 
         rootContainer.addView(swipeRefresh)
         rootContainer.addView(offlineOverlay)
+        rootContainer.addView(splashOverlay)
         setContentView(rootContainer)
 
         val cookieManager = CookieManager.getInstance()
@@ -98,7 +122,6 @@ class MainActivity : AppCompatActivity() {
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
             allowFileAccess = false
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -124,6 +147,10 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 swipeRefresh.isRefreshing = false
                 bridge.updateCurrentUrl(url)
+                if (!initialPageLoaded) {
+                    initialPageLoaded = true
+                    dismissSplashSmoothly()
+                }
                 if (WebAppBridge.isTrustedAppUrl(url)) {
                     notifyWebNativeState()
                 }
@@ -137,6 +164,7 @@ class MainActivity : AppCompatActivity() {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
                     swipeRefresh.isRefreshing = false
+                    dismissSplashSmoothly()
                     offlineOverlay.visibility = View.VISIBLE
                 }
             }
@@ -192,6 +220,7 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
+            dismissSplashSmoothly()
         } else {
             webView.loadUrl(START_URL)
         }
@@ -209,6 +238,52 @@ class MainActivity : AppCompatActivity() {
         when (intent?.action) {
             ACTION_OPEN_PERMISSIONS -> startActivity(Intent(this, PermissionsActivity::class.java))
             ACTION_OPEN_APP_PICKER -> startActivity(Intent(this, AppSelectorActivity::class.java))
+        }
+    }
+
+    private fun dismissSplashSmoothly() {
+        if (splashOverlay.visibility == View.GONE) return
+        splashOverlay.animate()
+            .alpha(0f)
+            .setDuration(240L)
+            .withEndAction { splashOverlay.visibility = View.GONE }
+            .start()
+    }
+
+    private fun buildSplashOverlay(): LinearLayout {
+        val density = resources.displayMetrics.density
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#FAF8F5"))
+
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_aurelia_shield)
+                val size = (72 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(size, size)
+            })
+
+            addView(TextView(context).apply {
+                text = "Aurelia"
+                textSize = 30f
+                typeface = Typeface.SERIF
+                setTextColor(Color.parseColor("#231F1D"))
+                gravity = Gravity.CENTER
+                setPadding(0, (14 * density).toInt(), 0, (6 * density).toInt())
+            })
+
+            addView(TextView(context).apply {
+                text = "Intentional Calendar & Shield"
+                textSize = 12f
+                setTextColor(Color.parseColor("#6E655E"))
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, (18 * density).toInt())
+            })
+
+            addView(ProgressBar(context).apply {
+                val pSize = (28 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(pSize, pSize)
+            })
         }
     }
 

@@ -10,7 +10,11 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 
@@ -33,7 +37,13 @@ class AppSelectorActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         val strictActive = ShieldStorage.isStrictLockActive(this)
         val currentMap = ShieldStorage.getSelectedApps(this)
@@ -45,6 +55,18 @@ class AppSelectorActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#FAF8F5"))
             val pad = (18 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad, pad, pad)
+        }
+
+        val basePad = (18 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(
+                basePad + bars.left,
+                basePad + bars.top,
+                basePad + bars.right,
+                basePad + bars.bottom
+            )
+            insets
         }
 
         val header = TextView(this).apply {

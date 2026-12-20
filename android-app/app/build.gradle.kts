@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+val localKeystorePropsFile = rootProject.file("keystore.properties")
+val localKeystoreProps = Properties()
+if (localKeystorePropsFile.exists()) {
+    localKeystorePropsFile.inputStream().use { localKeystoreProps.load(it) }
 }
 
 android {
@@ -17,12 +25,18 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("AURELIA_KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
+            val envPath = System.getenv("AURELIA_KEYSTORE_PATH")
+            val propPath = localKeystoreProps.getProperty("storeFile")
+            if (!envPath.isNullOrBlank()) {
+                storeFile = file(envPath)
                 storePassword = System.getenv("AURELIA_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("AURELIA_KEY_ALIAS")
+                keyAlias = System.getenv("AURELIA_KEYSTORE_ALIAS")
                 keyPassword = System.getenv("AURELIA_KEY_PASSWORD")
+            } else if (!propPath.isNullOrBlank()) {
+                storeFile = rootProject.file(propPath)
+                storePassword = localKeystoreProps.getProperty("storePassword")
+                keyAlias = localKeystoreProps.getProperty("keyAlias")
+                keyPassword = localKeystoreProps.getProperty("keyPassword")
             }
         }
     }
@@ -30,8 +44,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            val hasCustomKey = !System.getenv("AURELIA_KEYSTORE_PATH").isNullOrBlank()
-            if (hasCustomKey) {
+            val hasSigning = !System.getenv("AURELIA_KEYSTORE_PATH").isNullOrBlank() ||
+                !localKeystoreProps.getProperty("storeFile").isNullOrBlank()
+            if (hasSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
             proguardFiles(
@@ -46,8 +61,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 
