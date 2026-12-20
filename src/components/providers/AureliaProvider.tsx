@@ -1800,6 +1800,15 @@ export function AureliaProvider({
         >
       >
     ): Promise<boolean> => {
+      if (
+        patch.avatar_url !== undefined &&
+        patch.avatar_url !== null &&
+        patch.avatar_url.trim().length > 0 &&
+        !/^https:\/\//i.test(patch.avatar_url.trim())
+      ) {
+        pushToast("Avatar URL must start with https://", "error");
+        return false;
+      }
       if (patch.theme_preference) {
         const check = canUseTheme(
           patch.theme_preference,

@@ -104,8 +104,7 @@ class WebAppBridge(
             val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
             val scheme = uri.scheme?.lowercase() ?: return false
             val host = uri.host?.lowercase() ?: return false
-            return (scheme == "https" && host == "aurelia-zeta-six.vercel.app") ||
-                ((scheme == "https" || scheme == "http") && host == "localhost")
+            return scheme == "https" && host == "aurelia-zeta-six.vercel.app"
         }
     }
 }

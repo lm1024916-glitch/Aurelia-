@@ -18,6 +18,8 @@ export function sanitizeRedirectPath(
 
 const VALID_HOST_REGEX = /^[a-z0-9.-]+(:\d{1,5})?$/i;
 
+const PROJECT_VERCEL_PREVIEW_REGEX = /^aurelia-[a-z0-9-]+-bikash-5072\.vercel\.app$/i;
+
 function isTrustedForwardedHost(
   candidate: string,
   primaryHost: string | null
@@ -27,17 +29,28 @@ function isTrustedForwardedHost(
   if (primaryHost && bare === primaryHost.split(":")[0].toLowerCase()) {
     return true;
   }
-  if (
-    bare === "localhost" ||
-    bare === "127.0.0.1" ||
-    bare.endsWith(".vercel.app") ||
-    bare.endsWith(".trycloudflare.com")
-  ) {
-    return true;
-  }
   const maybeProcess = (
     globalThis as { process?: { env?: Record<string, string | undefined> } }
   ).process;
+  const isProd = maybeProcess?.env?.NODE_ENV === "production";
+
+  if (bare === "aurelia-zeta-six.vercel.app" || PROJECT_VERCEL_PREVIEW_REGEX.test(bare)) {
+    return true;
+  }
+
+  if (!isProd && (bare === "localhost" || bare === "127.0.0.1" || bare.endsWith(".trycloudflare.com"))) {
+    return true;
+  }
+
+  const vercelEnvHosts = [
+    maybeProcess?.env?.VERCEL_URL,
+    maybeProcess?.env?.VERCEL_BRANCH_URL,
+    maybeProcess?.env?.VERCEL_PROJECT_PRODUCTION_URL,
+  ];
+  for (const vh of vercelEnvHosts) {
+    if (vh && bare === vh.trim().toLowerCase()) return true;
+  }
+
   const siteUrl = maybeProcess?.env?.NEXT_PUBLIC_SITE_URL?.trim();
   if (siteUrl) {
     try {

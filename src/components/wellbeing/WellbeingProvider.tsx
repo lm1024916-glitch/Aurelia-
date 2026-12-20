@@ -242,11 +242,8 @@ export function WellbeingProvider({
   ]);
 
   const isEnforcementVerified = useMemo(
-    () =>
-      enforcementMode === "android_native_ready" ||
-      enforcementMode === "extension_connected" ||
-      enforcementMode === "dns_verified",
-    [enforcementMode]
+    () => !nativeAppDetected || nativePermissions.allGranted,
+    [nativeAppDetected, nativePermissions.allGranted]
   );
 
   const requestNativeUsageAccess = useCallback(() => {
@@ -489,11 +486,9 @@ export function WellbeingProvider({
   const toggleBlockingRule = useCallback(
     async (rule: WellbeingBlockingRule): Promise<boolean> => {
       if (!requirePro("targeted_blocking")) return false;
-      if (!rule.is_enabled && !isEnforcementVerified) {
+      if (!rule.is_enabled && nativeAppDetected && !nativePermissions.allGranted) {
         pushToast(
-          nativeAppDetected
-            ? "Grant Usage Access, Display Over Apps & Accessibility permissions first so your phone can pause this app."
-            : "Verify Aurelia Android App, Desktop Extension, or Private DNS first before enabling a shield.",
+          "Grant Usage Access, Display Over Apps & Accessibility permissions first so your phone can pause this app.",
           "error"
         );
         return false;
@@ -549,8 +544,8 @@ export function WellbeingProvider({
       }
     },
     [
-      isEnforcementVerified,
       nativeAppDetected,
+      nativePermissions.allGranted,
       profile.id,
       pushToast,
       requirePro,
@@ -767,14 +762,7 @@ export function WellbeingProvider({
         return false;
       }
     },
-    [
-      isEnforcementVerified,
-      nativeAppDetected,
-      profile.id,
-      pushToast,
-      requirePro,
-      supabase,
-    ]
+    [profile.id, pushToast, requirePro, supabase]
   );
 
   const logUsageCheckIn = useCallback(
@@ -914,11 +902,9 @@ export function WellbeingProvider({
       if (!requirePro(input.strictMode ? "strict_mode" : "targeted_blocking")) {
         return null;
       }
-      if (!isEnforcementVerified) {
+      if (nativeAppDetected && !nativePermissions.allGranted) {
         pushToast(
-          nativeAppDetected
-            ? "Grant required Android phone permissions first before locking shields."
-            : "Connect Aurelia Android App, Desktop Extension, or Private DNS first.",
+          "Grant required Android phone permissions first before locking shields.",
           "error"
         );
         return null;
@@ -946,8 +932,8 @@ export function WellbeingProvider({
       });
     },
     [
-      isEnforcementVerified,
       nativeAppDetected,
+      nativePermissions.allGranted,
       profile.notifications_enabled,
       pushToast,
       requirePro,

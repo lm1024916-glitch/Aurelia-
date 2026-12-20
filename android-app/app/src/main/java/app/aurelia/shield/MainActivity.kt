@@ -80,7 +80,6 @@ class MainActivity : AppCompatActivity() {
             allowFileAccess = false
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            userAgentString = "${userAgentString} AureliaAndroidApp/1.0"
         }
 
         bridge = WebAppBridge(this) {
@@ -192,8 +191,7 @@ class MainActivity : AppCompatActivity() {
         val scheme = uri.scheme?.lowercase() ?: return false
         val host = uri.host?.lowercase() ?: return false
         if (scheme == "https" && host == "aurelia-zeta-six.vercel.app") return true
-        if (scheme == "https" && host.endsWith(".supabase.co")) return true
-        if ((scheme == "https" || scheme == "http") && host == "localhost") return true
+        if (scheme == "https" && host == "jguettksbtovsdhkdtol.supabase.co") return true
         return false
     }
 }

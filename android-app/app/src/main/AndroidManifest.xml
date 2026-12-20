@@ -60,7 +60,6 @@
 
         <activity
             android:name=".ShieldLockActivity"
-            android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Aurelia.LockOverlay" />

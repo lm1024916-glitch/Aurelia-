@@ -208,12 +208,23 @@ export function buildAndroidDnsHostnames(
 ): string[] {
   const seen = new Set<string>();
   const hosts: string[] = [];
+  const pushHost = (h: string) => {
+    if (h && !seen.has(h)) {
+      seen.add(h);
+      hosts.push(h);
+    }
+  };
   for (const rule of rules) {
     if (!rule.is_enabled) continue;
     const host = extractBlockingHostname(rule.target_pattern);
-    if (host && !seen.has(host)) {
-      seen.add(host);
-      hosts.push(host);
+    if (!host) continue;
+    pushHost(host);
+    if (host === "instagram.com") {
+      pushHost("i.instagram.com");
+      pushHost("cdninstagram.com");
+    } else if (host === "youtube.com") {
+      pushHost("m.youtube.com");
+      pushHost("youtu.be");
     }
   }
   return hosts;

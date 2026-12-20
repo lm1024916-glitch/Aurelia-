@@ -24,6 +24,7 @@
     );
     const rules = Array.isArray(raw.blockingRules)
       ? raw.blockingRules
+          .slice(0, 50)
           .filter(
             (r) =>
               r &&
@@ -32,13 +33,21 @@
               r.pattern.trim().length > 0
           )
           .map((r) => ({
-            key: String(r.key || ""),
-            label: String(r.label || r.key || "Blocked Target"),
-            pattern: String(r.pattern).trim(),
-            hostname: String(r.hostname || "").toLowerCase().trim(),
+            key: String(r.key || "").slice(0, 64),
+            label: String(r.label || r.key || "Blocked Target").slice(0, 80),
+            pattern: String(r.pattern)
+              .replace(/[^a-zA-Z0-9._:/?=&*-]/g, "")
+              .trim()
+              .slice(0, 160),
+            hostname: String(r.hostname || "")
+              .replace(/[^a-zA-Z0-9.-]/g, "")
+              .toLowerCase()
+              .trim()
+              .slice(0, 120),
             allowCoreFeatures: Boolean(r.allowCoreFeatures),
-            scheduleWindow: String(r.scheduleWindow || "All day"),
+            scheduleWindow: String(r.scheduleWindow || "All day").slice(0, 40),
           }))
+          .filter((r) => r.pattern.length > 0)
       : [];
     return {
       version: 2,

@@ -29,12 +29,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             val hasCustomKey = !System.getenv("AURELIA_KEYSTORE_PATH").isNullOrBlank()
-            signingConfig = if (hasCustomKey) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasCustomKey) {
+                signingConfig = signingConfigs.getByName("release")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

@@ -10,6 +10,7 @@ const ALLOWED_THEMES = new Set([
   "minimalist-snow",
 ]);
 const ALLOWED_TONES = new Set(["warm", "info", "alert"]);
+const SAFE_EMAIL_REGEX = /^[^\s@<>?&"'\\]+@[^\s@<>?&"'\\]+\.[^\s@<>?&"'\\]+$/;
 
 export async function PATCH(request: Request) {
   const ctx = await getServerAppContext();
@@ -27,8 +28,11 @@ export async function PATCH(request: Request) {
 
   const updates: Database["public"]["Tables"]["app_settings"]["Update"] = {};
 
-  if (typeof body.app_title === "string" && body.app_title.trim().length > 0) {
-    updates.app_title = body.app_title.trim().slice(0, 48);
+  if (typeof body.app_title === "string") {
+    const cleanTitle = body.app_title.replace(/[<>]/g, "").trim().slice(0, 48);
+    if (cleanTitle.length > 0) {
+      updates.app_title = cleanTitle;
+    }
   }
   if (
     typeof body.default_theme === "string" &&
@@ -37,13 +41,23 @@ export async function PATCH(request: Request) {
     updates.default_theme = body.default_theme;
   }
   if (typeof body.support_email === "string" && body.support_email.trim()) {
-    updates.support_email = body.support_email.trim().slice(0, 120);
+    const cleanEmail = body.support_email.trim().slice(0, 120);
+    if (!SAFE_EMAIL_REGEX.test(cleanEmail)) {
+      return NextResponse.json(
+        { error: "Invalid support email format" },
+        { status: 400 }
+      );
+    }
+    updates.support_email = cleanEmail;
   }
   if (typeof body.announcement_enabled === "boolean") {
     updates.announcement_enabled = body.announcement_enabled;
   }
   if (typeof body.announcement_text === "string") {
-    updates.announcement_text = body.announcement_text.trim().slice(0, 280);
+    updates.announcement_text = body.announcement_text
+      .replace(/[<>]/g, "")
+      .trim()
+      .slice(0, 280);
   }
   if (
     typeof body.announcement_tone === "string" &&

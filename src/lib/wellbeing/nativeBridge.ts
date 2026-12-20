@@ -8,12 +8,6 @@ import type {
   WellbeingBlockingRule,
 } from "@/types/wellbeing";
 
-export const ANDROID_APK_DOWNLOAD_URL =
-  "https://github.com/lm1024916-glitch/Aurelia-/releases/latest/download/Aurelia-Android.apk";
-
-export const ANDROID_RELEASES_URL =
-  "https://github.com/lm1024916-glitch/Aurelia-/releases";
-
 export interface NativePermissionStatus {
   usageAccess: boolean;
   overlay: boolean;
