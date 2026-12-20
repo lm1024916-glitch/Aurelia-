@@ -12,12 +12,14 @@ import {
   Sparkles,
   Trees,
   Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { getDurationMinutes } from "@/lib/date";
 import {
+  DEFAULT_SOUNDSCAPE_VOLUME,
   SOUNDSCAPE_OPTIONS,
   soundscapeEngine,
   type SoundscapeMode,
@@ -55,7 +57,10 @@ export function FocusStudioModal() {
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [soundMode, setSoundMode] = useState<SoundscapeMode>("silent");
-  const [volume, setVolume] = useState(0.35);
+  const [volume, setVolume] = useState(DEFAULT_SOUNDSCAPE_VOLUME);
+  const [lastNonZeroVolume, setLastNonZeroVolume] = useState(
+    DEFAULT_SOUNDSCAPE_VOLUME
+  );
 
   useEffect(() => {
     if (!focusStudioOpen) {
@@ -132,8 +137,22 @@ export function FocusStudioModal() {
   };
 
   const handleVolumeChange = (nextVol: number) => {
-    setVolume(nextVol);
-    soundscapeEngine.setVolume(nextVol);
+    const clamped = Math.min(1, Math.max(0, nextVol));
+    setVolume(clamped);
+    if (clamped > 0) {
+      setLastNonZeroVolume(clamped);
+    }
+    soundscapeEngine.setVolume(clamped);
+  };
+
+  const handleToggleMute = () => {
+    if (volume > 0) {
+      handleVolumeChange(0);
+    } else {
+      handleVolumeChange(
+        lastNonZeroVolume > 0 ? lastNonZeroVolume : DEFAULT_SOUNDSCAPE_VOLUME
+      );
+    }
   };
 
   const handleToggleChecklistItem = async (itemId: string) => {
@@ -295,7 +314,7 @@ export function FocusStudioModal() {
                       <Headphones className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                       Ambient Soundscape
                     </span>
-                    {soundMode !== "silent" && (
+                    {soundMode !== "silent" && volume > 0 && (
                       <div className="flex h-3.5 items-end gap-0.5">
                         {[0, 0.2, 0.4, 0.15].map((delay, i) => (
                           <span
@@ -331,12 +350,24 @@ export function FocusStudioModal() {
                     })}
                   </div>
 
-                  <label className="flex items-center gap-2.5 pt-1 text-xs text-[var(--text-muted)]">
-                    <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                  <div className="flex items-center gap-2.5 pt-1 text-xs text-[var(--text-muted)]">
+                    <button
+                      type="button"
+                      onClick={handleToggleMute}
+                      aria-label={volume === 0 ? "Unmute soundscape" : "Mute soundscape"}
+                      className="rounded-lg p-1 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                    >
+                      {volume === 0 ? (
+                        <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                      )}
+                    </button>
                     <input
                       type="range"
-                      min={0.05}
-                      max={0.8}
+                      aria-label="Ambient soundscape volume"
+                      min={0}
+                      max={1}
                       step={0.05}
                       value={volume}
                       onChange={(e) =>
@@ -344,7 +375,10 @@ export function FocusStudioModal() {
                       }
                       className="w-full accent-[var(--accent-primary)]"
                     />
-                  </label>
+                    <span className="tabular-time w-9 shrink-0 text-right text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {Math.round(volume * 100)}%
+                    </span>
+                  </div>
                 </div>
 
                 {/* Live Subtasks or Forest Growth Preview */}
