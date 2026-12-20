@@ -481,6 +481,11 @@ export type Database = {
           reminder_song: string;
           role: string;
           status: string;
+          stripe_current_period_end: string | null;
+          stripe_customer_id: string | null;
+          stripe_price_id: string | null;
+          stripe_subscription_id: string | null;
+          stripe_subscription_status: string | null;
           theme_preference: string;
           time_format: string;
           updated_at: string;
@@ -498,6 +503,11 @@ export type Database = {
           reminder_song?: string;
           role?: string;
           status?: string;
+          stripe_current_period_end?: string | null;
+          stripe_customer_id?: string | null;
+          stripe_price_id?: string | null;
+          stripe_subscription_id?: string | null;
+          stripe_subscription_status?: string | null;
           theme_preference?: string;
           time_format?: string;
           updated_at?: string;
@@ -515,6 +525,11 @@ export type Database = {
           reminder_song?: string;
           role?: string;
           status?: string;
+          stripe_current_period_end?: string | null;
+          stripe_customer_id?: string | null;
+          stripe_price_id?: string | null;
+          stripe_subscription_id?: string | null;
+          stripe_subscription_status?: string | null;
           theme_preference?: string;
           time_format?: string;
           updated_at?: string;

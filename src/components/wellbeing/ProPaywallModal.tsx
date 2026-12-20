@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
+  CreditCard,
   Crown,
   Lock,
   RefreshCw,
@@ -13,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
 import { WELLBEING_PRO_FEATURES } from "@/lib/wellbeing/plans";
 import type { WellbeingProFeatureKey } from "@/types/wellbeing";
 
@@ -33,7 +35,60 @@ export function ProPaywallModal({
     "annual"
   );
   const [restoring, setRestoring] = useState(false);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [showSupportFallback, setShowSupportFallback] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsNativeApp(getNativeBridge() !== null);
+  }, [open]);
+
+  const handleStripeCheckout = async () => {
+    setCheckingOut(true);
+    setRestoreMessage(null);
+    setShowSupportFallback(false);
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ billingCycle }),
+      });
+      const data = (await res.json()) as {
+        url?: string;
+        configured?: boolean;
+        alreadyPro?: boolean;
+        error?: string;
+      };
+
+      if (data.alreadyPro) {
+        await refreshProfile();
+        pushToast("Your account already has Aurelia Pro active!");
+        setCheckingOut(false);
+        onClose();
+        router.push("/wellbeing");
+        return;
+      }
+
+      if (!res.ok || !data.url) {
+        if (res.status === 503 && data.configured === false) {
+          setShowSupportFallback(true);
+        }
+        setRestoreMessage(
+          data.error ?? "Unable to start Stripe checkout right now."
+        );
+        setCheckingOut(false);
+        return;
+      }
+
+      window.location.assign(data.url);
+    } catch {
+      setRestoreMessage(
+        "Could not connect to Stripe checkout. Please check your connection and try again."
+      );
+      setCheckingOut(false);
+    }
+  };
 
   const handleRestorePurchases = async () => {
     setRestoring(true);
@@ -196,14 +251,61 @@ export function ProPaywallModal({
 
             {/* Upgrade & Restore Actions */}
             <div className="mt-5 space-y-2.5">
-              <a
-                href={`mailto:${settings.support_email}?subject=${mailtoSubject}&body=${mailtoBody}`}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-sm transition hover:opacity-95"
-              >
-                <Sparkles className="h-4 w-4" />
-                Subscribe to {settings.app_title} Pro (
-                {billingCycle === "annual" ? "$79/yr" : "$9/mo"})
-              </a>
+              {isNativeApp ? (
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Manage Pro Upgrade on the Web
+                  </p>
+                  <p className="mt-1">
+                    Upgrade securely at{" "}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      aurelia-zeta-six.vercel.app
+                    </span>{" "}
+                    with Stripe, then tap{" "}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Restore Purchases
+                    </span>{" "}
+                    below to unlock Pro immediately in the Android app.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={checkingOut}
+                    onClick={() => void handleStripeCheckout()}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-sm transition hover:opacity-95 disabled:opacity-70"
+                  >
+                    {checkingOut ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        Opening Secure Stripe Checkout...
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="h-4 w-4" />
+                        Pay &amp; Subscribe with Stripe (
+                        {billingCycle === "annual" ? "$79/yr" : "$9/mo"})
+                      </>
+                    )}
+                  </button>
+
+                  <p className="text-center text-[11px] text-[var(--text-muted)]">
+                    Secured by Stripe · Cards, Link &amp; major methods · Cancel
+                    anytime
+                  </p>
+
+                  {showSupportFallback && (
+                    <a
+                      href={`mailto:${settings.support_email}?subject=${mailtoSubject}&body=${mailtoBody}`}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Need help setting up billing? Email {settings.support_email}
+                    </a>
+                  )}
+                </>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button

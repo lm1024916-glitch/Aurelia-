@@ -69,6 +69,17 @@ function mapUserRow(row: Record<string, unknown>): UserProfile {
       row.reminder_song ? String(row.reminder_song) : null
     ),
     onboarding_completed: Boolean(row.onboarding_completed),
+    stripe_customer_id: row.stripe_customer_id ? String(row.stripe_customer_id) : null,
+    stripe_subscription_id: row.stripe_subscription_id
+      ? String(row.stripe_subscription_id)
+      : null,
+    stripe_price_id: row.stripe_price_id ? String(row.stripe_price_id) : null,
+    stripe_subscription_status: row.stripe_subscription_status
+      ? String(row.stripe_subscription_status)
+      : null,
+    stripe_current_period_end: row.stripe_current_period_end
+      ? String(row.stripe_current_period_end)
+      : null,
     last_active_at: String(row.last_active_at ?? new Date().toISOString()),
     created_at: String(row.created_at ?? new Date().toISOString()),
     updated_at: String(row.updated_at ?? new Date().toISOString()),

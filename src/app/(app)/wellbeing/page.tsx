@@ -14,6 +14,52 @@ function WellbeingHubContent() {
   const { settings, refreshProfile, pushToast } = useAurelia();
   const { hasProAccess, openPaywall } = useWellbeing();
   const [restoring, setRestoring] = React.useState(false);
+  const handledSessionRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const checkout = params.get("checkout");
+    const sessionId = params.get("session_id");
+
+    if (checkout !== "success" || !sessionId) return;
+    if (handledSessionRef.current === sessionId) return;
+    handledSessionRef.current = sessionId;
+
+    const confirmSession = async () => {
+      setRestoring(true);
+      try {
+        const res = await fetch("/api/billing/restore", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId }),
+        });
+        const data = (await res.json()) as {
+          isPro?: boolean;
+          error?: string;
+        };
+        const refreshed = await refreshProfile();
+        if (data.isPro || refreshed?.plan === "pro") {
+          pushToast("Payment confirmed — Aurelia Pro unlocked!");
+        } else {
+          pushToast(
+            data.error ?? "Checkout completed — verifying subscription status.",
+            "info"
+          );
+        }
+      } catch {
+        pushToast(
+          "Payment succeeded — tap Restore Purchases if Pro takes a moment to appear.",
+          "info"
+        );
+      } finally {
+        setRestoring(false);
+        window.history.replaceState({}, "", "/wellbeing");
+      }
+    };
+
+    void confirmSession();
+  }, [pushToast, refreshProfile]);
 
   const handleRestore = async () => {
     setRestoring(true);

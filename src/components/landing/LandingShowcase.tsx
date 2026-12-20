@@ -923,11 +923,14 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
                 For deliberate builders, founders, and deep creatives.
               </p>
               <div className="tabular-time font-editorial mt-5 text-5xl text-[var(--text-primary)]">
-                $12{" "}
+                $9{" "}
                 <span className="font-sans text-xs text-[var(--text-muted)]">
                   / month
                 </span>
               </div>
+              <p className="mt-1 text-xs font-medium text-[var(--accent-primary)]">
+                or $79 / year · Save 27%
+              </p>
 
               <ul className="mt-6 space-y-2.5 text-sm text-[var(--text-secondary)]">
                 {[
