@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
-import { getPublicSettings } from "@/lib/auth";
+import {
+  getPublicSettings,
+  getServerAppContext,
+} from "@/lib/auth";
+import { resolveAllowedTheme } from "@/lib/plans";
 import { PwaRegistrar } from "@/components/pwa/PwaInstallControl";
 import "./globals.css";
 
@@ -63,12 +67,26 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = await getPublicSettings();
+  let initialTheme = "warm-linen";
+  try {
+    const ctx = await getServerAppContext();
+    initialTheme = ctx.profile
+      ? resolveAllowedTheme(
+          ctx.profile.theme_preference,
+          ctx.profile,
+          ctx.settings,
+          ctx.isSuperAdmin
+        )
+      : ctx.settings.default_theme;
+  } catch {
+    const settings = await getPublicSettings();
+    initialTheme = settings.default_theme;
+  }
 
   return (
     <html
       lang="en"
-      data-theme={settings.default_theme}
+      data-theme={initialTheme}
       className={`${instrumentSerif.variable} ${plusJakartaSans.variable}`}
       suppressHydrationWarning
     >

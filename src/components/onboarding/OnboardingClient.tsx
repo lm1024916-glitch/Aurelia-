@@ -40,6 +40,7 @@ export function OnboardingClient({
   );
   const [saving, setSaving] = useState(false);
   const [timeError, setTimeError] = useState<string | null>(null);
+  const [proNotice, setProNotice] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", selectedTheme);
@@ -136,20 +137,30 @@ export function OnboardingClient({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {THEME_PRESETS.map((preset) => {
                 const active = selectedTheme === preset.id;
-                const locked = !canUseTheme(preset.id, profile, settings).allowed;
+                const check = canUseTheme(preset.id, profile, settings);
+                const locked = !check.allowed;
                 return (
                   <button
                     key={preset.id}
                     type="button"
-                    disabled={locked}
+                    aria-disabled={locked}
                     onClick={() => {
-                      if (!locked) setSelectedTheme(preset.id);
+                      if (locked) {
+                        setProNotice(
+                          check.reason === "admin_paused"
+                            ? "Pro themes are currently paused by the administrator."
+                            : `${preset.name} requires Aurelia Pro. Essential includes Warm Linen & Minimalist Snow.`
+                        );
+                        return;
+                      }
+                      setProNotice(null);
+                      setSelectedTheme(preset.id);
                     }}
                     className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
                         : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:bg-[var(--bg-hover)]"
-                    } ${locked ? "cursor-not-allowed opacity-50" : ""}`}
+                    } ${locked ? "cursor-not-allowed opacity-55" : ""}`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="flex -space-x-1.5">
@@ -187,12 +198,16 @@ export function OnboardingClient({
               })}
             </div>
 
-            {!userIsPro && (
+            {proNotice ? (
+              <p className="rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+                {proNotice}
+              </p>
+            ) : !userIsPro ? (
               <p className="text-xs text-[var(--text-muted)]">
                 Essential includes Warm Linen &amp; Minimalist Snow. Aurelia Pro
                 unlocks Midnight Obsidian &amp; Botanical Mist.
               </p>
-            )}
+            ) : null}
 
             <div className="flex justify-end pt-2">
               <button

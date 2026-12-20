@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       {/* Desktop Editorial Sidebar Rail */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-68 md:shrink-0 md:flex-col md:justify-between md:border-r md:border-[var(--border-hairline)] md:bg-[var(--bg-surface)]/75 md:px-4 md:py-5 md:backdrop-blur-xl">
+      <aside className="hidden md:sticky md:top-0 md:z-30 md:flex md:h-dvh md:w-68 md:shrink-0 md:flex-col md:justify-between md:border-r md:border-[var(--border-hairline)] md:bg-[var(--bg-surface)]/75 md:px-4 md:py-5 md:backdrop-blur-xl">
         <div className="space-y-6">
           {/* Brand Header */}
           <div className="flex items-center justify-between px-2">
@@ -317,7 +317,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Workspace */}
       <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-8">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-4 py-3 backdrop-blur-lg md:hidden">
+        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-4 py-3 backdrop-blur-lg md:hidden">
           <Link href="/today" className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]">
               <Sparkles className="h-3.5 w-3.5" />
@@ -416,7 +416,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="relative">
                 <Icon className="h-4 w-4" />
                 {typeof item.badge === "number" && item.badge > 0 && (
-                  <span className="absolute -right-2 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 text-[8px] font-bold text-white">
+                  <span className="absolute -right-2 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 text-[8px] font-bold text-[var(--accent-primary-ink)]">
                     {item.badge}
                   </span>
                 )}

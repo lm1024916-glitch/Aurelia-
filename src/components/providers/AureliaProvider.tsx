@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -293,6 +294,10 @@ export function AureliaProvider({
 
   const [profile, setProfile] = useState<UserProfile>(initialProfile);
   const [settings, setSettings] = useState<AppSettings>(initialSettings);
+  const settingsRef = useRef<AppSettings>(initialSettings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
   const isPro = useMemo(
     () => isProAccount(profile, isSuperAdmin),
     [profile, isSuperAdmin]
@@ -473,6 +478,13 @@ export function AureliaProvider({
         (payload) => {
           const nextUser = payload.new as UserProfile;
           setProfile(nextUser);
+          const nextTheme = resolveAllowedTheme(
+            resolveThemeId(nextUser.theme_preference),
+            nextUser,
+            settingsRef.current,
+            isSuperAdmin
+          );
+          setThemeState(nextTheme);
           if (nextUser.status === "suspended") {
             router.replace("/suspended");
           }
@@ -666,7 +678,7 @@ export function AureliaProvider({
       document.removeEventListener("visibilitychange", onVisibility);
       void supabase.removeChannel(channel);
     };
-  }, [profile.id, refreshAll, router, supabase]);
+  }, [isSuperAdmin, profile.id, refreshAll, router, supabase]);
 
   // Global Cmd/Ctrl + K Quick-Add shortcut & Esc close
   useEffect(() => {

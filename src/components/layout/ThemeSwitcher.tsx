@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Crown, Lock, Palette } from "lucide-react";
@@ -14,10 +14,21 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const activeTheme = resolveAllowedTheme(theme, profile, settings, isSuperAdmin);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   return (
     <div className="relative">
       <button
         type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
         className={`flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] ${
           compact ? "px-2.5 py-1.5" : ""
@@ -32,7 +43,7 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
             (hex, i) => (
               <span
                 key={i}
-                className="h-2.5 w-2.5 rounded-full border border-black/10"
+                className="h-2.5 w-2.5 rounded-full border border-black/15"
                 style={{ backgroundColor: hex }}
               />
             )
@@ -44,15 +55,20 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
         {open && (
           <>
             <div
-              className="fixed inset-0 z-30"
+              className="fixed inset-0 z-40"
               onClick={() => setOpen(false)}
             />
             <motion.div
-              initial={{ opacity: 0, y: 6, scale: 0.97 }}
+              role="menu"
+              initial={{ opacity: 0, y: compact ? -6 : 6, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 4, scale: 0.97 }}
+              exit={{ opacity: 0, y: compact ? -4 : 4, scale: 0.97 }}
               transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              className="surface-glass absolute bottom-full left-0 z-40 mb-2 w-64 rounded-2xl p-2 shadow-xl"
+              className={`absolute z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2 shadow-2xl backdrop-blur-xl ${
+                compact
+                  ? "right-0 top-full mt-2"
+                  : "bottom-full left-0 mb-2"
+              }`}
             >
               <p className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Aesthetic Presets
