@@ -5,7 +5,7 @@ export type WellbeingProFeatureKey =
   | "pro_focus_timers"
   | "usage_insights";
 
-export type WellbeingFocusMode = "pomodoro" | "custom";
+export type WellbeingFocusMode = "pomodoro" | "custom" | "shield";
 export type WellbeingSessionStatus = "active" | "completed" | "cancelled";
 
 export interface WellbeingBlockingRule {

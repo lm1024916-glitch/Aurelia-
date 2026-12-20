@@ -24,6 +24,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useHydratedToday } from "@/lib/useHydratedDate";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { QuickAddModal } from "@/components/tasks/QuickAddModal";
 import { FocusStudioModal } from "@/components/focus/FocusStudioModal";
@@ -51,6 +52,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     openFocusStudio,
   } = useAurelia();
 
+  const {
+    hasProAccess,
+    blockingRules,
+    isStrictLocked,
+  } = useWellbeing();
+
+  const activeShieldsCount = useMemo(
+    () => blockingRules.filter((r) => r.is_enabled).length,
+    [blockingRules]
+  );
+
   const { todayKey } = useHydratedToday();
 
   const leftOutCount = useMemo(
@@ -69,8 +81,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {
         href: "/calendar",
         label: "Calendar",
-        shortLabel: "Calendar",
+        shortLabel: "Cal",
         icon: CalendarDays,
+      },
+      {
+        href: "/wellbeing",
+        label: "Wellbeing",
+        shortLabel: "Wellbeing",
+        icon: Shield,
+        badge: isStrictLocked || activeShieldsCount > 0 ? activeShieldsCount || 1 : undefined,
       },
     ];
 
@@ -86,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     items.push({
       href: "/left-out",
       label: "Left-Out Tasks",
-      shortLabel: "Left-Out",
+      shortLabel: "Missed",
       icon: History,
       badge: leftOutCount,
     });
@@ -95,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       items.push({
         href: "/boundaries",
         label: "Not-To-Do List",
-        shortLabel: "Boundaries",
+        shortLabel: "Rules",
         icon: Ban,
       });
     }
@@ -104,14 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {
         href: "/tasks",
         label: "All Tasks Hub",
-        shortLabel: "All Tasks",
+        shortLabel: "Tasks",
         icon: Layers,
-      },
-      {
-        href: "/wellbeing",
-        label: "Wellbeing & Shield",
-        shortLabel: "Wellbeing",
-        icon: Shield,
       },
       {
         href: "/settings",
@@ -132,11 +145,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     return items;
   }, [
+    activeShieldsCount,
+    isStrictLocked,
     isSuperAdmin,
     leftOutCount,
     settings.feature_goals_habits,
     settings.feature_not_to_do,
   ]);
+
+  const mobileNavItems = useMemo(
+    () => navItems.filter((item) => item.href !== "/settings" && item.href !== "/admin"),
+    [navItems]
+  );
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -242,10 +262,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     />
                     {item.label}
                   </span>
-                  {typeof item.badge === "number" && item.badge > 0 && (
-                    <span className="tabular-time relative z-10 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
-                      {item.badge}
+                  {item.href === "/wellbeing" ? (
+                    <span
+                      className={`relative z-10 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                        isStrictLocked
+                          ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                          : hasProAccess
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                          : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {isStrictLocked
+                        ? "Locked"
+                        : activeShieldsCount > 0
+                        ? `${activeShieldsCount} on`
+                        : hasProAccess
+                        ? "Pro"
+                        : "Pro"}
                     </span>
+                  ) : (
+                    typeof item.badge === "number" &&
+                    item.badge > 0 && (
+                      <span className="tabular-time relative z-10 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+                        {item.badge}
+                      </span>
+                    )
                   )}
                 </Link>
               );
@@ -415,18 +456,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="surface-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-around rounded-2xl px-1.5 py-1.5 md:hidden">
-        {navItems
-          .filter((item) => item.href !== "/settings" && item.href !== "/admin")
-          .slice(0, 6)
-          .map((item) => {
+      <nav
+        className="surface-glass fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid items-center rounded-2xl px-1 py-1.5 md:hidden"
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(1, mobileNavItems.length)}, minmax(0, 1fr))`,
+        }}
+      >
+        {mobileNavItems.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`relative flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10px] font-medium transition ${
+              className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9.5px] font-medium transition ${
                 active
                   ? "text-[var(--accent-primary)]"
                   : "text-[var(--text-secondary)]"
@@ -440,7 +483,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </span>
                 )}
               </div>
-              <span>{item.shortLabel}</span>
+              <span className="max-w-full truncate leading-tight">
+                {item.shortLabel}
+              </span>
             </Link>
           );
         })}

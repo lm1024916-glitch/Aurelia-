@@ -150,6 +150,131 @@ export function mergeAppLimitsWithPresets(
   return merged;
 }
 
+/**
+ * Sanitizes a user-supplied URL or domain pattern to prevent script/filter injection.
+ */
+export function sanitizeBlockingPattern(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^(?:javascript|data|vbscript|blob|file):/i.test(trimmed)) {
+    return "";
+  }
+  const withoutScheme = trimmed.replace(/^https?:\/\//i, "");
+  const cleaned = withoutScheme
+    .replace(/[^a-zA-Z0-9._:/?=&*-]/g, "")
+    .replace(/\/{2,}/g, "/");
+  if (!cleaned || !/[a-zA-Z0-9]/.test(cleaned)) {
+    return "";
+  }
+  return cleaned;
+}
+
+/**
+ * Extracts a clean lowercase hostname for DNS or full-site blocking rules.
+ */
+export function extractBlockingHostname(rawPattern: string): string {
+  const clean = sanitizeBlockingPattern(rawPattern);
+  if (!clean) return "";
+  const hostPort = clean.split(/[/?#]/)[0] ?? "";
+  const withoutWildcard = hostPort.replace(/^\*\./, "").split(":")[0] ?? "";
+  const normalized = withoutWildcard.toLowerCase().trim();
+  if (!normalized || !normalized.includes(".")) {
+    return normalized;
+  }
+  return normalized.replace(/^www\./, "");
+}
+
+/**
+ * Resolves the effective pattern: feed-only path when allow_core_features is true,
+ * or full domain wildcard (`domain/*`) when full app/site blocking is selected.
+ */
+export function resolveEffectiveBlockingPattern(
+  rule: WellbeingBlockingRule
+): string {
+  const clean = sanitizeBlockingPattern(rule.target_pattern);
+  if (!clean) return "";
+  if (rule.allow_core_features) {
+    return clean;
+  }
+  const host = extractBlockingHostname(clean);
+  return host ? `${host}/*` : clean;
+}
+
+/**
+ * Returns unique hostnames for OS-level Private DNS (NextDNS / Control D) blocking on mobile.
+ */
+export function buildAndroidDnsHostnames(
+  rules: WellbeingBlockingRule[]
+): string[] {
+  const seen = new Set<string>();
+  const hosts: string[] = [];
+  for (const rule of rules) {
+    if (!rule.is_enabled) continue;
+    const host = extractBlockingHostname(rule.target_pattern);
+    if (host && !seen.has(host)) {
+      seen.add(host);
+      hosts.push(host);
+    }
+  }
+  return hosts;
+}
+
+export interface CompanionExtensionPayload {
+  version: number;
+  exportedAt: string;
+  strictModeActive: boolean;
+  strictEndsAtMs: number | null;
+  blockingRules: Array<{
+    key: string;
+    label: string;
+    pattern: string;
+    hostname: string;
+    allowCoreFeatures: boolean;
+    scheduleWindow: string;
+  }>;
+  appLimits: Array<{
+    key: string;
+    name: string;
+    dailyLimitMinutes: number;
+  }>;
+}
+
+export function buildCompanionExtensionPayload(
+  rules: WellbeingBlockingRule[],
+  limits: WellbeingAppLimit[],
+  strictLock: StrictTimerLockState | null
+): CompanionExtensionPayload {
+  const isStrictActive = Boolean(
+    strictLock &&
+      strictLock.strictMode &&
+      strictLock.endsAtMs > Date.now()
+  );
+  return {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    strictModeActive: isStrictActive,
+    strictEndsAtMs: isStrictActive ? strictLock?.endsAtMs ?? null : null,
+    blockingRules: rules
+      .filter((r) => r.is_enabled)
+      .map((r) => ({
+        key: r.target_key,
+        label: r.target_name,
+        pattern: resolveEffectiveBlockingPattern(r),
+        hostname: extractBlockingHostname(r.target_pattern),
+        allowCoreFeatures: r.allow_core_features,
+        scheduleWindow: r.schedule_window,
+      }))
+      .filter((r) => Boolean(r.pattern)),
+    appLimits: limits
+      .filter((l) => l.is_enabled)
+      .map((l) => ({
+        key: l.app_key,
+        name: l.app_name,
+        dailyLimitMinutes: l.daily_limit_minutes,
+      })),
+  };
+}
+
 export function buildContentBlockerFilterList(
   rules: WellbeingBlockingRule[]
 ): string {
@@ -162,8 +287,10 @@ export function buildContentBlockerFilterList(
     "! Compatible with AdGuard, uBlock Origin & Safari Content Blockers",
   ];
   for (const rule of enabled) {
-    const cleanPattern = rule.target_pattern.replace(/^https?:\/\//i, "");
-    lines.push(`||${cleanPattern}`);
+    const cleanPattern = resolveEffectiveBlockingPattern(rule);
+    if (cleanPattern) {
+      lines.push(`||${cleanPattern}`);
+    }
   }
   return lines.join("\n");
 }
@@ -174,27 +301,7 @@ export function buildCompanionExtensionConfig(
   strictLock: StrictTimerLockState | null
 ): string {
   return JSON.stringify(
-    {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      strictModeActive: Boolean(strictLock && strictLock.strictMode),
-      strictEndsAtMs: strictLock?.endsAtMs ?? null,
-      blockingRules: rules
-        .filter((r) => r.is_enabled)
-        .map((r) => ({
-          key: r.target_key,
-          pattern: r.target_pattern,
-          allowCoreFeatures: r.allow_core_features,
-          scheduleWindow: r.schedule_window,
-        })),
-      appLimits: limits
-        .filter((l) => l.is_enabled)
-        .map((l) => ({
-          key: l.app_key,
-          name: l.app_name,
-          dailyLimitMinutes: l.daily_limit_minutes,
-        })),
-    },
+    buildCompanionExtensionPayload(rules, limits, strictLock),
     null,
     2
   );

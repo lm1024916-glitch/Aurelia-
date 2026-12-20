@@ -11,10 +11,13 @@ import React, {
 } from "react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { getTodayKey } from "@/lib/date";
+import { requestBrowserNotificationPermission } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/client";
 import {
+  buildCompanionExtensionPayload,
   mergeAppLimitsWithPresets,
   mergeBlockingRulesWithPresets,
+  sanitizeBlockingPattern,
 } from "@/lib/wellbeing/blockingRules";
 import { hasWellbeingProAccess } from "@/lib/wellbeing/plans";
 import {
@@ -43,8 +46,16 @@ interface WellbeingContextValue {
   usageLogs: WellbeingUsageLog[];
   strictLock: StrictTimerLockState | null;
   isStrictLocked: boolean;
+  extensionConnected: boolean;
+  notificationPermission: NotificationPermission | "unsupported";
   openPaywall: (feature?: WellbeingProFeatureKey | null) => void;
+  pingExtension: () => void;
+  requestShieldNotifications: () => Promise<NotificationPermission | "unsupported">;
   toggleBlockingRule: (rule: WellbeingBlockingRule) => Promise<boolean>;
+  toggleBlockingScope: (
+    rule: WellbeingBlockingRule,
+    blockFeedOnly: boolean
+  ) => Promise<boolean>;
   updateBlockingSchedule: (
     rule: WellbeingBlockingRule,
     scheduleWindow: string,
@@ -74,6 +85,11 @@ interface WellbeingContextValue {
     targetMinutes: number;
     strictMode: boolean;
   }) => Promise<StrictTimerLockState | null>;
+  startTimedShieldSession: (input: {
+    durationMinutes: number;
+    strictMode: boolean;
+    targetNames: string[];
+  }) => Promise<StrictTimerLockState | null>;
   completeFocusSession: (
     sessionId: number | null,
     elapsedMinutes: number
@@ -93,7 +109,8 @@ export function WellbeingProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { profile, isSuperAdmin, pushToast, notifyTaskEvent } = useAurelia();
+  const { profile, isSuperAdmin, pushToast, notifyTaskEvent, updateProfile } =
+    useAurelia();
   const supabase = useMemo(() => createClient(), []);
   const hasProAccess = useMemo(
     () => hasWellbeingProAccess(profile, isSuperAdmin),
@@ -108,10 +125,22 @@ export function WellbeingProvider({
   );
   const [usageLogs, setUsageLogs] = useState<WellbeingUsageLog[]>([]);
   const [strictLock, setStrictLock] = useState<StrictTimerLockState | null>(null);
+  const [extensionConnected, setExtensionConnected] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
   const strictLockRef = useRef<StrictTimerLockState | null>(strictLock);
   useEffect(() => {
     strictLockRef.current = strictLock;
   }, [strictLock]);
+
+  useEffect(() => {
+    if (typeof Notification === "undefined") {
+      setNotificationPermission("unsupported");
+      return;
+    }
+    setNotificationPermission(Notification.permission);
+  }, []);
 
   useEffect(() => {
     const existing = readStrictLockState();
@@ -146,6 +175,30 @@ export function WellbeingProvider({
     },
     []
   );
+
+  const requestShieldNotifications = useCallback(async (): Promise<
+    NotificationPermission | "unsupported"
+  > => {
+    const perm = await requestBrowserNotificationPermission();
+    setNotificationPermission(perm);
+    if (perm === "granted") {
+      if (!profile.notifications_enabled) {
+        await updateProfile({ notifications_enabled: true });
+      }
+      notifyTaskEvent({
+        kind: "reminder",
+        title: "Shield Notifications Enabled",
+        message: "You will hear alerts when distraction shields lock or unlock.",
+        tag: "aurelia-shield-perm",
+      });
+    } else if (perm === "denied") {
+      pushToast(
+        "Notifications blocked in browser settings — allow notifications for shield alerts.",
+        "info"
+      );
+    }
+    return perm;
+  }, [notifyTaskEvent, profile.notifications_enabled, pushToast, updateProfile]);
 
   const requirePro = useCallback(
     (feature: WellbeingProFeatureKey): boolean => {
@@ -220,6 +273,63 @@ export function WellbeingProvider({
     () => isStrictLockActive(strictLock),
     [strictLock]
   );
+
+  const broadcastShieldPayload = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const payload = hasProAccess
+      ? buildCompanionExtensionPayload(blockingRules, appLimits, strictLock)
+      : {
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          strictModeActive: false,
+          strictEndsAtMs: null,
+          blockingRules: [],
+          appLimits: [],
+        };
+    window.postMessage(
+      {
+        source: "aurelia-web-app",
+        type: "AURELIA_SHIELD_SYNC",
+        payload,
+      },
+      window.location.origin
+    );
+  }, [appLimits, blockingRules, hasProAccess, strictLock]);
+
+  const pingExtension = useCallback(() => {
+    if (typeof window === "undefined") return;
+    window.postMessage(
+      { source: "aurelia-web-app", type: "AURELIA_SHIELD_PING" },
+      window.location.origin
+    );
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== window.location.origin) {
+        return;
+      }
+      const data = event.data as
+        | { source?: string; type?: string }
+        | null
+        | undefined;
+      if (!data || data.source !== "aurelia-shield-extension") return;
+      if (data.type === "AURELIA_SHIELD_PONG" || data.type === "AURELIA_SHIELD_READY") {
+        setExtensionConnected(true);
+        broadcastShieldPayload();
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    pingExtension();
+    return () => window.removeEventListener("message", handleMessage);
+  }, [broadcastShieldPayload, pingExtension]);
+
+  useEffect(() => {
+    if (!loading) {
+      broadcastShieldPayload();
+    }
+  }, [broadcastShieldPayload, loading]);
 
   const toggleBlockingRule = useCallback(
     async (rule: WellbeingBlockingRule): Promise<boolean> => {
@@ -302,7 +412,7 @@ export function WellbeingProvider({
               target_name: rule.target_name,
               target_pattern: rule.target_pattern,
               allowed_sections: rule.allowed_sections,
-              block_feed_only: rule.block_feed_only,
+              block_feed_only: allowCoreFeatures,
               allow_core_features: allowCoreFeatures,
               schedule_window: scheduleWindow.trim() || "All day",
               is_enabled: rule.is_enabled,
@@ -331,6 +441,24 @@ export function WellbeingProvider({
     [profile.id, pushToast, requirePro, supabase]
   );
 
+  const toggleBlockingScope = useCallback(
+    async (
+      rule: WellbeingBlockingRule,
+      blockFeedOnly: boolean
+    ): Promise<boolean> => {
+      if (!requirePro("targeted_blocking")) return false;
+      if (isStrictLockActive(strictLockRef.current)) {
+        pushToast(
+          "Strict Mode lock active — blocking scope is locked until session finishes.",
+          "error"
+        );
+        return false;
+      }
+      return updateBlockingSchedule(rule, rule.schedule_window, blockFeedOnly);
+    },
+    [pushToast, requirePro, updateBlockingSchedule]
+  );
+
   const addCustomBlockingRule = useCallback(
     async (input: {
       target_name: string;
@@ -339,9 +467,12 @@ export function WellbeingProvider({
     }): Promise<boolean> => {
       if (!requirePro("targeted_blocking")) return false;
       const cleanName = input.target_name.trim();
-      const cleanPattern = input.target_pattern.trim();
+      const cleanPattern = sanitizeBlockingPattern(input.target_pattern);
       if (!cleanName || !cleanPattern) {
-        pushToast("Enter both a feed name and URL pattern.", "error");
+        pushToast(
+          "Enter a valid feed name and safe domain/path (e.g. instagram.com/reels/*).",
+          "error"
+        );
         return false;
       }
       const key =
@@ -522,6 +653,8 @@ export function WellbeingProvider({
     }): Promise<StrictTimerLockState | null> => {
       const feature: WellbeingProFeatureKey = input.strictMode
         ? "strict_mode"
+        : input.mode === "shield"
+        ? "targeted_blocking"
         : "pro_focus_timers";
       if (!requirePro(feature)) return null;
 
@@ -578,6 +711,40 @@ export function WellbeingProvider({
       return lockState;
     },
     [notifyTaskEvent, profile.id, requirePro, supabase]
+  );
+
+  const startTimedShieldSession = useCallback(
+    async (input: {
+      durationMinutes: number;
+      strictMode: boolean;
+      targetNames: string[];
+    }): Promise<StrictTimerLockState | null> => {
+      if (!requirePro(input.strictMode ? "strict_mode" : "targeted_blocking")) {
+        return null;
+      }
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted" &&
+        !profile.notifications_enabled
+      ) {
+        await updateProfile({ notifications_enabled: true });
+      }
+      const namesLabel =
+        input.targetNames.length > 0
+          ? `Shield Lock: ${input.targetNames.slice(0, 2).join(", ")}${
+              input.targetNames.length > 2
+                ? ` +${input.targetNames.length - 2}`
+                : ""
+            }`
+          : "Distraction Shield Lock";
+      return startFocusSession({
+        label: namesLabel,
+        mode: "shield",
+        targetMinutes: input.durationMinutes,
+        strictMode: input.strictMode,
+      });
+    },
+    [profile.notifications_enabled, requirePro, startFocusSession, updateProfile]
   );
 
   const recordStrictBypassAttempt = useCallback(async () => {
@@ -655,6 +822,17 @@ export function WellbeingProvider({
     [notifyTaskEvent, profile.id, supabase]
   );
 
+  useEffect(() => {
+    if (!strictLock) return;
+    const interval = setInterval(() => {
+      const current = strictLockRef.current;
+      if (current && Date.now() >= current.endsAtMs) {
+        void completeFocusSession(current.sessionId, current.targetMinutes);
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [completeFocusSession, strictLock]);
+
   const cancelFocusSession = useCallback(
     async (
       sessionId: number | null,
@@ -708,13 +886,19 @@ export function WellbeingProvider({
       usageLogs,
       strictLock,
       isStrictLocked,
+      extensionConnected,
+      notificationPermission,
       openPaywall,
+      pingExtension,
+      requestShieldNotifications,
       toggleBlockingRule,
+      toggleBlockingScope,
       updateBlockingSchedule,
       addCustomBlockingRule,
       saveAppLimit,
       logUsageCheckIn,
       startFocusSession,
+      startTimedShieldSession,
       completeFocusSession,
       cancelFocusSession,
       recordStrictBypassAttempt,
@@ -729,13 +913,19 @@ export function WellbeingProvider({
       usageLogs,
       strictLock,
       isStrictLocked,
+      extensionConnected,
+      notificationPermission,
       openPaywall,
+      pingExtension,
+      requestShieldNotifications,
       toggleBlockingRule,
+      toggleBlockingScope,
       updateBlockingSchedule,
       addCustomBlockingRule,
       saveAppLimit,
       logUsageCheckIn,
       startFocusSession,
+      startTimedShieldSession,
       completeFocusSession,
       cancelFocusSession,
       recordStrictBypassAttempt,

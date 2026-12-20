@@ -14,8 +14,11 @@ import {
   Flame,
   Headphones,
   HeartHandshake,
+  Lock,
   Music2,
   Repeat,
+  Shield,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trees,
@@ -23,6 +26,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import {
@@ -68,6 +72,18 @@ export default function TodayPage() {
     upsertDailyCheckin,
     reminderPlayback,
   } = useAurelia();
+
+  const {
+    hasProAccess,
+    blockingRules,
+    strictLock,
+    isStrictLocked,
+  } = useWellbeing();
+
+  const activeShieldRules = useMemo(
+    () => blockingRules.filter((r) => r.is_enabled),
+    [blockingRules]
+  );
 
   const [naturalText, setNaturalText] = useState("");
   const [creatingNatural, setCreatingNatural] = useState(false);
@@ -329,6 +345,29 @@ export default function TodayPage() {
                   </span>
                 </Link>
               )}
+
+              <Link
+                href="/wellbeing"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  hasProAccess
+                    ? "border-[var(--accent-primary)]/40 bg-[var(--accent-soft)]/70 text-[var(--accent-primary)]"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {hasProAccess ? (
+                  <ShieldCheck className="h-3 w-3" />
+                ) : (
+                  <Lock className="h-3 w-3" />
+                )}
+                <span>
+                  {isStrictLocked
+                    ? "Strict Shield Lock Active"
+                    : hasProAccess
+                    ? `Wellbeing (${activeShieldRules.length} shields)`
+                    : "Wellbeing & Shields · Pro"}
+                </span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
             </div>
           </div>
 
@@ -455,6 +494,57 @@ export default function TodayPage() {
           </form>
         </div>
       </section>
+
+      {/* Dedicated Pro Wellbeing Launchpad (auto-surfaced for Pro & Admin) */}
+      {hasProAccess && (
+        <section className="surface-card flex flex-wrap items-center justify-between gap-4 border border-[var(--accent-primary)]/30 p-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+              {isStrictLocked ? (
+                <Lock className="h-5 w-5" />
+              ) : (
+                <Shield className="h-5 w-5" />
+              )}
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Wellbeing &amp; Distraction Shield Space
+                </p>
+                <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+                  {isStrictLocked ? "Strict Lock Running" : "Pro Active"}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {isStrictLocked && strictLock
+                  ? `${strictLock.label} locked until ${new Date(
+                      strictLock.endsAtMs
+                    ).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}.`
+                  : activeShieldRules.length > 0
+                  ? `${activeShieldRules.length} feed/app shield${
+                      activeShieldRules.length === 1 ? "" : "s"
+                    } enabled (${activeShieldRules
+                      .slice(0, 2)
+                      .map((r) => r.target_name)
+                      .join(", ")}).`
+                  : "Manage Reels/Shorts blocking, Strict Focus Timers, App Limits, and Insights."}
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/wellbeing"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Open Wellbeing Space
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </section>
+      )}
 
       {/* Natural Language Quick-Capture Bar */}
       <section className="surface-card p-4 sm:p-5">

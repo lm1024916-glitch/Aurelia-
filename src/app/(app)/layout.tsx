@@ -2,6 +2,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getServerAppContext } from "@/lib/auth";
 import { AureliaProvider } from "@/components/providers/AureliaProvider";
+import { WellbeingProvider } from "@/components/wellbeing/WellbeingProvider";
 import { AppShell } from "@/components/layout/AppShell";
 
 export default async function AuthenticatedAppLayout({
@@ -29,7 +30,9 @@ export default async function AuthenticatedAppLayout({
       initialSettings={ctx.settings}
       isSuperAdmin={ctx.isSuperAdmin}
     >
-      <AppShell>{children}</AppShell>
+      <WellbeingProvider>
+        <AppShell>{children}</AppShell>
+      </WellbeingProvider>
     </AureliaProvider>
   );
 }

@@ -4,10 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Crown, Lock, RefreshCw, Shield } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
-import {
-  WellbeingProvider,
-  useWellbeing,
-} from "@/components/wellbeing/WellbeingProvider";
+import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { FocusTimerProPanel } from "@/components/wellbeing/FocusTimerProPanel";
 import { TargetedBlockingPanel } from "@/components/wellbeing/TargetedBlockingPanel";
 import { AppLimitsPanel } from "@/components/wellbeing/AppLimitsPanel";
@@ -131,9 +128,5 @@ function WellbeingHubContent() {
 }
 
 export default function WellbeingPage() {
-  return (
-    <WellbeingProvider>
-      <WellbeingHubContent />
-    </WellbeingProvider>
-  );
+  return <WellbeingHubContent />;
 }

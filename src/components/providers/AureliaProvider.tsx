@@ -714,7 +714,21 @@ export function AureliaProvider({
               raw.reminder_song ? String(raw.reminder_song) : null
             ),
           };
+          const previousPlan = profileRef.current.plan;
+          profileRef.current = nextUser;
           setProfile(nextUser);
+          if (previousPlan !== "pro" && nextUser.plan === "pro") {
+            enqueueToast(
+              {
+                title: "Aurelia Pro Unlocked",
+                message: "Your Wellbeing Sanctuary & Timed Shields are now ready.",
+                tone: "success",
+                actionLabel: "Open Wellbeing",
+                onAction: () => router.push("/wellbeing"),
+              },
+              6500
+            );
+          }
           const nextTheme = resolveAllowedTheme(
             resolveThemeId(nextUser.theme_preference),
             nextUser,
@@ -1815,6 +1829,7 @@ export function AureliaProvider({
         return false;
       }
       const next = data as UserProfile;
+      profileRef.current = next;
       setProfile(next);
       if (patch.theme_preference) {
         setThemeState(resolveThemeId(patch.theme_preference));

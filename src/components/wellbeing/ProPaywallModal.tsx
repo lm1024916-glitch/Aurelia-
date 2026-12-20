@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -26,6 +27,7 @@ export function ProPaywallModal({
   onClose,
   highlightedFeature = null,
 }: ProPaywallModalProps) {
+  const router = useRouter();
   const { profile, settings, refreshProfile, pushToast } = useAurelia();
   const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">(
     "annual"
@@ -52,8 +54,9 @@ export function ProPaywallModal({
 
       const refreshed = await refreshProfile();
       if (data.isPro || refreshed?.plan === "pro") {
-        pushToast("Aurelia Pro unlocked! All Wellbeing features are now active.");
+        pushToast("Aurelia Pro unlocked! Opening your Wellbeing Space.");
         onClose();
+        router.push("/wellbeing");
       } else {
         setRestoreMessage(
           "No active Pro subscription found for this account yet."
