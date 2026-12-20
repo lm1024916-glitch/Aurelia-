@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Check, Palette, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { getTodayKey } from "@/lib/date";
+import { getTodayKey, resolveNextEndTime, timeToMinutes } from "@/lib/date";
 import { THEME_PRESETS } from "@/lib/themes";
 import type { AppSettings, ThemeId, UserProfile } from "@/types/aurelia";
 
@@ -33,6 +33,7 @@ export function OnboardingClient({
     "No doomscrolling before 10:00 AM"
   );
   const [saving, setSaving] = useState(false);
+  const [timeError, setTimeError] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", selectedTheme);
@@ -40,6 +41,15 @@ export function OnboardingClient({
 
   const handleFinish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (taskTitle.trim() && startTime && endTime) {
+      const startMins = timeToMinutes(startTime);
+      const endMins = timeToMinutes(endTime);
+      if (startMins !== null && endMins !== null && endMins <= startMins) {
+        setTimeError("End time must be after start time.");
+        return;
+      }
+    }
+    setTimeError(null);
     setSaving(true);
     const todayKey = getTodayKey();
 
@@ -199,7 +209,12 @@ export function OnboardingClient({
                   <input
                     type="time"
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setStartTime(nextStart);
+                      setEndTime((prev) => resolveNextEndTime(nextStart, prev));
+                      setTimeError(null);
+                    }}
                     className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
                   />
                 </label>
@@ -208,7 +223,10 @@ export function OnboardingClient({
                   <input
                     type="time"
                     value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
+                    onChange={(e) => {
+                      setEndTime(e.target.value);
+                      setTimeError(null);
+                    }}
                     className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
                   />
                 </label>
@@ -242,6 +260,12 @@ export function OnboardingClient({
                   />
                 </label>
               </div>
+            )}
+
+            {timeError && (
+              <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                {timeError}
+              </p>
             )}
 
             <div className="flex items-center justify-between pt-2">

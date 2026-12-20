@@ -4,7 +4,8 @@ import React, { useMemo, useState } from "react";
 import { Filter, Layers, Plus, Search, ArrowUpDown } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { TaskCard } from "@/components/tasks/TaskCard";
-import { addDays, getTodayKey } from "@/lib/date";
+import { addDays } from "@/lib/date";
+import { useHydratedToday } from "@/lib/useHydratedDate";
 import { DEFAULT_CATEGORIES, PRIORITY_META } from "@/lib/themes";
 import type { TaskPriority } from "@/types/aurelia";
 
@@ -21,7 +22,7 @@ type SortOption = "date_asc" | "date_desc" | "priority" | "title";
 
 export default function AllTasksPage() {
   const { tasks, openQuickAdd } = useAurelia();
-  const todayKey = getTodayKey();
+  const { todayKey } = useHydratedToday();
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");

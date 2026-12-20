@@ -15,7 +15,13 @@ import {
   CheckSquare,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
-import { getTodayKey, minutesToTime, timeToMinutes } from "@/lib/date";
+import {
+  getDefaultEndTime,
+  getTodayKey,
+  normalizeTimeString,
+  resolveNextEndTime,
+  timeToMinutes,
+} from "@/lib/date";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import {
   COLOR_LABELS,
@@ -87,14 +93,16 @@ export function QuickAddModal() {
       setContent("");
       setScheduledDate(quickAddDefaults.scheduled_date ?? getTodayKey());
       const hasDefaultTime = Boolean(quickAddDefaults.start_time);
+      const nextStart = hasDefaultTime
+        ? (normalizeTimeString(quickAddDefaults.start_time) ?? "09:00")
+        : "09:00";
+      const nextEnd = quickAddDefaults.end_time
+        ? (normalizeTimeString(quickAddDefaults.end_time) ??
+          getDefaultEndTime(nextStart))
+        : getDefaultEndTime(nextStart);
       setUnscheduledTime(false);
-      setStartTime(
-        hasDefaultTime ? (quickAddDefaults.start_time ?? "09:00") : "09:00"
-      );
-      setEndTime(
-        quickAddDefaults.end_time ??
-          (hasDefaultTime ? "10:00" : "10:00")
-      );
+      setStartTime(nextStart);
+      setEndTime(resolveNextEndTime(nextStart, nextEnd));
       setCategory(quickAddDefaults.category ?? "Work");
       setCustomCategory(
         quickAddDefaults.category &&
@@ -135,7 +143,12 @@ export function QuickAddModal() {
     if (parsed.startTime) {
       setUnscheduledTime(false);
       setStartTime(parsed.startTime);
-      setEndTime(parsed.endTime ?? "10:00");
+      setEndTime(
+        resolveNextEndTime(
+          parsed.startTime,
+          parsed.endTime ?? getDefaultEndTime(parsed.startTime)
+        )
+      );
     } else if (/\b(anytime|flexible)\b/i.test(raw)) {
       setUnscheduledTime(true);
     }
@@ -168,9 +181,13 @@ export function QuickAddModal() {
       return;
     }
 
-    if (!unscheduledTime && startTime && endTime && endTime <= startTime) {
-      pushToast("End time must be after start time.", "error");
-      return;
+    if (!unscheduledTime && startTime && endTime) {
+      const startMins = timeToMinutes(startTime);
+      const endMins = timeToMinutes(endTime);
+      if (startMins !== null && endMins !== null && endMins <= startMins) {
+        pushToast("End time must be after start time.", "error");
+        return;
+      }
     }
 
     setSaving(true);
@@ -325,16 +342,7 @@ export function QuickAddModal() {
                     onChange={(e) => {
                       const nextStart = e.target.value;
                       setStartTime(nextStart);
-                      const startMins = timeToMinutes(nextStart);
-                      const endMins = timeToMinutes(endTime);
-                      if (
-                        startMins !== null &&
-                        (endMins === null || endMins <= startMins)
-                      ) {
-                        setEndTime(
-                          minutesToTime(Math.min(23 * 60 + 45, startMins + 60))
-                        );
-                      }
+                      setEndTime((prev) => resolveNextEndTime(nextStart, prev));
                     }}
                     className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-45 focus:border-[var(--accent-primary)] focus:outline-none"
                   />

@@ -35,6 +35,72 @@ const END_HOUR = 23;
 const HOUR_HEIGHT = 64; // px per hour
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+interface PositionedCalendarTask {
+  task: TaskRecord;
+  startMins: number;
+  endMins: number;
+  colIdx: number;
+  colCount: number;
+}
+
+function layoutOverlappingTasks(
+  timedTasks: TaskRecord[],
+  timelineStartHour: number
+): PositionedCalendarTask[] {
+  const sorted = [...timedTasks]
+    .map((task) => {
+      const startMins =
+        timeToMinutes(task.start_time) ?? timelineStartHour * 60;
+      const parsedEnd = timeToMinutes(task.end_time);
+      const endMins =
+        parsedEnd !== null && parsedEnd > startMins
+          ? parsedEnd
+          : startMins + 60;
+      return { task, startMins, endMins };
+    })
+    .sort((a, b) => a.startMins - b.startMins || b.endMins - a.endMins);
+
+  const clusters: { items: typeof sorted; maxEnd: number }[] = [];
+  for (const item of sorted) {
+    const activeCluster = clusters[clusters.length - 1];
+    if (!activeCluster || item.startMins >= activeCluster.maxEnd) {
+      clusters.push({ items: [item], maxEnd: item.endMins });
+    } else {
+      activeCluster.items.push(item);
+      activeCluster.maxEnd = Math.max(activeCluster.maxEnd, item.endMins);
+    }
+  }
+
+  const result: PositionedCalendarTask[] = [];
+  for (const cluster of clusters) {
+    const colEnds: number[] = [];
+    const placed: { item: (typeof sorted)[number]; colIdx: number }[] = [];
+
+    for (const item of cluster.items) {
+      let colIdx = colEnds.findIndex((colEnd) => colEnd <= item.startMins);
+      if (colIdx === -1) {
+        colIdx = colEnds.length;
+        colEnds.push(item.endMins);
+      } else {
+        colEnds[colIdx] = item.endMins;
+      }
+      placed.push({ item, colIdx });
+    }
+
+    const colCount = Math.max(1, colEnds.length);
+    for (const { item, colIdx } of placed) {
+      result.push({
+        task: item.task,
+        startMins: item.startMins,
+        endMins: item.endMins,
+        colIdx,
+        colCount,
+      });
+    }
+  }
+  return result;
+}
+
 export default function CalendarPage() {
   const { profile, tasks, updateTask, openQuickAdd, pushToast } = useAurelia();
   const { todayKey, hydrated } = useHydratedToday();
@@ -160,13 +226,30 @@ export default function CalendarPage() {
     }
   };
 
+  const visibleColumns = useMemo(
+    () => (view === "week" ? weekDates : [cursorDate]),
+    [view, weekDates, cursorDate]
+  );
+
+  const effectiveStartHour = useMemo(() => {
+    let earliest = START_HOUR;
+    for (const colDate of visibleColumns) {
+      for (const task of tasksByDate[colDate] ?? []) {
+        const mins = timeToMinutes(task.start_time);
+        if (mins !== null) {
+          earliest = Math.min(earliest, Math.floor(mins / 60));
+        }
+      }
+    }
+    return Math.max(0, earliest);
+  }, [tasksByDate, visibleColumns]);
+
   const hours = useMemo(() => {
     const list: number[] = [];
-    for (let h = START_HOUR; h <= END_HOUR; h++) list.push(h);
+    for (let h = effectiveStartHour; h <= END_HOUR; h++) list.push(h);
     return list;
-  }, []);
+  }, [effectiveStartHour]);
 
-  const visibleColumns = view === "week" ? weekDates : [cursorDate];
   const drawerTasks = drawerDate ? tasksByDate[drawerDate] ?? [] : [];
 
   return (
@@ -527,18 +610,18 @@ export default function CalendarPage() {
                         })}
 
                         {/* Positioned Task Blocks */}
-                        {timedTasks.map((task) => {
-                          const startMins =
-                            timeToMinutes(task.start_time) ?? START_HOUR * 60;
-                          const endMins =
-                            timeToMinutes(task.end_time) ?? startMins + 60;
+                        {layoutOverlappingTasks(
+                          timedTasks,
+                          effectiveStartHour
+                        ).map(({ task, startMins, endMins, colIdx, colCount }) => {
+                          const timelineOriginMins = effectiveStartHour * 60;
                           const clampedStart = Math.max(
-                            START_HOUR * 60,
+                            timelineOriginMins,
                             startMins
                           );
                           const duration = Math.max(30, endMins - clampedStart);
                           const topPx =
-                            ((clampedStart - START_HOUR * 60) / 60) *
+                            ((clampedStart - timelineOriginMins) / 60) *
                             HOUR_HEIGHT;
                           const heightPx = Math.max(
                             28,
@@ -560,11 +643,13 @@ export default function CalendarPage() {
                               style={{
                                 top: topPx,
                                 height: heightPx,
+                                left: `calc(${(colIdx / colCount) * 100}% + 4px)`,
+                                width: `calc(${100 / colCount}% - 8px)`,
                                 backgroundColor: c.bg,
                                 borderColor: c.border,
                                 color: c.text,
                               }}
-                              className={`absolute inset-x-1.5 z-10 cursor-grab overflow-hidden rounded-xl border px-2.5 py-1.5 shadow-xs backdrop-blur-sm transition hover:shadow-md active:cursor-grabbing ${
+                              className={`absolute z-10 cursor-grab overflow-hidden rounded-xl border px-2.5 py-1.5 shadow-xs backdrop-blur-sm transition hover:z-20 hover:shadow-md active:cursor-grabbing ${
                                 task.status === "completed" ? "opacity-60" : ""
                               }`}
                             >

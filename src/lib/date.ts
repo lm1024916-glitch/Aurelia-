@@ -68,6 +68,30 @@ export function minutesToTime(totalMinutes: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+export function getDefaultEndTime(
+  startTime: string | null | undefined,
+  durationMinutes = 60
+): string {
+  const startMins = timeToMinutes(startTime);
+  if (startMins === null) return "10:00";
+  const nextMins = Math.min(23 * 60 + 59, startMins + durationMinutes);
+  const h = Math.floor(nextMins / 60);
+  const m = nextMins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export function resolveNextEndTime(
+  nextStart: string,
+  currentEnd: string
+): string {
+  const startMins = timeToMinutes(nextStart);
+  const endMins = timeToMinutes(currentEnd);
+  if (startMins !== null && (endMins === null || endMins <= startMins)) {
+    return getDefaultEndTime(nextStart);
+  }
+  return currentEnd;
+}
+
 export function formatTime(
   value: string | null | undefined,
   format: TimeFormat = "12h"

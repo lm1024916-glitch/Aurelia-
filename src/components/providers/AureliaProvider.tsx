@@ -237,6 +237,22 @@ function mapTaskRow(row: Record<string, unknown>): TaskRecord {
   };
 }
 
+function upsertById<T extends { id: number }>(
+  prev: T[],
+  incoming: T,
+  prepend = false
+): T[] {
+  const exists = prev.some((item) => item.id === incoming.id);
+  if (exists) {
+    return prev.map((item) => (item.id === incoming.id ? incoming : item));
+  }
+  return prepend ? [incoming, ...prev] : [...prev, incoming];
+}
+
+function upsertManyById<T extends { id: number }>(prev: T[], items: T[]): T[] {
+  return items.reduce((acc, item) => upsertById(acc, item), prev);
+}
+
 function computeBoundaryStreak(
   itemId: number,
   logs: NotToDoLog[],
@@ -246,7 +262,7 @@ function computeBoundaryStreak(
     logs.filter((l) => l.item_id === itemId && l.kept).map((l) => l.log_date)
   );
   let streak = 0;
-  let cursor = anchorDate;
+  let cursor = keptDates.has(anchorDate) ? anchorDate : addDays(anchorDate, -1);
   while (keptDates.has(cursor)) {
     streak += 1;
     cursor = addDays(cursor, -1);
@@ -486,12 +502,25 @@ export function AureliaProvider({
             return;
           }
           const item = payload.new as NotToDoItem;
-          setBoundaries((prev) => {
-            const exists = prev.some((b) => b.id === item.id);
-            return exists
-              ? prev.map((b) => (b.id === item.id ? item : b))
-              : [item, ...prev];
-          });
+          setBoundaries((prev) => upsertById(prev, item, true));
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "not_to_do_logs",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = Number((payload.old as { id?: number }).id);
+            setBoundaryLogs((prev) => prev.filter((l) => l.id !== deletedId));
+            return;
+          }
+          const log = payload.new as NotToDoLog;
+          setBoundaryLogs((prev) => upsertById(prev, log, true));
         }
       )
       .on(
@@ -714,7 +743,7 @@ export function AureliaProvider({
       }
 
       const mapped = mapTaskRow(data as unknown as Record<string, unknown>);
-      setTasks((prev) => [...prev, mapped]);
+      setTasks((prev) => upsertById(prev, mapped));
       pushToast(`Scheduled "${mapped.title}"`);
       return mapped;
     },
@@ -822,7 +851,7 @@ export function AureliaProvider({
         return null;
       }
       const created = data as NotToDoItem;
-      setBoundaries((prev) => [created, ...prev]);
+      setBoundaries((prev) => upsertById(prev, created, true));
       pushToast("Boundary added");
       return created;
     },
@@ -856,13 +885,22 @@ export function AureliaProvider({
         return;
       }
 
+      const savedLog = logRow as NotToDoLog;
       const nextLogs = [
         ...boundaryLogs.filter(
-          (l) => !(l.item_id === item.id && l.log_date === dateKey)
+          (l) =>
+            l.id !== savedLog.id &&
+            !(l.item_id === item.id && l.log_date === dateKey)
         ),
-        logRow as NotToDoLog,
+        savedLog,
       ];
-      setBoundaryLogs(nextLogs);
+      setBoundaryLogs((prev) =>
+        upsertById(
+          prev.filter((l) => !(l.item_id === item.id && l.log_date === dateKey)),
+          savedLog,
+          true
+        )
+      );
 
       const newStreak = item.is_recurring
         ? computeBoundaryStreak(item.id, nextLogs, dateKey)
@@ -967,16 +1005,18 @@ export function AureliaProvider({
           )
           .select("*");
         if (insertedSteps) {
-          setGoalSteps((prev) => [...prev, ...(insertedSteps as GoalStepRecord[])]);
+          setGoalSteps((prev) =>
+            upsertManyById(prev, insertedSteps as GoalStepRecord[])
+          );
         }
       }
 
-      setGoals((prev) => [
-        createdGoal,
-        ...prev.map((g) =>
+      setGoals((prev) => {
+        const mappedPrev = prev.map((g) =>
           shouldBePrimary ? { ...g, is_primary: false } : g
-        ),
-      ]);
+        );
+        return upsertById(mappedPrev, createdGoal, true);
+      });
       pushToast(`Goal planted: "${createdGoal.title}"`);
       return createdGoal;
     },
@@ -1098,7 +1138,7 @@ export function AureliaProvider({
         return null;
       }
       const created = data as GoalStepRecord;
-      setGoalSteps((prev) => [...prev, created]);
+      setGoalSteps((prev) => upsertById(prev, created));
       pushToast("Milestone step added");
       return created;
     },
@@ -1173,7 +1213,7 @@ export function AureliaProvider({
         return null;
       }
       const created = data as HabitRecord;
-      setHabits((prev) => [...prev, created]);
+      setHabits((prev) => upsertById(prev, created));
       pushToast(`Daily habit added: "${created.title}"`);
       return created;
     },

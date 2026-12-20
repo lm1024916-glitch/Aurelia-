@@ -17,7 +17,11 @@ import {
   daysBetween,
   formatEditorialDate,
   formatTime,
+  getDefaultEndTime,
   getTodayKey,
+  normalizeTimeString,
+  resolveNextEndTime,
+  timeToMinutes,
 } from "@/lib/date";
 import { useHydratedToday } from "@/lib/useHydratedDate";
 import { COLOR_LABELS, PRIORITY_META } from "@/lib/themes";
@@ -36,6 +40,8 @@ export default function LeftOutPage() {
   const [pickDate, setPickDate] = useState(addDays(todayKey, 1));
   const [pickStart, setPickStart] = useState("09:00");
   const [pickEnd, setPickEnd] = useState("10:00");
+  const [pickAnytime, setPickAnytime] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (hydrated) {
@@ -63,17 +69,35 @@ export default function LeftOutPage() {
   }, [leftOutTasks]);
 
   const openPopover = (task: TaskRecord, mode: "today" | "reschedule") => {
+    const isAnytime = !task.start_time && !task.end_time;
+    const defaultStart = task.start_time
+      ? (normalizeTimeString(task.start_time) ?? "09:00")
+      : "09:00";
+    const defaultEnd = task.end_time
+      ? (normalizeTimeString(task.end_time) ?? getDefaultEndTime(defaultStart))
+      : getDefaultEndTime(defaultStart);
     setPickDate(mode === "today" ? todayKey : addDays(todayKey, 1));
-    setPickStart(task.start_time ?? "09:00");
-    setPickEnd(task.end_time ?? "10:00");
+    setPickAnytime(isAnytime);
+    setPickStart(defaultStart);
+    setPickEnd(resolveNextEndTime(defaultStart, defaultEnd));
+    setPickError(null);
     setPopover({ taskId: task.id, mode });
   };
 
   const handleConfirmMove = async (task: TaskRecord, targetDate: string) => {
+    if (!pickAnytime && pickStart && pickEnd) {
+      const startMins = timeToMinutes(pickStart);
+      const endMins = timeToMinutes(pickEnd);
+      if (startMins !== null && endMins !== null && endMins <= startMins) {
+        setPickError("End time must be after start time.");
+        return;
+      }
+    }
+    setPickError(null);
     const updated = await updateTask(task.id, {
       scheduled_date: targetDate,
-      start_time: pickStart || null,
-      end_time: pickEnd || null,
+      start_time: pickAnytime ? null : pickStart || null,
+      end_time: pickAnytime ? null : pickEnd || null,
       status: "scheduled",
     });
     if (updated) {
@@ -285,25 +309,50 @@ export default function LeftOutPage() {
                                     Start Time
                                     <input
                                       type="time"
+                                      disabled={pickAnytime}
                                       value={pickStart}
-                                      onChange={(e) =>
-                                        setPickStart(e.target.value)
-                                      }
-                                      className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                                      onChange={(e) => {
+                                        const nextStart = e.target.value;
+                                        setPickStart(nextStart);
+                                        setPickEnd((prev) =>
+                                          resolveNextEndTime(nextStart, prev)
+                                        );
+                                        setPickError(null);
+                                      }}
+                                      className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] disabled:opacity-45"
                                     />
                                   </label>
 
                                   <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-                                    End Time
+                                    <span className="flex items-center justify-between gap-2">
+                                      <span>End Time</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setPickAnytime((v) => !v);
+                                          setPickError(null);
+                                        }}
+                                        className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                                      >
+                                        {pickAnytime ? "Set hours" : "Anytime"}
+                                      </button>
+                                    </span>
                                     <input
                                       type="time"
+                                      disabled={pickAnytime}
                                       value={pickEnd}
-                                      onChange={(e) =>
-                                        setPickEnd(e.target.value)
-                                      }
-                                      className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                                      onChange={(e) => {
+                                        setPickEnd(e.target.value);
+                                        setPickError(null);
+                                      }}
+                                      className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] disabled:opacity-45"
                                     />
                                   </label>
+                                  {pickError && (
+                                    <p className="col-span-full w-full basis-full text-[11px] text-rose-500">
+                                      {pickError}
+                                    </p>
+                                  )}
 
                                   <div className="flex items-center gap-2">
                                     <button
