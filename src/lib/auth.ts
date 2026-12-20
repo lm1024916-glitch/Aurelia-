@@ -1,14 +1,15 @@
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { resolveThemeId } from "@/lib/themes";
-import type {
-  AnnouncementTone,
-  AppSettings,
-  PlanTier,
-  TimeFormat,
-  UserProfile,
-  UserRole,
-  UserStatus,
+import {
+  resolveReminderSongId,
+  type AnnouncementTone,
+  type AppSettings,
+  type PlanTier,
+  type TimeFormat,
+  type UserProfile,
+  type UserRole,
+  type UserStatus,
 } from "@/types/aurelia";
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -62,6 +63,9 @@ function mapUserRow(row: Record<string, unknown>): UserProfile {
     theme_preference: resolveThemeId(String(row.theme_preference ?? "warm-linen")),
     time_format: (row.time_format === "24h" ? "24h" : "12h") as TimeFormat,
     notifications_enabled: row.notifications_enabled !== false,
+    reminder_song: resolveReminderSongId(
+      row.reminder_song ? String(row.reminder_song) : null
+    ),
     onboarding_completed: Boolean(row.onboarding_completed),
     last_active_at: String(row.last_active_at ?? new Date().toISOString()),
     created_at: String(row.created_at ?? new Date().toISOString()),

@@ -402,6 +402,7 @@ export type Database = {
           id: number;
           is_milestone: boolean;
           priority: string;
+          reminder_minutes_before: number | null;
           scheduled_date: string;
           start_time: string | null;
           status: string;
@@ -421,6 +422,7 @@ export type Database = {
           id?: never;
           is_milestone?: boolean;
           priority?: string;
+          reminder_minutes_before?: number | null;
           scheduled_date: string;
           start_time?: string | null;
           status?: string;
@@ -440,6 +442,7 @@ export type Database = {
           id?: never;
           is_milestone?: boolean;
           priority?: string;
+          reminder_minutes_before?: number | null;
           scheduled_date?: string;
           start_time?: string | null;
           status?: string;
@@ -475,6 +478,7 @@ export type Database = {
           notifications_enabled: boolean;
           onboarding_completed: boolean;
           plan: string;
+          reminder_song: string;
           role: string;
           status: string;
           theme_preference: string;
@@ -491,6 +495,7 @@ export type Database = {
           notifications_enabled?: boolean;
           onboarding_completed?: boolean;
           plan?: string;
+          reminder_song?: string;
           role?: string;
           status?: string;
           theme_preference?: string;
@@ -507,6 +512,7 @@ export type Database = {
           notifications_enabled?: boolean;
           onboarding_completed?: boolean;
           plan?: string;
+          reminder_song?: string;
           role?: string;
           status?: string;
           theme_preference?: string;

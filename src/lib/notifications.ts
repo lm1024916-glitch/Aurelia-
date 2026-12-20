@@ -164,13 +164,14 @@ export async function sendBrowserNotification(
 
 export interface ScheduledTaskAlert {
   dedupeKey: string;
-  phase: "start" | "end";
+  phase: "reminder" | "start" | "end";
+  leadMinutes: number;
   task: TaskRecord;
 }
 
 /**
- * Returns today's active tasks whose start_time or end_time falls within
- * the current 2-minute trigger window [targetMins, targetMins + 1].
+ * Returns today's active tasks whose reminder window, start_time, or end_time
+ * falls within the current 2-minute trigger window [targetMins, targetMins + 1].
  */
 export function findDueTaskNotifications(
   tasks: TaskRecord[],
@@ -189,17 +190,37 @@ export function findDueTaskNotifications(
     }
 
     const startMins = timeToMinutes(task.start_time);
-    if (
-      startMins !== null &&
-      task.status === "scheduled" &&
-      nowMinutes >= startMins &&
-      nowMinutes <= startMins + 1
-    ) {
-      alerts.push({
-        dedupeKey: `start:${task.id}:${todayKey}:${task.start_time}`,
-        phase: "start",
-        task,
-      });
+    const leadMins =
+      task.reminder_minutes_before === undefined
+        ? 0
+        : task.reminder_minutes_before;
+
+    if (startMins !== null && task.status === "scheduled") {
+      if (leadMins !== null) {
+        const clampedLead = Math.max(0, Math.min(120, Math.round(leadMins)));
+        const remindAtMins = Math.max(0, startMins - clampedLead);
+        if (nowMinutes >= remindAtMins && nowMinutes <= remindAtMins + 1) {
+          alerts.push({
+            dedupeKey: `remind:${task.id}:${todayKey}:${task.start_time}:${clampedLead}`,
+            phase: "reminder",
+            leadMinutes: clampedLead,
+            task,
+          });
+        }
+      }
+
+      if (
+        (leadMins === null || leadMins > 0) &&
+        nowMinutes >= startMins &&
+        nowMinutes <= startMins + 1
+      ) {
+        alerts.push({
+          dedupeKey: `start:${task.id}:${todayKey}:${task.start_time}`,
+          phase: "start",
+          leadMinutes: 0,
+          task,
+        });
+      }
     }
 
     const endMins = timeToMinutes(task.end_time);
@@ -212,6 +233,7 @@ export function findDueTaskNotifications(
       alerts.push({
         dedupeKey: `end:${task.id}:${todayKey}:${task.end_time}`,
         phase: "end",
+        leadMinutes: 0,
         task,
       });
     }

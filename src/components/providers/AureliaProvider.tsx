@@ -14,9 +14,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   CheckCircle2,
   AlertCircle,
+  AlarmClock,
   BellRing,
   Info,
+  Music2,
   Play,
+  Square,
   Volume2,
   X,
 } from "lucide-react";
@@ -38,6 +41,14 @@ import {
   type NotificationChimeKind,
 } from "@/lib/notifications";
 import {
+  clearCustomReminderAudioFile,
+  getReminderSongLabel,
+  REMINDER_SONG_DURATION_SEC,
+  reminderMelodyEngine,
+  saveCustomReminderAudioFile,
+  type ReminderPlaybackSnapshot,
+} from "@/lib/reminderMelody";
+import {
   canUseTheme,
   FREE_RECURRING_BOUNDARY_LIMIT,
   isProAccount,
@@ -45,24 +56,26 @@ import {
 } from "@/lib/plans";
 import { resolveThemeId, THEME_MAP } from "@/lib/themes";
 import type { Database, Json } from "@/types/database";
-import type {
-  AppSettings,
-  ChecklistItem,
-  ColorLabel,
-  DailyCheckinRecord,
-  GoalRecord,
-  GoalStatus,
-  GoalStepRecord,
-  HabitLogRecord,
-  HabitRecord,
-  MoodPulse,
-  NotToDoItem,
-  NotToDoLog,
-  TaskPriority,
-  TaskRecord,
-  TaskStatus,
-  ThemeId,
-  UserProfile,
+import {
+  resolveReminderSongId,
+  type AppSettings,
+  type ChecklistItem,
+  type ColorLabel,
+  type DailyCheckinRecord,
+  type GoalRecord,
+  type GoalStatus,
+  type GoalStepRecord,
+  type HabitLogRecord,
+  type HabitRecord,
+  type MoodPulse,
+  type NotToDoItem,
+  type NotToDoLog,
+  type ReminderSongId,
+  type TaskPriority,
+  type TaskRecord,
+  type TaskStatus,
+  type ThemeId,
+  type UserProfile,
 } from "@/types/aurelia";
 
 export interface CreateTaskInput {
@@ -78,6 +91,7 @@ export interface CreateTaskInput {
   status?: TaskStatus;
   is_milestone?: boolean;
   goal_step_id?: number | null;
+  reminder_minutes_before?: number | null;
 }
 
 export interface UpdateTaskInput {
@@ -93,6 +107,7 @@ export interface UpdateTaskInput {
   status?: TaskStatus;
   is_milestone?: boolean;
   goal_step_id?: number | null;
+  reminder_minutes_before?: number | null;
   completed_at?: string | null;
 }
 
@@ -133,6 +148,16 @@ export interface TaskNotificationEvent {
   tag?: string;
   actionLabel?: string;
   onAction?: () => void;
+}
+
+export interface ActiveTaskReminder {
+  id: string;
+  taskId: number | null;
+  title: string;
+  subtitle: string;
+  category?: string;
+  timeLabel?: string;
+  songId: ReminderSongId;
 }
 
 interface ToastItem {
@@ -228,6 +253,7 @@ interface AureliaContextValue {
         | "theme_preference"
         | "time_format"
         | "notifications_enabled"
+        | "reminder_song"
         | "onboarding_completed"
       >
     >
@@ -235,6 +261,15 @@ interface AureliaContextValue {
   applySettingsUpdate: (next: AppSettings) => void;
   pushToast: (message: string, tone?: ToastItem["tone"]) => void;
   notifyTaskEvent: (event: TaskNotificationEvent) => void;
+  reminderPlayback: ReminderPlaybackSnapshot;
+  activeReminder: ActiveTaskReminder | null;
+  dismissActiveReminder: () => void;
+  previewReminderSong: (songId?: ReminderSongId, label?: string) => void;
+  stopReminderSong: () => void;
+  triggerTaskReminder: (task: TaskRecord | null, subtitle?: string) => void;
+  setReminderSong: (songId: ReminderSongId) => Promise<boolean>;
+  uploadCustomReminderSong: (file: File) => Promise<boolean>;
+  clearCustomReminderSong: () => Promise<void>;
 }
 
 const AureliaContext = createContext<AureliaContextValue | null>(null);
@@ -272,6 +307,12 @@ function mapTaskRow(row: Record<string, unknown>): TaskRecord {
     is_milestone: Boolean(row.is_milestone),
     goal_step_id:
       row.goal_step_id != null ? Number(row.goal_step_id) : null,
+    reminder_minutes_before:
+      row.reminder_minutes_before === null
+        ? null
+        : row.reminder_minutes_before !== undefined
+        ? Number(row.reminder_minutes_before)
+        : 0,
     completed_at: row.completed_at ? String(row.completed_at) : null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
@@ -353,6 +394,17 @@ export function AureliaProvider({
     tasksRef.current = tasks;
   }, [tasks]);
   const firedAlertsRef = useRef<Set<string>>(new Set());
+  const snoozedRemindersRef = useRef<
+    { key: string; taskId: number; triggerAtMs: number }[]
+  >([]);
+  const [reminderPlayback, setReminderPlayback] =
+    useState<ReminderPlaybackSnapshot>(() => reminderMelodyEngine.getSnapshot());
+  const [activeReminder, setActiveReminder] =
+    useState<ActiveTaskReminder | null>(null);
+  const activeReminderRef = useRef<ActiveTaskReminder | null>(null);
+  useEffect(() => {
+    activeReminderRef.current = activeReminder;
+  }, [activeReminder]);
   const [boundaries, setBoundaries] = useState<NotToDoItem[]>([]);
   const [boundaryLogs, setBoundaryLogs] = useState<NotToDoLog[]>([]);
   const [goals, setGoals] = useState<GoalRecord[]>([]);
@@ -415,6 +467,89 @@ export function AureliaProvider({
       );
     },
     [enqueueToast]
+  );
+
+  useEffect(() => {
+    const unsubscribe = reminderMelodyEngine.subscribe(setReminderPlayback);
+    void reminderMelodyEngine.preloadCustomAudio();
+
+    const handleUnlock = () => {
+      reminderMelodyEngine.unlockAudio();
+    };
+    window.addEventListener("pointerdown", handleUnlock, { once: true });
+    window.addEventListener("keydown", handleUnlock, { once: true });
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pointerdown", handleUnlock);
+      window.removeEventListener("keydown", handleUnlock);
+    };
+  }, []);
+
+  const stopReminderSong = useCallback(() => {
+    reminderMelodyEngine.stop();
+  }, []);
+
+  const dismissActiveReminder = useCallback(() => {
+    reminderMelodyEngine.stop();
+    setActiveReminder(null);
+  }, []);
+
+  const previewReminderSong = useCallback(
+    (songId?: ReminderSongId, label?: string) => {
+      const target = songId ?? resolveReminderSongId(profileRef.current.reminder_song);
+      reminderMelodyEngine.unlockAudio();
+      reminderMelodyEngine.play(
+        target,
+        label ?? `Preview · ${getReminderSongLabel(target)}`
+      );
+    },
+    []
+  );
+
+  const triggerTaskReminder = useCallback(
+    (task: TaskRecord | null, subtitle?: string) => {
+      const songId = resolveReminderSongId(profileRef.current.reminder_song);
+      const taskTitle = task?.title ?? "Scheduled Focus Reminder";
+      const timeLabel =
+        task?.start_time
+          ? `${formatTime(task.start_time, profileRef.current.time_format)}${
+              task.end_time
+                ? ` – ${formatTime(task.end_time, profileRef.current.time_format)}`
+                : ""
+            }`
+          : undefined;
+      const reason =
+        subtitle ??
+        (task
+          ? task.reminder_minutes_before && task.reminder_minutes_before > 0
+            ? `Starts in ${task.reminder_minutes_before} min`
+            : "Scheduled task reminder"
+          : "30-second sweet melody test");
+
+      setActiveReminder({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        taskId: task?.id ?? null,
+        title: taskTitle,
+        subtitle: reason,
+        category: task?.category,
+        timeLabel,
+        songId,
+      });
+
+      if (profileRef.current.notifications_enabled || !task) {
+        reminderMelodyEngine.unlockAudio();
+        reminderMelodyEngine.play(songId, taskTitle);
+        if (profileRef.current.notifications_enabled) {
+          void sendBrowserNotification(
+            `Task Reminder: ${taskTitle}`,
+            timeLabel ? `${reason} · ${timeLabel}` : reason,
+            task ? `task-reminder-${task.id}` : "task-reminder-test"
+          );
+        }
+      }
+    },
+    []
   );
 
   // Sync HTML data-theme attribute whenever theme, plan, or global settings change
@@ -847,6 +982,12 @@ export function AureliaProvider({
         status: input.status ?? "scheduled",
         is_milestone: Boolean(input.is_milestone),
         goal_step_id: input.goal_step_id ?? null,
+        reminder_minutes_before:
+          input.reminder_minutes_before !== undefined
+            ? input.reminder_minutes_before
+            : input.start_time
+            ? 0
+            : null,
         completed_at:
           input.status === "completed" ? new Date().toISOString() : null,
       };
@@ -910,6 +1051,10 @@ export function AureliaProvider({
         patch.status === "in_progress" &&
         prevTask?.status !== "in_progress"
       ) {
+        if (activeReminderRef.current?.taskId === id) {
+          reminderMelodyEngine.stop();
+          setActiveReminder(null);
+        }
         notifyTaskEvent({
           kind: "start",
           title: "Task Started",
@@ -920,6 +1065,10 @@ export function AureliaProvider({
         patch.status === "completed" &&
         prevTask?.status !== "completed"
       ) {
+        if (activeReminderRef.current?.taskId === id) {
+          reminderMelodyEngine.stop();
+          setActiveReminder(null);
+        }
         notifyTaskEvent({
           kind: "complete",
           title: "Task Completed",
@@ -964,14 +1113,61 @@ export function AureliaProvider({
     [pushToast, updateTask]
   );
 
-  // Automatic scheduled start/end pop-up reminders when notifications are enabled
+  // Automatic scheduled 30s sweet melody task reminders & time-block checks
   useEffect(() => {
     if (!profile.notifications_enabled) return;
 
+    const markAlertFired = (key: string): boolean => {
+      if (firedAlertsRef.current.has(key)) return false;
+      const storageKey = `aurelia_alert_${key}`;
+      try {
+        if (window.sessionStorage.getItem(storageKey)) {
+          firedAlertsRef.current.add(key);
+          return false;
+        }
+        window.sessionStorage.setItem(storageKey, "1");
+      } catch {
+        // Ignore storage restrictions
+      }
+      firedAlertsRef.current.add(key);
+      return true;
+    };
+
+    const hasAlertFired = (key: string): boolean => {
+      if (firedAlertsRef.current.has(key)) return true;
+      try {
+        return Boolean(window.sessionStorage.getItem(`aurelia_alert_${key}`));
+      } catch {
+        return false;
+      }
+    };
+
     const checkSchedule = () => {
-      const now = new Date();
+      const nowMs = Date.now();
+      const now = new Date(nowMs);
       const todayKey = getTodayKey();
       const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      // 1. Check snoozed task reminders
+      const remainingSnoozed: typeof snoozedRemindersRef.current = [];
+      for (const snooze of snoozedRemindersRef.current) {
+        if (nowMs >= snooze.triggerAtMs) {
+          const targetTask = tasksRef.current.find(
+            (t) =>
+              t.id === snooze.taskId &&
+              t.status !== "completed" &&
+              t.status !== "archived"
+          );
+          if (targetTask) {
+            triggerTaskReminder(targetTask, "Snoozed reminder");
+          }
+        } else {
+          remainingSnoozed.push(snooze);
+        }
+      }
+      snoozedRemindersRef.current = remainingSnoozed;
+
+      // 2. Check scheduled reminder lead windows + block starts/ends
       const dueAlerts = findDueTaskNotifications(
         tasksRef.current,
         todayKey,
@@ -979,34 +1175,35 @@ export function AureliaProvider({
       );
 
       for (const alert of dueAlerts) {
-        const storageKey = `aurelia_alert_${alert.dedupeKey}`;
-        if (firedAlertsRef.current.has(alert.dedupeKey)) continue;
-        try {
-          if (window.sessionStorage.getItem(storageKey)) {
-            firedAlertsRef.current.add(alert.dedupeKey);
-            continue;
-          }
-          window.sessionStorage.setItem(storageKey, "1");
-        } catch {
-          // Ignore storage restrictions
-        }
-        firedAlertsRef.current.add(alert.dedupeKey);
+        if (!markAlertFired(alert.dedupeKey)) continue;
 
-        if (alert.phase === "start") {
-          const timeLabel = formatTime(
-            alert.task.start_time,
-            profileRef.current.time_format
-          );
-          notifyTaskEvent({
-            kind: "start",
-            title: "Starting Now",
-            message: `${alert.task.title} · ${timeLabel}`,
-            tag: alert.dedupeKey,
-            actionLabel: "Start Task",
-            onAction: () => {
-              void updateTask(alert.task.id, { status: "in_progress" });
-            },
-          });
+        if (alert.phase === "reminder") {
+          const subtitle =
+            alert.leadMinutes > 0
+              ? `Upcoming in ${alert.leadMinutes} min`
+              : "Starting now";
+          triggerTaskReminder(alert.task, subtitle);
+        } else if (alert.phase === "start") {
+          const lead = alert.task.reminder_minutes_before ?? 0;
+          const priorRemindKey = `remind:${alert.task.id}:${todayKey}:${alert.task.start_time}:${lead}`;
+          if (lead > 0 && !hasAlertFired(priorRemindKey)) {
+            triggerTaskReminder(alert.task, "Starting now");
+          } else {
+            const timeLabel = formatTime(
+              alert.task.start_time,
+              profileRef.current.time_format
+            );
+            notifyTaskEvent({
+              kind: "start",
+              title: "Starting Now",
+              message: `${alert.task.title} · ${timeLabel}`,
+              tag: alert.dedupeKey,
+              actionLabel: "Start Task",
+              onAction: () => {
+                void updateTask(alert.task.id, { status: "in_progress" });
+              },
+            });
+          }
         } else {
           notifyTaskEvent({
             kind: "reminder",
@@ -1023,9 +1220,13 @@ export function AureliaProvider({
     };
 
     checkSchedule();
-    const timer = window.setInterval(checkSchedule, 15_000);
-    return () => window.clearInterval(timer);
-  }, [notifyTaskEvent, profile.notifications_enabled, updateTask]);
+    const timer = window.setInterval(checkSchedule, 5_000);
+    window.addEventListener("visibilitychange", checkSchedule);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("visibilitychange", checkSchedule);
+    };
+  }, [notifyTaskEvent, profile.notifications_enabled, triggerTaskReminder, updateTask]);
 
   const createBoundary = useCallback(
     async (input: {
@@ -1555,6 +1756,7 @@ export function AureliaProvider({
           | "theme_preference"
           | "time_format"
           | "notifications_enabled"
+          | "reminder_song"
           | "onboarding_completed"
         >
       >
@@ -1601,6 +1803,44 @@ export function AureliaProvider({
   const applySettingsUpdate = useCallback((next: AppSettings) => {
     setSettings(next);
   }, []);
+
+  const setReminderSong = useCallback(
+    async (songId: ReminderSongId): Promise<boolean> => {
+      const ok = await updateProfile({ reminder_song: songId });
+      return ok;
+    },
+    [updateProfile]
+  );
+
+  const uploadCustomReminderSong = useCallback(
+    async (file: File): Promise<boolean> => {
+      try {
+        const meta = await saveCustomReminderAudioFile(file);
+        const ok = await updateProfile({ reminder_song: "custom" });
+        if (ok) {
+          pushToast(`Reminder song set to "${meta.name}" (~30s)`);
+        }
+        return ok;
+      } catch (err) {
+        pushToast(
+          err instanceof Error
+            ? err.message
+            : "Could not load custom audio file.",
+          "error"
+        );
+        return false;
+      }
+    },
+    [pushToast, updateProfile]
+  );
+
+  const clearCustomReminderSong = useCallback(async () => {
+    await clearCustomReminderAudioFile();
+    if (profileRef.current.reminder_song === "custom") {
+      await updateProfile({ reminder_song: "music-box" });
+    }
+    pushToast("Custom song removed — restored Sweet Music Box.", "info");
+  }, [pushToast, updateProfile]);
 
   const value = useMemo<AureliaContextValue>(
     () => ({
@@ -1651,6 +1891,15 @@ export function AureliaProvider({
       applySettingsUpdate,
       pushToast,
       notifyTaskEvent,
+      reminderPlayback,
+      activeReminder,
+      dismissActiveReminder,
+      previewReminderSong,
+      stopReminderSong,
+      triggerTaskReminder,
+      setReminderSong,
+      uploadCustomReminderSong,
+      clearCustomReminderSong,
     }),
     [
       profile,
@@ -1700,6 +1949,15 @@ export function AureliaProvider({
       applySettingsUpdate,
       pushToast,
       notifyTaskEvent,
+      reminderPlayback,
+      activeReminder,
+      dismissActiveReminder,
+      previewReminderSong,
+      stopReminderSong,
+      triggerTaskReminder,
+      setReminderSong,
+      uploadCustomReminderSong,
+      clearCustomReminderSong,
     ]
   );
 
@@ -1707,10 +1965,157 @@ export function AureliaProvider({
     <AureliaContext.Provider value={value}>
       {children}
 
+      {/* Floating Active 30s Task Reminder Pop-Up */}
+      <AnimatePresence>
+        {activeReminder && (
+          <motion.div
+            key={activeReminder.id}
+            initial={{ opacity: 0, y: -18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            className="fixed inset-x-3 top-4 z-[96] mx-auto max-w-md overflow-hidden rounded-3xl border border-[var(--accent-primary)]/45 bg-[var(--bg-surface)] p-4 shadow-2xl backdrop-blur-xl sm:inset-x-auto sm:right-6 sm:top-5 sm:w-[400px]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+                  <BellRing className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
+                    Task Reminder · {activeReminder.subtitle}
+                  </p>
+                  <h4 className="mt-0.5 truncate font-editorial text-xl text-[var(--text-primary)]">
+                    {activeReminder.title}
+                  </h4>
+                  {(activeReminder.timeLabel || activeReminder.category) && (
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                      {[activeReminder.timeLabel, activeReminder.category]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={dismissActiveReminder}
+                aria-label="Dismiss reminder"
+                className="rounded-xl p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* 30-second Sweet Melody Progress */}
+            <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="flex min-w-0 items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                  <Music2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                  <span className="truncate">
+                    {getReminderSongLabel(
+                      reminderPlayback.songId,
+                      reminderPlayback.customSongName
+                    )}
+                  </span>
+                </span>
+                <span className="tabular-time shrink-0 text-[11px] font-semibold text-[var(--text-secondary)]">
+                  {reminderPlayback.isPlaying
+                    ? `0:${String(reminderPlayback.elapsedSeconds).padStart(2, "0")} / 0:${REMINDER_SONG_DURATION_SEC}`
+                    : "0:30 melody finished"}
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                <div
+                  className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-500"
+                  style={{
+                    width: `${
+                      reminderPlayback.isPlaying
+                        ? Math.min(
+                            100,
+                            Math.max(
+                              4,
+                              (reminderPlayback.elapsedSeconds /
+                                REMINDER_SONG_DURATION_SEC) *
+                                100
+                            )
+                          )
+                        : 100
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeReminder.taskId !== null && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const tId = activeReminder.taskId!;
+                        dismissActiveReminder();
+                        void updateTask(tId, { status: "in_progress" });
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+                    >
+                      <Play className="h-3 w-3" /> Start Task
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const tId = activeReminder.taskId!;
+                        snoozedRemindersRef.current.push({
+                          key: `snooze-${tId}-${Date.now()}`,
+                          taskId: tId,
+                          triggerAtMs: Date.now() + 5 * 60 * 1000,
+                        });
+                        dismissActiveReminder();
+                        pushToast("Snoozed reminder for 5 minutes", "info");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+                    >
+                      <AlarmClock className="h-3.5 w-3.5 text-[var(--text-secondary)]" />{" "}
+                      Snooze 5m
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const tId = activeReminder.taskId!;
+                        dismissActiveReminder();
+                        void updateTask(tId, { status: "completed" });
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-secondary)] transition hover:bg-[var(--bg-hover)]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Done
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {reminderPlayback.isPlaying && (
+                <button
+                  type="button"
+                  onClick={stopReminderSong}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                >
+                  <Square className="h-3 w-3 fill-current" /> Stop Song
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Floating Pop-Up Notifications & Chimes */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-3 top-4 z-[95] flex flex-col gap-2.5 sm:inset-x-auto sm:right-6 sm:top-5 sm:w-96"
+        className={`pointer-events-none fixed inset-x-3 z-[95] flex flex-col gap-2.5 sm:inset-x-auto sm:right-6 sm:w-96 ${
+          activeReminder ? "top-52" : "top-4 sm:top-5"
+        }`}
       >
         <AnimatePresence>
           {toasts.map((toast) => (

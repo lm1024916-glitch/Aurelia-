@@ -14,6 +14,7 @@ import {
   Flame,
   Headphones,
   HeartHandshake,
+  Music2,
   Repeat,
   Sparkles,
   Sun,
@@ -33,7 +34,8 @@ import {
 import { useHydratedToday } from "@/lib/useHydratedDate";
 import { isHabitDoneOnDate } from "@/lib/forest";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
-import type { MoodPulse } from "@/types/aurelia";
+import { getReminderSongLabel } from "@/lib/reminderMelody";
+import { resolveReminderSongId, type MoodPulse } from "@/types/aurelia";
 
 const MOOD_OPTIONS: { id: MoodPulse; label: string; hint: string }[] = [
   { id: "calm", label: "Calm", hint: "Move steadily through what matters." },
@@ -63,6 +65,7 @@ export default function TodayPage() {
     toggleHabitDate,
     toggleGoalStep,
     upsertDailyCheckin,
+    reminderPlayback,
   } = useAurelia();
 
   const [naturalText, setNaturalText] = useState("");
@@ -252,6 +255,19 @@ export default function TodayPage() {
                   </span>
                 </button>
               )}
+              <Link
+                href="/settings#reminder-song"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+              >
+                <Music2 className="h-3 w-3 text-[var(--accent-primary)]" />
+                Reminder Song:{" "}
+                <strong className="text-[var(--text-primary)]">
+                  {getReminderSongLabel(
+                    resolveReminderSongId(profile.reminder_song),
+                    reminderPlayback.customSongName
+                  )}
+                </strong>
+              </Link>
             </div>
 
             <h1 className="font-editorial text-4xl leading-tight text-[var(--text-primary)] sm:text-5xl">

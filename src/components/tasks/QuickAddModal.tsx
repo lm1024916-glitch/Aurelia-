@@ -3,13 +3,18 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bell,
   Calendar,
   Clock,
   Flag,
+  Music2,
   Plus,
   Sparkles,
+  Square,
   Tag,
   Trash2,
+  Upload,
+  Volume2,
   Wand2,
   X,
   CheckSquare,
@@ -24,29 +29,45 @@ import {
 } from "@/lib/date";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import {
+  getReminderSongLabel,
+  REMINDER_LEAD_OPTIONS,
+  REMINDER_SONG_DURATION_SEC,
+  REMINDER_SONG_OPTIONS,
+} from "@/lib/reminderMelody";
+import {
   COLOR_LABELS,
   DEFAULT_CATEGORIES,
   PRIORITY_META,
   STATUS_META,
 } from "@/lib/themes";
-import type {
-  ChecklistItem,
-  ColorLabel,
-  TaskPriority,
-  TaskStatus,
+import {
+  resolveReminderSongId,
+  type ChecklistItem,
+  type ColorLabel,
+  type ReminderSongId,
+  type TaskPriority,
+  type TaskStatus,
 } from "@/types/aurelia";
 
 export function QuickAddModal() {
   const {
+    profile,
     quickAddOpen,
     quickAddDefaults,
     closeQuickAdd,
     createTask,
     updateTask,
     pushToast,
+    reminderPlayback,
+    previewReminderSong,
+    stopReminderSong,
+    setReminderSong,
+    uploadCustomReminderSong,
   } = useAurelia();
 
   const editing = quickAddDefaults.editingTask ?? null;
+  const activeReminderSong = resolveReminderSongId(profile.reminder_song);
+  const customSongInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -54,6 +75,9 @@ export function QuickAddModal() {
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("10:00");
   const [unscheduledTime, setUnscheduledTime] = useState(false);
+  const [reminderMinutesBefore, setReminderMinutesBefore] = useState<
+    number | null
+  >(0);
   const [category, setCategory] = useState("Work");
   const [customCategory, setCustomCategory] = useState("");
   const [colorLabel, setColorLabel] = useState<ColorLabel>("terracotta");
@@ -75,6 +99,13 @@ export function QuickAddModal() {
       setUnscheduledTime(!editing.start_time);
       setStartTime(editing.start_time ?? "09:00");
       setEndTime(editing.end_time ?? "10:00");
+      setReminderMinutesBefore(
+        editing.start_time
+          ? editing.reminder_minutes_before !== undefined
+            ? editing.reminder_minutes_before
+            : 0
+          : null
+      );
       setCategory(editing.category);
       setCustomCategory(
         (DEFAULT_CATEGORIES as readonly string[]).includes(editing.category)
@@ -103,6 +134,7 @@ export function QuickAddModal() {
       setUnscheduledTime(false);
       setStartTime(nextStart);
       setEndTime(resolveNextEndTime(nextStart, nextEnd));
+      setReminderMinutesBefore(0);
       setCategory(quickAddDefaults.category ?? "Work");
       setCustomCategory(
         quickAddDefaults.category &&
@@ -201,6 +233,9 @@ export function QuickAddModal() {
         scheduled_date: scheduledDate,
         start_time: unscheduledTime ? null : startTime || null,
         end_time: unscheduledTime ? null : endTime || null,
+        reminder_minutes_before: unscheduledTime
+          ? null
+          : reminderMinutesBefore,
         category: resolvedCategory,
         color_label: colorLabel,
         priority,
@@ -223,6 +258,7 @@ export function QuickAddModal() {
       scheduled_date: scheduledDate,
       start_time: unscheduledTime ? null : startTime || null,
       end_time: unscheduledTime ? null : endTime || null,
+      reminder_minutes_before: unscheduledTime ? null : reminderMinutesBefore,
       category: resolvedCategory,
       color_label: colorLabel,
       priority,
@@ -369,6 +405,129 @@ export function QuickAddModal() {
                     className="tabular-time rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-45 focus:border-[var(--accent-primary)] focus:outline-none"
                   />
                 </label>
+              </div>
+
+              {/* Task Reminder & 30s Sweet Melody Selector */}
+              <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                    <Bell className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                    Task Reminder (~30s Sweet Melody)
+                  </span>
+                  {unscheduledTime && (
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      Set a specific time above to schedule an alert
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {REMINDER_LEAD_OPTIONS.map((opt) => {
+                    const active =
+                      !unscheduledTime && reminderMinutesBefore === opt.value;
+                    return (
+                      <button
+                        key={String(opt.value)}
+                        type="button"
+                        disabled={unscheduledTime}
+                        onClick={() => setReminderMinutesBefore(opt.value)}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-45 ${
+                          active
+                            ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                            : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {opt.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Music2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    <select
+                      aria-label="Reminder melody song"
+                      value={activeReminderSong}
+                      onChange={(e) => {
+                        const nextSong = e.target.value as ReminderSongId;
+                        if (
+                          nextSong === "custom" &&
+                          !reminderPlayback.customSongName
+                        ) {
+                          customSongInputRef.current?.click();
+                          return;
+                        }
+                        void setReminderSong(nextSong);
+                      }}
+                      className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                    >
+                      {REMINDER_SONG_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.id === "custom" && reminderPlayback.customSongName
+                            ? `Custom: ${reminderPlayback.customSongName}`
+                            : opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      ref={customSongInputRef}
+                      type="file"
+                      accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          void uploadCustomReminderSong(file);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => customSongInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                      title="Upload your own reminder song (MP3, WAV, M4A)"
+                    >
+                      <Upload className="h-3 w-3" /> Own Song
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (reminderPlayback.isPlaying) {
+                          stopReminderSong();
+                        } else {
+                          previewReminderSong(
+                            activeReminderSong,
+                            `Preview · ${getReminderSongLabel(
+                              activeReminderSong,
+                              reminderPlayback.customSongName
+                            )}`
+                          );
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+                    >
+                      {reminderPlayback.isPlaying ? (
+                        <>
+                          <Square className="h-3 w-3 fill-current" /> Stop (0:
+                          {String(reminderPlayback.elapsedSeconds).padStart(
+                            2,
+                            "0"
+                          )}
+                          /{REMINDER_SONG_DURATION_SEC}s)
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-3 w-3" /> Preview 30s
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Categories & Color Labels */}

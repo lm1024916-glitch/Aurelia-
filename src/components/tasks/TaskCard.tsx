@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bell,
   Check,
   ChevronDown,
   Clock,
@@ -19,6 +20,7 @@ import {
   formatTime,
   getDurationMinutes,
 } from "@/lib/date";
+import { formatReminderLeadLabel } from "@/lib/reminderMelody";
 import { COLOR_LABELS, PRIORITY_META } from "@/lib/themes";
 import type { TaskRecord } from "@/types/aurelia";
 
@@ -38,6 +40,7 @@ export function TaskCard({
     deleteTask,
     openQuickAdd,
     openFocusStudio,
+    triggerTaskReminder,
     pushToast,
   } = useAurelia();
 
@@ -194,6 +197,16 @@ export function TaskCard({
                     {doneSubtasks}/{task.checklist.length} steps
                   </span>
                 )}
+
+                {!isCompleted &&
+                  task.status !== "archived" &&
+                  task.start_time &&
+                  task.reminder_minutes_before !== null && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-primary)]">
+                      <Bell className="h-2.5 w-2.5" />
+                      {formatReminderLeadLabel(task.reminder_minutes_before)}
+                    </span>
+                  )}
               </div>
             </div>
 
@@ -201,6 +214,15 @@ export function TaskCard({
             <div className="flex items-center gap-1">
               {!isCompleted && task.status !== "archived" && (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => triggerTaskReminder(task, "Task reminder")}
+                    title="Play 30s sweet reminder for this task"
+                    aria-label={`Remind now for "${task.title}"`}
+                    className="rounded-xl p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)]"
+                  >
+                    <Bell className="h-3.5 w-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => openFocusStudio(task)}

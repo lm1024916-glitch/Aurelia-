@@ -20,6 +20,31 @@ export type ColorLabel =
 export type AnnouncementTone = "warm" | "info" | "alert";
 export type GoalStatus = "active" | "completed" | "archived";
 export type MoodPulse = "calm" | "focused" | "energized" | "tired" | "overwhelmed";
+export type ReminderSongId =
+  | "music-box"
+  | "dawn-piano"
+  | "celestial-harp"
+  | "sunlit-kalimba"
+  | "morning-flute"
+  | "golden-chimes"
+  | "custom";
+
+export const REMINDER_SONG_IDS: readonly ReminderSongId[] = [
+  "music-box",
+  "dawn-piano",
+  "celestial-harp",
+  "sunlit-kalimba",
+  "morning-flute",
+  "golden-chimes",
+  "custom",
+] as const;
+
+export function resolveReminderSongId(value: string | null | undefined): ReminderSongId {
+  if (value && (REMINDER_SONG_IDS as readonly string[]).includes(value)) {
+    return value as ReminderSongId;
+  }
+  return "music-box";
+}
 
 export interface ChecklistItem {
   id: string;
@@ -38,6 +63,7 @@ export interface UserProfile {
   theme_preference: ThemeId;
   time_format: TimeFormat;
   notifications_enabled: boolean;
+  reminder_song: ReminderSongId;
   onboarding_completed: boolean;
   last_active_at: string;
   created_at: string;
@@ -59,6 +85,7 @@ export interface TaskRecord {
   status: TaskStatus;
   is_milestone: boolean;
   goal_step_id: number | null;
+  reminder_minutes_before: number | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
