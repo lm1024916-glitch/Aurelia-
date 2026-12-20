@@ -6,8 +6,10 @@ import {
   Check,
   CheckCircle2,
   Headphones,
+  Minus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Sparkles,
   Trees,
@@ -26,6 +28,16 @@ import {
 } from "@/lib/soundscape";
 
 const PRESET_MINUTES = [15, 25, 50, 90];
+const MIN_FOCUS_MINUTES = 1;
+const MAX_FOCUS_MINUTES = 240;
+
+function clampDurationMinutes(mins: number): number {
+  if (!Number.isFinite(mins)) return 25;
+  return Math.min(
+    MAX_FOCUS_MINUTES,
+    Math.max(MIN_FOCUS_MINUTES, Math.round(mins))
+  );
+}
 
 export function FocusStudioModal() {
   const {
@@ -54,6 +66,7 @@ export function FocusStudioModal() {
   }, [liveTask]);
 
   const [durationMinutes, setDurationMinutes] = useState(25);
+  const [customMinutes, setCustomMinutes] = useState("25");
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [timerCompleted, setTimerCompleted] = useState(false);
@@ -71,8 +84,10 @@ export function FocusStudioModal() {
       setSoundMode("silent");
       return;
     }
-    setDurationMinutes(initialDurationMins);
-    setSecondsLeft(initialDurationMins * 60);
+    const clampedInitial = clampDurationMinutes(initialDurationMins);
+    setDurationMinutes(clampedInitial);
+    setCustomMinutes(String(clampedInitial));
+    setSecondsLeft(clampedInitial * 60);
     setRunning(false);
     setTimerCompleted(false);
   }, [focusStudioOpen, initialDurationMins]);
@@ -159,10 +174,38 @@ export function FocusStudioModal() {
   };
 
   const handleSelectDuration = (mins: number) => {
+    const clamped = clampDurationMinutes(mins);
     setRunning(false);
     setTimerCompleted(false);
-    setDurationMinutes(mins);
-    setSecondsLeft(mins * 60);
+    setDurationMinutes(clamped);
+    setCustomMinutes(String(clamped));
+    setSecondsLeft(clamped * 60);
+  };
+
+  const handleAdjustMinutes = (delta: number) => {
+    if (running || (!timerCompleted && secondsLeft < totalSeconds)) {
+      const nextSeconds = Math.max(
+        MIN_FOCUS_MINUTES * 60,
+        Math.min(MAX_FOCUS_MINUTES * 60, secondsLeft + delta * 60)
+      );
+      const nextDuration = clampDurationMinutes(
+        Math.max(durationMinutes + delta, Math.ceil(nextSeconds / 60))
+      );
+      setDurationMinutes(nextDuration);
+      setCustomMinutes(String(nextDuration));
+      setSecondsLeft(nextSeconds);
+      return;
+    }
+    handleSelectDuration(durationMinutes + delta);
+  };
+
+  const handleApplyCustomMinutes = () => {
+    const parsed = Number.parseInt(customMinutes, 10);
+    if (!Number.isFinite(parsed)) {
+      setCustomMinutes(String(durationMinutes));
+      return;
+    }
+    handleSelectDuration(parsed);
   };
 
   const handleSelectSound = (mode: SoundscapeMode) => {
@@ -283,7 +326,7 @@ export function FocusStudioModal() {
                   </svg>
 
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="tabular-time font-editorial text-5xl tracking-tight text-[var(--text-primary)]">
+                    <span className="tabular-time font-editorial text-[44px] leading-none tracking-tight text-[var(--text-primary)] sm:text-5xl">
                       {minsDisplay}:{secsDisplay}
                     </span>
                     <span className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--text-muted)]">
@@ -336,6 +379,83 @@ export function FocusStudioModal() {
                       {mins}m
                     </button>
                   ))}
+                </div>
+
+                {/* Custom Duration Adjustment */}
+                <div className="mt-4 w-full max-w-[290px] space-y-2.5 border-t border-[var(--border-hairline)] pt-3.5">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleApplyCustomMinutes();
+                    }}
+                    className="flex items-center justify-between gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustMinutes(-5)}
+                      disabled={secondsLeft <= MIN_FOCUS_MINUTES * 60 && durationMinutes <= MIN_FOCUS_MINUTES}
+                      aria-label="Decrease timer by 5 minutes"
+                      className="inline-flex h-8 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                    >
+                      <Minus className="h-3 w-3" />
+                      5m
+                    </button>
+
+                    <div className="flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={MIN_FOCUS_MINUTES}
+                        max={MAX_FOCUS_MINUTES}
+                        aria-label="Custom timer minutes"
+                        value={customMinutes}
+                        onChange={(e) => setCustomMinutes(e.target.value)}
+                        onBlur={handleApplyCustomMinutes}
+                        className="tabular-time w-12 bg-transparent text-center text-xs font-semibold text-[var(--text-primary)] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      />
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        min
+                      </span>
+                      <button
+                        type="submit"
+                        aria-label="Set custom duration"
+                        className="ml-0.5 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+                      >
+                        Set
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustMinutes(5)}
+                      disabled={durationMinutes >= MAX_FOCUS_MINUTES}
+                      aria-label="Increase timer by 5 minutes"
+                      className="inline-flex h-8 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                    >
+                      <Plus className="h-3 w-3" />
+                      5m
+                    </button>
+                  </form>
+
+                  <div className="space-y-1">
+                    <input
+                      type="range"
+                      min={MIN_FOCUS_MINUTES}
+                      max={MAX_FOCUS_MINUTES}
+                      step={1}
+                      value={durationMinutes}
+                      aria-label="Adjust focus timer duration in minutes"
+                      onChange={(e) => handleSelectDuration(Number(e.target.value))}
+                      className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--bg-subtle)] accent-[var(--accent)]"
+                    />
+                    <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                      <span>{MIN_FOCUS_MINUTES}m</span>
+                      <span className="tabular-time font-medium text-[var(--text-secondary)]">
+                        Custom: {durationMinutes} min
+                      </span>
+                      <span>{MAX_FOCUS_MINUTES}m</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
