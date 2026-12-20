@@ -152,46 +152,20 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            <div
-              className="flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-1"
-              role="group"
-              aria-label="Preview theme"
-            >
-              {THEME_PRESETS.map((preset) => {
-                const active = previewTheme === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => setPreviewTheme(preset.id)}
-                    title={`${preset.name}${preset.isPro ? " (Pro)" : ""}`}
-                    aria-label={`Preview ${preset.name} theme`}
-                    aria-pressed={active}
-                    className={`flex h-6 w-6 items-center justify-center rounded-full transition ${
-                      active
-                        ? "ring-2 ring-[var(--accent-primary)] ring-offset-1 ring-offset-[var(--bg-canvas)]"
-                        : "opacity-80 hover:opacity-100"
-                    }`}
-                  >
-                    <span
-                      className="h-4 w-4 rounded-full border border-black/15"
-                      style={{
-                        background: `linear-gradient(135deg, ${preset.swatches[0]} 52%, ${preset.swatches[1]} 52%)`,
-                      }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
+            <LandingThemeBar
+              previewTheme={previewTheme}
+              onSelect={setPreviewTheme}
+              className="hidden sm:flex"
+            />
             <Link
               href="/auth"
-              className="rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               Log In
             </Link>
             <Link
               href="/auth?mode=signup"
-              className="accent-glow-ring rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
+              className="accent-glow-ring shrink-0 whitespace-nowrap rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
             >
               {settings.waitlist_mode || !settings.feature_signups_enabled
                 ? "Join Waitlist"
@@ -241,6 +215,16 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               Explore Interactive Studio
             </a>
             <PwaInstallButton variant="button" />
+          </div>
+
+          <div className="mt-5 flex items-center justify-center gap-2 sm:hidden">
+            <span className="text-[11px] font-medium text-[var(--text-muted)]">
+              Theme:
+            </span>
+            <LandingThemeBar
+              previewTheme={previewTheme}
+              onSelect={setPreviewTheme}
+            />
           </div>
 
           {/* Interactive Try-It Natural Language Sandbox + Trio Showcase */}
@@ -974,6 +958,50 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
           {settings.support_email}
         </a>
       </footer>
+    </div>
+  );
+}
+
+function LandingThemeBar({
+  previewTheme,
+  onSelect,
+  className = "",
+}: {
+  previewTheme: ThemeId;
+  onSelect: (id: ThemeId) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-1 ${className}`}
+      role="group"
+      aria-label="Preview theme"
+    >
+      {THEME_PRESETS.map((preset) => {
+        const active = previewTheme === preset.id;
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => onSelect(preset.id)}
+            title={`${preset.name}${preset.isPro ? " (Pro)" : ""}`}
+            aria-label={`Preview ${preset.name} theme`}
+            aria-pressed={active}
+            className={`flex h-6 w-6 items-center justify-center rounded-full transition ${
+              active
+                ? "ring-2 ring-[var(--accent-primary)] ring-offset-1 ring-offset-[var(--bg-canvas)]"
+                : "opacity-80 hover:opacity-100"
+            }`}
+          >
+            <span
+              className="h-4 w-4 rounded-full border border-black/15"
+              style={{
+                background: `linear-gradient(135deg, ${preset.swatches[0]} 52%, ${preset.swatches[1]} 52%)`,
+              }}
+            />
+          </button>
+        );
+      })}
     </div>
   );
 }
