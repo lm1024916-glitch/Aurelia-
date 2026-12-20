@@ -163,3 +163,19 @@ export function getWeekDates(anchorDateKey: string): string[] {
   }
   return days;
 }
+
+/**
+ * Generates a unique ID safely even in non-HTTPS contexts or older Android WebViews
+ * where `crypto.randomUUID` may not be exposed.
+ */
+export function generateSafeId(): string {
+  if (
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.randomUUID === "function"
+  ) {
+    return globalThis.crypto.randomUUID();
+  }
+  return `id-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}`;
+}

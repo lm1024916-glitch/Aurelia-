@@ -15,6 +15,12 @@ export async function POST() {
         { status: 401 }
       );
     }
+    if (ctx.profile.status === "suspended") {
+      return NextResponse.json(
+        { error: "This account is suspended." },
+        { status: 403 }
+      );
+    }
 
     const isPro = isProAccount(ctx.profile, ctx.isSuperAdmin);
     return NextResponse.json({

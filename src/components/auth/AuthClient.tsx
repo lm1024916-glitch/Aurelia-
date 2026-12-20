@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Mail, Lock, Sparkles, User } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ExternalLink, Mail, Lock, Sparkles, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { AppSettings } from "@/types/aurelia";
 
@@ -36,12 +36,29 @@ export function AuthClient({
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(initialError);
   const [successMsg, setSuccessMsg] = useState("");
+  const [isEmbeddedWebView, setIsEmbeddedWebView] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const ua = window.navigator.userAgent || "";
+    const embedded =
+      /; wv\)|FBAN|FBAV|Instagram|Line\/|MicroMessenger|Twitter|Snapchat/i.test(
+        ua
+      );
+    setIsEmbeddedWebView(embedded);
+  }, []);
 
   const signupsBlocked =
     settings.waitlist_mode || !settings.feature_signups_enabled;
 
   const handleGoogleSignIn = async () => {
     setErrorMsg("");
+    if (isEmbeddedWebView) {
+      setErrorMsg(
+        "Google Sign-In is restricted inside embedded Android/in-app browsers. Sign in with Email & Password below, or open this page in Chrome/Safari."
+      );
+      return;
+    }
     if (!supabase) {
       setErrorMsg(
         "Supabase environment variables are not configured on this deployment yet."
@@ -311,6 +328,34 @@ export function AuthClient({
                   </span>
                 )}
               </button>
+
+              {isEmbeddedWebView && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
+                  <span>
+                    In-app browsers restrict Google OAuth. Use Email below or:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = window.location.href;
+                      const isAndroid = /Android/i.test(
+                        window.navigator.userAgent
+                      );
+                      if (isAndroid) {
+                        window.location.href = `intent://${url.replace(
+                          /^https?:\/\//i,
+                          ""
+                        )}#Intent;scheme=https;package=com.android.chrome;end`;
+                      } else {
+                        window.open(url, "_blank", "noopener,noreferrer");
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)] underline"
+                  >
+                    <ExternalLink className="h-3 w-3" /> Open in Browser
+                  </button>
+                </div>
+              )}
 
               <div className="relative flex items-center justify-center text-[11px] uppercase tracking-widest text-[var(--text-muted)]">
                 <span className="h-px flex-1 bg-[var(--border-hairline)]" />

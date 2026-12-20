@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { sanitizeRedirectPath } from "@/lib/authRedirect";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import type { Database } from "@/types/database";
 
@@ -10,6 +11,7 @@ const PROTECTED_PREFIXES = [
   "/left-out",
   "/boundaries",
   "/tasks",
+  "/wellbeing",
   "/settings",
   "/onboarding",
   "/admin",
@@ -60,7 +62,7 @@ export async function updateSession(request: NextRequest) {
   if (!claims && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth";
-    url.searchParams.set("next", pathname);
+    url.searchParams.set("next", sanitizeRedirectPath(pathname, "/today"));
     return NextResponse.redirect(url);
   }
 

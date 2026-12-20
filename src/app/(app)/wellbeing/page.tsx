@@ -43,7 +43,14 @@ function WellbeingHubContent() {
     <div className="space-y-8">
       {/* Editorial Header */}
       <section className="surface-card relative overflow-hidden p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[var(--accent-primary)]/12 blur-3xl" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle at 88% 10%, var(--accent-soft), transparent 48%)",
+          }}
+        />
 
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="space-y-2">

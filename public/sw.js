@@ -1,4 +1,4 @@
-const CACHE_VERSION = "aurelia-pwa-v1";
+const CACHE_VERSION = "aurelia-pwa-v2";
 const ICON_ASSETS = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -75,23 +75,29 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_VERSION)
-      .then((cache) => cache.addAll(ICON_ASSETS))
+      .then((cache) =>
+        Promise.allSettled(ICON_ASSETS.map((asset) => cache.add(asset)))
+      )
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_VERSION)
-            .map((key) => caches.delete(key))
-        )
-      )
-      .then(() => self.clients.claim())
+    Promise.all([
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key !== CACHE_VERSION)
+              .map((key) => caches.delete(key))
+          )
+        ),
+      self.registration.navigationPreload
+        ? self.registration.navigationPreload.enable().catch(() => null)
+        : Promise.resolve(),
+    ]).then(() => self.clients.claim())
   );
 });
 
@@ -111,7 +117,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Immutable Next static chunks and app icons: cache-first
+  // Immutable Next static chunks and app icons: cache-first when valid 200 basic response
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/")
@@ -120,7 +126,7 @@ self.addEventListener("fetch", (event) => {
       caches.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((res) => {
-          if (res.ok) {
+          if (res.ok && res.type === "basic" && res.status === 200) {
             const copy = res.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
           }
@@ -131,16 +137,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigations: always network-first so auth and live data stay fresh, offline fallback only on failure
+  // Navigations: network-first (leveraging navigationPreload) so auth & live sessions never serve stale state
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(
-        () =>
-          new Response(OFFLINE_HTML, {
-            status: 200,
+      (async () => {
+        try {
+          const preload = await event.preloadResponse;
+          if (preload) return preload;
+          return await fetch(request);
+        } catch {
+          return new Response(OFFLINE_HTML, {
+            status: 503,
             headers: { "Content-Type": "text/html; charset=utf-8" },
-          })
-      )
+          });
+        }
+      })()
     );
   }
 });

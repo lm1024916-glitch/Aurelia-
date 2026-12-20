@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getServerAppContext } from "@/lib/auth";
+import { sanitizeRedirectPath } from "@/lib/authRedirect";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { AuthClient } from "@/components/auth/AuthClient";
 
@@ -11,6 +12,7 @@ async function checkGoogleProviderEnabled(): Promise<boolean> {
     const res = await fetch(`${env.url}/auth/v1/settings`, {
       headers: { apikey: env.key },
       cache: "no-store",
+      signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return false;
     const json = (await res.json()) as {
@@ -43,10 +45,7 @@ export default async function AuthPage({
     checkGoogleProviderEnabled(),
   ]);
   const mode = sp.mode === "signup" ? "signup" : "login";
-  const nextPath =
-    sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//")
-      ? sp.next
-      : "/today";
+  const nextPath = sanitizeRedirectPath(sp.next, "/today");
   const envConfigured = Boolean(getSupabasePublicEnv());
   const initialError = !envConfigured
     ? "Supabase environment variables are missing in this deployment. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in your hosting settings and redeploy."

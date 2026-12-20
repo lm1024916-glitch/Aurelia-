@@ -1,0 +1,77 @@
+export function sanitizeRedirectPath(
+  raw: string | null | undefined,
+  fallback = "/today"
+): string {
+  if (!raw || typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    trimmed.includes("\\") ||
+    /[\r\n\t\0]/.test(trimmed)
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+const VALID_HOST_REGEX = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+
+function isTrustedForwardedHost(
+  candidate: string,
+  primaryHost: string | null
+): boolean {
+  if (!VALID_HOST_REGEX.test(candidate)) return false;
+  const bare = candidate.split(":")[0].toLowerCase();
+  if (primaryHost && bare === primaryHost.split(":")[0].toLowerCase()) {
+    return true;
+  }
+  if (
+    bare === "localhost" ||
+    bare === "127.0.0.1" ||
+    bare.endsWith(".vercel.app") ||
+    bare.endsWith(".trycloudflare.com")
+  ) {
+    return true;
+  }
+  const maybeProcess = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process;
+  const siteUrl = maybeProcess?.env?.NEXT_PUBLIC_SITE_URL?.trim();
+  if (siteUrl) {
+    try {
+      const siteHost = new URL(siteUrl).hostname.toLowerCase();
+      if (bare === siteHost) return true;
+    } catch {
+      // Ignore malformed env URL
+    }
+  }
+  return false;
+}
+
+export function resolveSafeRequestOrigin(request: Request): string {
+  const { origin } = new URL(request.url);
+  const hostHeader = request.headers.get("host");
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const rawProto = (request.headers.get("x-forwarded-proto") || "https")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const safeProto = rawProto === "http" ? "http" : "https";
+
+  if (forwardedHost) {
+    const cleanForwarded = forwardedHost.split(",")[0].trim();
+    if (isTrustedForwardedHost(cleanForwarded, hostHeader)) {
+      return `${safeProto}://${cleanForwarded}`;
+    }
+  }
+
+  if (hostHeader && VALID_HOST_REGEX.test(hostHeader.trim())) {
+    const isLocal = hostHeader.startsWith("localhost") || hostHeader.startsWith("127.0.0.1");
+    const proto = isLocal && origin.startsWith("http://") ? "http" : safeProto;
+    return `${proto}://${hostHeader.trim()}`;
+  }
+
+  return origin;
+}

@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { after } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { resolveThemeId } from "@/lib/themes";
@@ -73,19 +75,23 @@ function mapUserRow(row: Record<string, unknown>): UserProfile {
   };
 }
 
-export async function getPublicSettings(): Promise<AppSettings> {
+export const getPublicSettings = cache(async (): Promise<AppSettings> => {
   if (!getSupabasePublicEnv()) {
     return DEFAULT_APP_SETTINGS;
   }
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("app_settings")
-    .select("*")
-    .eq("id", 1)
-    .maybeSingle();
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("app_settings")
+      .select("*")
+      .eq("id", 1)
+      .maybeSingle();
 
-  return mapSettingsRow(data as Record<string, unknown> | null);
-}
+    return mapSettingsRow(data as Record<string, unknown> | null);
+  } catch {
+    return DEFAULT_APP_SETTINGS;
+  }
+});
 
 export interface ServerAppContext {
   userId: string | null;
@@ -97,19 +103,30 @@ export interface ServerAppContext {
 
 export function checkSuperAdminMatch(
   email: string | null | undefined,
-  profile: UserProfile | null
+  profile: UserProfile | null,
+  emailVerified = true
 ): boolean {
-  if (!profile || profile.role !== "SUPER_ADMIN" || profile.status !== "active") {
+  if (
+    !profile ||
+    profile.role !== "SUPER_ADMIN" ||
+    profile.status !== "active" ||
+    !emailVerified
+  ) {
+    return false;
+  }
+  const normalizedClaim = email?.trim().toLowerCase() ?? "";
+  const normalizedProfile = profile.email.trim().toLowerCase();
+  if (!normalizedClaim || normalizedClaim !== normalizedProfile) {
     return false;
   }
   const envAdmin = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
   if (envAdmin && envAdmin.length > 0) {
-    return Boolean(email && email.trim().toLowerCase() === envAdmin);
+    return normalizedClaim === envAdmin;
   }
   return true;
 }
 
-export async function getServerAppContext(): Promise<ServerAppContext> {
+export const getServerAppContext = cache(async (): Promise<ServerAppContext> => {
   if (!getSupabasePublicEnv()) {
     return {
       userId: null,
@@ -119,16 +136,77 @@ export async function getServerAppContext(): Promise<ServerAppContext> {
       isSuperAdmin: false,
     };
   }
-  const supabase = await createClient();
-  const [{ data: claimsData }, { data: settingsData }] = await Promise.all([
-    supabase.auth.getClaims(),
-    supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
-  ]);
+  try {
+    const supabase = await createClient();
+    const [{ data: claimsData }, settings] = await Promise.all([
+      supabase.auth.getClaims(),
+      getPublicSettings(),
+    ]);
 
-  const settings = mapSettingsRow(settingsData as Record<string, unknown> | null);
-  const claims = claimsData?.claims;
+    const claims = claimsData?.claims;
 
-  if (!claims?.sub) {
+    if (!claims?.sub) {
+      return {
+        userId: null,
+        email: null,
+        profile: null,
+        settings,
+        isSuperAdmin: false,
+      };
+    }
+
+    const { data: userRow } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", claims.sub)
+      .maybeSingle();
+
+    if (!userRow) {
+      return {
+        userId: claims.sub,
+        email: typeof claims.email === "string" ? claims.email : null,
+        profile: null,
+        settings,
+        isSuperAdmin: false,
+      };
+    }
+
+    const profile = mapUserRow(userRow as Record<string, unknown>);
+    const claimEmail =
+      typeof claims.email === "string" ? claims.email : profile.email;
+    const emailVerified =
+      typeof claims.email_verified === "boolean" ? claims.email_verified : true;
+
+    // Non-blocking throttled last_active_at telemetry (every 3 minutes)
+    const lastActiveMs = Date.parse(profile.last_active_at || "");
+    if (
+      profile.status === "active" &&
+      (Number.isNaN(lastActiveMs) || Date.now() - lastActiveMs > 180_000)
+    ) {
+      after(async () => {
+        try {
+          const client = await createClient();
+          await client
+            .from("users")
+            .update({ last_active_at: new Date().toISOString() })
+            .eq("id", profile.id);
+        } catch {
+          // Non-fatal background activity update
+        }
+      });
+    }
+
+    const isSuperAdmin = checkSuperAdminMatch(claimEmail, profile, emailVerified);
+
+    return {
+      userId: claims.sub,
+      email: claimEmail,
+      profile,
+      settings,
+      isSuperAdmin,
+    };
+  } catch {
+    const settings = await getPublicSettings();
     return {
       userId: null,
       email: null,
@@ -137,46 +215,4 @@ export async function getServerAppContext(): Promise<ServerAppContext> {
       isSuperAdmin: false,
     };
   }
-
-  const { data: userRow } = await supabase
-    .from("users")
-    .select("*")
-    .eq("id", claims.sub)
-    .maybeSingle();
-
-  if (!userRow) {
-    return {
-      userId: claims.sub,
-      email: typeof claims.email === "string" ? claims.email : null,
-      profile: null,
-      settings,
-      isSuperAdmin: false,
-    };
-  }
-
-  const profile = mapUserRow(userRow as Record<string, unknown>);
-  const claimEmail =
-    typeof claims.email === "string" ? claims.email : profile.email;
-
-  // Throttle last_active_at updates (every 3 minutes)
-  const lastActiveMs = Date.parse(profile.last_active_at || "");
-  if (
-    profile.status === "active" &&
-    (Number.isNaN(lastActiveMs) || Date.now() - lastActiveMs > 180_000)
-  ) {
-    await supabase
-      .from("users")
-      .update({ last_active_at: new Date().toISOString() })
-      .eq("id", profile.id);
-  }
-
-  const isSuperAdmin = checkSuperAdminMatch(claimEmail, profile);
-
-  return {
-    userId: claims.sub,
-    email: claimEmail,
-    profile,
-    settings,
-    isSuperAdmin,
-  };
-}
+});

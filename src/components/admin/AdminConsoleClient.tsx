@@ -87,27 +87,31 @@ export function AdminConsoleClient() {
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
-    const res = await fetch("/api/admin/overview", { cache: "no-store" });
-    if (!res.ok) {
-      pushToast("Unable to load admin console metrics", "error");
+    try {
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      if (!res.ok) {
+        pushToast("Unable to load admin console metrics", "error");
+        return;
+      }
+      const json = (await res.json()) as AdminOverviewResponse;
+      setData(json);
+      const s = json.settings;
+      setAppTitle(s.app_title);
+      setDefaultTheme(s.default_theme as ThemeId);
+      setSupportEmail(s.support_email);
+      setAnnouncementEnabled(s.announcement_enabled);
+      setAnnouncementText(s.announcement_text);
+      setAnnouncementTone(s.announcement_tone as AnnouncementTone);
+      setFeatureNotToDo(s.feature_not_to_do);
+      setFeatureGoalsHabits(s.feature_goals_habits !== false);
+      setFeatureProThemes(s.feature_pro_themes);
+      setFeatureSignups(s.feature_signups_enabled);
+      setWaitlistMode(s.waitlist_mode);
+    } catch {
+      pushToast("Network error loading admin console metrics", "error");
+    } finally {
       setLoading(false);
-      return;
     }
-    const json = (await res.json()) as AdminOverviewResponse;
-    setData(json);
-    const s = json.settings;
-    setAppTitle(s.app_title);
-    setDefaultTheme(s.default_theme as ThemeId);
-    setSupportEmail(s.support_email);
-    setAnnouncementEnabled(s.announcement_enabled);
-    setAnnouncementText(s.announcement_text);
-    setAnnouncementTone(s.announcement_tone as AnnouncementTone);
-    setFeatureNotToDo(s.feature_not_to_do);
-    setFeatureGoalsHabits(s.feature_goals_habits !== false);
-    setFeatureProThemes(s.feature_pro_themes);
-    setFeatureSignups(s.feature_signups_enabled);
-    setWaitlistMode(s.waitlist_mode);
-    setLoading(false);
   }, [pushToast]);
 
   useEffect(() => {
@@ -133,34 +137,39 @@ export function AdminConsoleClient() {
     payload: { status?: UserStatus; plan?: PlanTier; role?: UserRole }
   ) => {
     setBusyUserId(userId);
-    const res = await fetch(`/api/admin/users/${userId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const json = (await res.json().catch(() => ({}))) as {
-      user?: UserProfile;
-      error?: string;
-    };
-    setBusyUserId(null);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        user?: UserProfile;
+        error?: string;
+      };
 
-    if (!res.ok || !json.user) {
-      pushToast(json.error ?? "Failed to update user", "error");
-      return;
+      if (!res.ok || !json.user) {
+        pushToast(json.error ?? "Failed to update user", "error");
+        return;
+      }
+
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              users: prev.users.map((u) =>
+                u.id === userId ? { ...u, ...json.user } : u
+              ),
+            }
+          : prev
+      );
+      pushToast("User account updated");
+      void loadOverview();
+    } catch {
+      pushToast("Network error updating user", "error");
+    } finally {
+      setBusyUserId(null);
     }
-
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            users: prev.users.map((u) =>
-              u.id === userId ? { ...u, ...json.user } : u
-            ),
-          }
-        : prev
-    );
-    pushToast("User account updated");
-    void loadOverview();
   };
 
   const handleConfirmDelete = async () => {

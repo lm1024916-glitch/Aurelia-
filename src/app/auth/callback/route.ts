@@ -1,29 +1,17 @@
 import { NextResponse } from "next/server";
+import {
+  resolveSafeRequestOrigin,
+  sanitizeRedirectPath,
+} from "@/lib/authRedirect";
 import { createClient } from "@/lib/supabase/server";
-
-function resolveRequestOrigin(request: Request): string {
-  const { origin } = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  if (forwardedHost) {
-    const forwardedProto =
-      request.headers.get("x-forwarded-proto") || "https";
-    return `${forwardedProto}://${forwardedHost}`;
-  }
-  return origin;
-}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const resolvedOrigin = resolveRequestOrigin(request);
+  const resolvedOrigin = resolveSafeRequestOrigin(request);
   const code = searchParams.get("code");
   const oauthError = searchParams.get("error");
   const oauthErrorDesc = searchParams.get("error_description");
-
-  let next = searchParams.get("next") ?? "/today";
-
-  if (!next.startsWith("/") || next.startsWith("//")) {
-    next = "/today";
-  }
+  const next = sanitizeRedirectPath(searchParams.get("next"), "/today");
 
   if (oauthError || oauthErrorDesc) {
     const reason = encodeURIComponent(

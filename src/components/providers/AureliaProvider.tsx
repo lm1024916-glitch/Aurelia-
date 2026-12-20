@@ -28,6 +28,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   addDays,
   formatTime,
+  generateSafeId,
   getTodayKey,
   normalizeTimeString,
 } from "@/lib/date";
@@ -284,7 +285,7 @@ function parseChecklist(raw: unknown): ChecklistItem[] {
     .map((x) => {
       const obj = x as Record<string, unknown>;
       return {
-        id: String(obj.id ?? crypto.randomUUID()),
+        id: String(obj.id ?? generateSafeId()),
         text: String(obj.text ?? ""),
         done: Boolean(obj.done),
       };
@@ -583,93 +584,98 @@ export function AureliaProvider({
     if (!silent) {
       setLoadingData(true);
     }
-    const [
-      tasksRes,
-      boundariesRes,
-      logsRes,
-      goalsRes,
-      stepsRes,
-      habitsRes,
-      habitLogsRes,
-      checkinsRes,
-    ] = await Promise.all([
-      supabase
-        .from("tasks")
-        .select("*")
-        .eq("user_id", profile.id)
-        .order("scheduled_date", { ascending: true })
-        .order("start_time", { ascending: true, nullsFirst: false }),
-      supabase
-        .from("not_to_do_items")
-        .select("*")
-        .eq("user_id", profile.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("not_to_do_logs")
-        .select("*")
-        .eq("user_id", profile.id)
-        .order("log_date", { ascending: false })
-        .limit(400),
-      supabase
-        .from("goals")
-        .select("*")
-        .eq("user_id", profile.id)
-        .order("is_primary", { ascending: false })
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("goal_steps")
-        .select("*")
-        .eq("user_id", profile.id)
-        .order("position", { ascending: true })
-        .order("id", { ascending: true }),
-      supabase
-        .from("habits")
-        .select("*")
-        .eq("user_id", profile.id)
-        .eq("is_archived", false)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("habit_logs")
-        .select("*")
-        .eq("user_id", profile.id)
-        .order("log_date", { ascending: false })
-        .limit(600),
-      supabase
-        .from("daily_checkins")
-        .select("*")
-        .eq("user_id", profile.id)
-        .order("checkin_date", { ascending: false })
-        .limit(60),
-    ]);
+    try {
+      const [
+        tasksRes,
+        boundariesRes,
+        logsRes,
+        goalsRes,
+        stepsRes,
+        habitsRes,
+        habitLogsRes,
+        checkinsRes,
+      ] = await Promise.all([
+        supabase
+          .from("tasks")
+          .select("*")
+          .eq("user_id", profile.id)
+          .order("scheduled_date", { ascending: true })
+          .order("start_time", { ascending: true, nullsFirst: false }),
+        supabase
+          .from("not_to_do_items")
+          .select("*")
+          .eq("user_id", profile.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("not_to_do_logs")
+          .select("*")
+          .eq("user_id", profile.id)
+          .order("log_date", { ascending: false })
+          .limit(400),
+        supabase
+          .from("goals")
+          .select("*")
+          .eq("user_id", profile.id)
+          .order("is_primary", { ascending: false })
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("goal_steps")
+          .select("*")
+          .eq("user_id", profile.id)
+          .order("position", { ascending: true })
+          .order("id", { ascending: true }),
+        supabase
+          .from("habits")
+          .select("*")
+          .eq("user_id", profile.id)
+          .eq("is_archived", false)
+          .order("created_at", { ascending: true }),
+        supabase
+          .from("habit_logs")
+          .select("*")
+          .eq("user_id", profile.id)
+          .order("log_date", { ascending: false })
+          .limit(600),
+        supabase
+          .from("daily_checkins")
+          .select("*")
+          .eq("user_id", profile.id)
+          .order("checkin_date", { ascending: false })
+          .limit(60),
+      ]);
 
-    if (tasksRes.data) {
-      setTasks(
-        tasksRes.data.map((r) => mapTaskRow(r as unknown as Record<string, unknown>))
-      );
+      if (tasksRes.data) {
+        setTasks(
+          tasksRes.data.map((r) => mapTaskRow(r as unknown as Record<string, unknown>))
+        );
+      }
+      if (boundariesRes.data) {
+        setBoundaries(boundariesRes.data as NotToDoItem[]);
+      }
+      if (logsRes.data) {
+        setBoundaryLogs(logsRes.data as NotToDoLog[]);
+      }
+      if (goalsRes.data) {
+        setGoals(goalsRes.data as GoalRecord[]);
+      }
+      if (stepsRes.data) {
+        setGoalSteps(stepsRes.data as GoalStepRecord[]);
+      }
+      if (habitsRes.data) {
+        setHabits(habitsRes.data as HabitRecord[]);
+      }
+      if (habitLogsRes.data) {
+        setHabitLogs(habitLogsRes.data as HabitLogRecord[]);
+      }
+      if (checkinsRes.data) {
+        setDailyCheckins(checkinsRes.data as DailyCheckinRecord[]);
+      }
+    } catch {
+      pushToast("Unable to sync workspace data. Check your connection.", "error");
+    } finally {
+      setLoadingData(false);
     }
-    if (boundariesRes.data) {
-      setBoundaries(boundariesRes.data as NotToDoItem[]);
-    }
-    if (logsRes.data) {
-      setBoundaryLogs(logsRes.data as NotToDoLog[]);
-    }
-    if (goalsRes.data) {
-      setGoals(goalsRes.data as GoalRecord[]);
-    }
-    if (stepsRes.data) {
-      setGoalSteps(stepsRes.data as GoalStepRecord[]);
-    }
-    if (habitsRes.data) {
-      setHabits(habitsRes.data as HabitRecord[]);
-    }
-    if (habitLogsRes.data) {
-      setHabitLogs(habitLogsRes.data as HabitLogRecord[]);
-    }
-    if (checkinsRes.data) {
-      setDailyCheckins(checkinsRes.data as DailyCheckinRecord[]);
-    }
-    setLoadingData(false);
-  }, [profile.id, supabase]);
+  }, [profile.id, pushToast, supabase]);
 
   useEffect(() => {
     void refreshAll();
@@ -701,7 +707,13 @@ export function AureliaProvider({
           filter: `id=eq.${profile.id}`,
         },
         (payload) => {
-          const nextUser = payload.new as UserProfile;
+          const raw = payload.new as Record<string, unknown>;
+          const nextUser: UserProfile = {
+            ...(raw as unknown as UserProfile),
+            reminder_song: resolveReminderSongId(
+              raw.reminder_song ? String(raw.reminder_song) : null
+            ),
+          };
           setProfile(nextUser);
           const nextTheme = resolveAllowedTheme(
             resolveThemeId(nextUser.theme_preference),

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import {
+  generateSafeId,
   getDefaultEndTime,
   getTodayKey,
   normalizeTimeString,
@@ -203,7 +204,7 @@ export function QuickAddModal() {
     if (!trimmed) return;
     setChecklist((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), text: trimmed, done: false },
+      { id: generateSafeId(), text: trimmed, done: false },
     ]);
     setNewSubtask("");
   };

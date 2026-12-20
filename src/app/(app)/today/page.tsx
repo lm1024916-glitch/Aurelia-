@@ -192,7 +192,7 @@ export default function TodayPage() {
     if (upcoming) return { mode: "next" as const, task: upcoming };
     const anyPending = todayTasks.find((t) => t.status !== "completed");
     return anyPending ? { mode: "next" as const, task: anyPending } : null;
-  }, [todayTasks]);
+  }, [hydrated, todayTasks]);
 
   const activeMood = todayCheckin?.mood ?? "calm";
   const activeMoodMeta =
@@ -234,8 +234,14 @@ export default function TodayPage() {
     <div className="space-y-8">
       {/* Editorial Hero Header & Progress Ring */}
       <section className="surface-card relative overflow-hidden p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[var(--accent-primary)]/12 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-12 h-60 w-60 rounded-full bg-[var(--accent-secondary)]/10 blur-3xl" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle at 88% 12%, var(--accent-soft), transparent 46%)",
+          }}
+        />
 
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="space-y-3">

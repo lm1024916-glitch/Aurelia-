@@ -85,13 +85,17 @@ export function PwaInstallButton({
 
   const handleInstallClick = async () => {
     if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const result = await deferredPrompt.userChoice;
-      if (result.outcome === "accepted") {
-        setJustInstalled(true);
+      try {
+        await deferredPrompt.prompt();
+        const result = await deferredPrompt.userChoice;
+        if (result.outcome === "accepted") {
+          setJustInstalled(true);
+        }
+        setDeferredPrompt(null);
+        return;
+      } catch {
         setDeferredPrompt(null);
       }
-      return;
     }
     setGuideOpen(true);
   };

@@ -125,7 +125,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
   return (
     <div className="min-h-dvh">
       {/* Floating Glass Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-glass)] backdrop-blur-2xl">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-glass)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="accent-glow-ring flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]">
@@ -177,11 +177,17 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
 
       {/* Magnetic Atmospheric Hero */}
       <section className="relative overflow-hidden px-4 pb-16 pt-12 sm:px-8 sm:pt-20">
-        <div className="pointer-events-none absolute left-1/2 top-8 -z-10 h-96 w-[44rem] -translate-x-1/2 rounded-full bg-[var(--accent-primary)]/14 blur-[120px]" />
-        <div className="pointer-events-none absolute right-1/4 top-40 -z-10 h-72 w-72 rounded-full bg-[var(--accent-secondary)]/14 blur-[100px]" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem]"
+          style={{
+            background:
+              "radial-gradient(ellipse 65% 55% at 50% 15%, var(--accent-soft), transparent 72%)",
+          }}
+        />
 
         <div className="mx-auto max-w-5xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-glass)] px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-sm backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-glass)] px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-sm">
             <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             All-In-One Calendar, Focus Audio, 2027 Goals &amp; Living Forest
           </div>
