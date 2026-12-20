@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
+  BellRing,
   Check,
   Clock,
   Crown,
@@ -12,10 +13,12 @@ import {
   LogOut,
   Palette,
   User,
+  Volume2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
+import { requestBrowserNotificationPermission } from "@/lib/notifications";
 import { canUseTheme, FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
 import type { TimeFormat } from "@/types/aurelia";
@@ -37,6 +40,7 @@ export default function SettingsPage() {
     dailyCheckins,
     updateProfile,
     pushToast,
+    notifyTaskEvent,
   } = useAurelia();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -46,7 +50,39 @@ export default function SettingsPage() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(
     profile.notifications_enabled
   );
+  const [browserPermission, setBrowserPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setBrowserPermission("unsupported");
+      return;
+    }
+    setBrowserPermission(Notification.permission);
+  }, []);
+
+  const handleEnableBrowserAlerts = async () => {
+    const result = await requestBrowserNotificationPermission();
+    setBrowserPermission(result);
+    if (result === "granted") {
+      if (!notificationsEnabled) {
+        setNotificationsEnabled(true);
+        await updateProfile({ notifications_enabled: true });
+      }
+      notifyTaskEvent({
+        kind: "start",
+        title: "Desktop & Mobile Alerts Active",
+        message: "You will hear a chime and get pop-ups when tasks start or finish.",
+      });
+    } else if (result === "denied") {
+      pushToast(
+        "Browser notifications are blocked in site permissions — in-app pop-ups & chimes remain active.",
+        "info"
+      );
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,25 +244,70 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/45 px-4 py-3">
-          <span className="flex items-center gap-3">
-            <Bell className="h-4 w-4 text-[var(--accent-primary)]" />
-            <span>
-              <span className="block text-sm font-medium text-[var(--text-primary)]">
-                Gentle Daily Reminders
-              </span>
-              <span className="text-xs text-[var(--text-secondary)]">
-                Show end-of-day boundary check-in prompts and morning focus cues
+        <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/45 p-4">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span className="flex items-center gap-3">
+              <Bell className="h-4 w-4 text-[var(--accent-primary)]" />
+              <span>
+                <span className="block text-sm font-medium text-[var(--text-primary)]">
+                  Task Alerts, Sound Chimes &amp; Pop-Ups
+                </span>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Play chime sounds and show pop-up alerts on starting, completing,
+                  and scheduled task times
+                </span>
               </span>
             </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={notificationsEnabled}
-            onChange={(e) => setNotificationsEnabled(e.target.checked)}
-            className="h-4 w-4 accent-[var(--accent-primary)]"
-          />
-        </label>
+            <input
+              type="checkbox"
+              checked={notificationsEnabled}
+              onChange={(e) => setNotificationsEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[var(--accent-primary)]"
+            />
+          </label>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs">
+            <span className="text-[var(--text-muted)]">
+              OS / Browser Pop-Ups:{" "}
+              <strong className="text-[var(--text-primary)]">
+                {browserPermission === "granted"
+                  ? "Enabled"
+                  : browserPermission === "denied"
+                  ? "Blocked in Browser"
+                  : browserPermission === "unsupported"
+                  ? "In-App Only"
+                  : "Not Requested"}
+              </strong>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {browserPermission !== "granted" &&
+                browserPermission !== "unsupported" && (
+                  <button
+                    type="button"
+                    onClick={() => void handleEnableBrowserAlerts()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+                  >
+                    <BellRing className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                    Enable OS Alerts
+                  </button>
+                )}
+              <button
+                type="button"
+                onClick={() =>
+                  notifyTaskEvent({
+                    kind: "complete",
+                    title: "Task Notification Check",
+                    message:
+                      "Chime sound and task pop-up alerts are working cleanly.",
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+              >
+                <Volume2 className="h-3.5 w-3.5" /> Test Sound &amp; Pop-Up
+              </button>
+            </div>
+          </div>
+        </div>
 
         <div className="flex justify-end">
           <button

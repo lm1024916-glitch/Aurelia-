@@ -11,13 +11,32 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, AlertCircle, Info } from "lucide-react";
+import {
+  CheckCircle2,
+  AlertCircle,
+  BellRing,
+  Info,
+  Play,
+  Volume2,
+  X,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { addDays, getTodayKey, normalizeTimeString } from "@/lib/date";
+import {
+  addDays,
+  formatTime,
+  getTodayKey,
+  normalizeTimeString,
+} from "@/lib/date";
 import {
   computeForestMetrics,
   type ForestMetrics,
 } from "@/lib/forest";
+import {
+  findDueTaskNotifications,
+  playNotificationChime,
+  sendBrowserNotification,
+  type NotificationChimeKind,
+} from "@/lib/notifications";
 import {
   canUseTheme,
   FREE_RECURRING_BOUNDARY_LIMIT,
@@ -107,10 +126,23 @@ export interface CreateHabitInput {
   target_per_week?: number;
 }
 
+export interface TaskNotificationEvent {
+  kind: NotificationChimeKind;
+  title: string;
+  message: string;
+  tag?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface ToastItem {
   id: string;
+  title?: string;
   message: string;
-  tone: "success" | "error" | "info";
+  tone: "success" | "error" | "info" | "start" | "complete" | "reminder";
+  actionLabel?: string;
+  onAction?: () => void;
+  hasSound?: boolean;
 }
 
 interface AureliaContextValue {
@@ -202,6 +234,7 @@ interface AureliaContextValue {
   ) => Promise<boolean>;
   applySettingsUpdate: (next: AppSettings) => void;
   pushToast: (message: string, tone?: ToastItem["tone"]) => void;
+  notifyTaskEvent: (event: TaskNotificationEvent) => void;
 }
 
 const AureliaContext = createContext<AureliaContextValue | null>(null);
@@ -298,6 +331,10 @@ export function AureliaProvider({
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+  const profileRef = useRef<UserProfile>(initialProfile);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
   const isPro = useMemo(
     () => isProAccount(profile, isSuperAdmin),
     [profile, isSuperAdmin]
@@ -311,6 +348,11 @@ export function AureliaProvider({
     )
   );
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const tasksRef = useRef<TaskRecord[]>([]);
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
+  const firedAlertsRef = useRef<Set<string>>(new Set());
   const [boundaries, setBoundaries] = useState<NotToDoItem[]>([]);
   const [boundaryLogs, setBoundaryLogs] = useState<NotToDoLog[]>([]);
   const [goals, setGoals] = useState<GoalRecord[]>([]);
@@ -329,15 +371,50 @@ export function AureliaProvider({
     null
   );
 
-  const pushToast = useCallback(
-    (message: string, tone: ToastItem["tone"] = "success") => {
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const enqueueToast = useCallback(
+    (item: Omit<ToastItem, "id">, durationMs = 3400) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+      setToasts((prev) => [...prev.slice(-3), { ...item, id }]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3200);
+      }, durationMs);
     },
     []
+  );
+
+  const pushToast = useCallback(
+    (message: string, tone: ToastItem["tone"] = "success") => {
+      enqueueToast({ message, tone }, 3200);
+    },
+    [enqueueToast]
+  );
+
+  const notifyTaskEvent = useCallback(
+    (event: TaskNotificationEvent) => {
+      const alertsEnabled = profileRef.current.notifications_enabled;
+      let playedSound = false;
+      if (alertsEnabled) {
+        playedSound = playNotificationChime(event.kind);
+        void sendBrowserNotification(event.title, event.message, event.tag);
+      }
+
+      enqueueToast(
+        {
+          title: event.title,
+          message: event.message,
+          tone: event.kind,
+          actionLabel: event.actionLabel,
+          onAction: event.onAction,
+          hasSound: playedSound,
+        },
+        event.actionLabel ? 6500 : 4500
+      );
+    },
+    [enqueueToast]
   );
 
   // Sync HTML data-theme attribute whenever theme, plan, or global settings change
@@ -795,6 +872,7 @@ export function AureliaProvider({
 
   const updateTask = useCallback(
     async (id: number, patch: UpdateTaskInput): Promise<TaskRecord | null> => {
+      const prevTask = tasksRef.current.find((t) => t.id === id);
       const { checklist, ...restPatch } = patch;
       const dbPatch: Database["public"]["Tables"]["tasks"]["Update"] = {
         ...restPatch,
@@ -827,9 +905,32 @@ export function AureliaProvider({
 
       const mapped = mapTaskRow(data as unknown as Record<string, unknown>);
       setTasks((prev) => prev.map((t) => (t.id === id ? mapped : t)));
+
+      if (
+        patch.status === "in_progress" &&
+        prevTask?.status !== "in_progress"
+      ) {
+        notifyTaskEvent({
+          kind: "start",
+          title: "Task Started",
+          message: mapped.title,
+          tag: `task-start-${mapped.id}`,
+        });
+      } else if (
+        patch.status === "completed" &&
+        prevTask?.status !== "completed"
+      ) {
+        notifyTaskEvent({
+          kind: "complete",
+          title: "Task Completed",
+          message: mapped.title,
+          tag: `task-complete-${mapped.id}`,
+        });
+      }
+
       return mapped;
     },
-    [profile.id, pushToast, supabase]
+    [notifyTaskEvent, profile.id, pushToast, supabase]
   );
 
   const deleteTask = useCallback(
@@ -856,17 +957,75 @@ export function AureliaProvider({
       const nextStatus: TaskStatus =
         task.status === "completed" ? "scheduled" : "completed";
       const updated = await updateTask(task.id, { status: nextStatus });
-      if (updated) {
-        pushToast(
-          nextStatus === "completed"
-            ? `Completed "${task.title}"`
-            : `Reopened "${task.title}"`,
-          nextStatus === "completed" ? "success" : "info"
-        );
+      if (updated && nextStatus !== "completed") {
+        pushToast(`Reopened "${task.title}"`, "info");
       }
     },
     [pushToast, updateTask]
   );
+
+  // Automatic scheduled start/end pop-up reminders when notifications are enabled
+  useEffect(() => {
+    if (!profile.notifications_enabled) return;
+
+    const checkSchedule = () => {
+      const now = new Date();
+      const todayKey = getTodayKey();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const dueAlerts = findDueTaskNotifications(
+        tasksRef.current,
+        todayKey,
+        nowMinutes
+      );
+
+      for (const alert of dueAlerts) {
+        const storageKey = `aurelia_alert_${alert.dedupeKey}`;
+        if (firedAlertsRef.current.has(alert.dedupeKey)) continue;
+        try {
+          if (window.sessionStorage.getItem(storageKey)) {
+            firedAlertsRef.current.add(alert.dedupeKey);
+            continue;
+          }
+          window.sessionStorage.setItem(storageKey, "1");
+        } catch {
+          // Ignore storage restrictions
+        }
+        firedAlertsRef.current.add(alert.dedupeKey);
+
+        if (alert.phase === "start") {
+          const timeLabel = formatTime(
+            alert.task.start_time,
+            profileRef.current.time_format
+          );
+          notifyTaskEvent({
+            kind: "start",
+            title: "Starting Now",
+            message: `${alert.task.title} · ${timeLabel}`,
+            tag: alert.dedupeKey,
+            actionLabel: "Start Task",
+            onAction: () => {
+              void updateTask(alert.task.id, { status: "in_progress" });
+            },
+          });
+        } else {
+          notifyTaskEvent({
+            kind: "reminder",
+            title: "Time Block Ending",
+            message: alert.task.title,
+            tag: alert.dedupeKey,
+            actionLabel: "Mark Done",
+            onAction: () => {
+              void updateTask(alert.task.id, { status: "completed" });
+            },
+          });
+        }
+      }
+    };
+
+    checkSchedule();
+    const timer = window.setInterval(checkSchedule, 15_000);
+    return () => window.clearInterval(timer);
+  }, [notifyTaskEvent, profile.notifications_enabled, updateTask]);
 
   const createBoundary = useCallback(
     async (input: {
@@ -1491,6 +1650,7 @@ export function AureliaProvider({
       updateProfile,
       applySettingsUpdate,
       pushToast,
+      notifyTaskEvent,
     }),
     [
       profile,
@@ -1539,6 +1699,7 @@ export function AureliaProvider({
       updateProfile,
       applySettingsUpdate,
       pushToast,
+      notifyTaskEvent,
     ]
   );
 
@@ -1546,33 +1707,88 @@ export function AureliaProvider({
     <AureliaContext.Provider value={value}>
       {children}
 
-      {/* Minimalist Floating Toast Notifications */}
+      {/* Floating Pop-Up Notifications & Chimes */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-20 right-4 z-[90] flex flex-col gap-2 md:bottom-6 md:right-6"
+        className="pointer-events-none fixed inset-x-3 top-4 z-[95] flex flex-col gap-2.5 sm:inset-x-auto sm:right-6 sm:top-5 sm:w-96"
       >
         <AnimatePresence>
           {toasts.map((toast) => (
             <motion.div
               key={toast.id}
-              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              initial={{ opacity: 0, y: -14, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              exit={{ opacity: 0, y: -10, scale: 0.96 }}
               transition={{ type: "spring", stiffness: 420, damping: 32 }}
-              className="surface-glass pointer-events-auto flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm shadow-lg"
+              className="pointer-events-auto flex items-start justify-between gap-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-3 text-sm shadow-2xl backdrop-blur-xl"
             >
-              {toast.tone === "success" && (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent-secondary)]" />
-              )}
-              {toast.tone === "error" && (
-                <AlertCircle className="h-4 w-4 shrink-0 text-[#C44F44]" />
-              )}
-              {toast.tone === "info" && (
-                <Info className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-              )}
-              <span className="font-medium text-[var(--text-primary)]">
-                {toast.message}
-              </span>
+              <div className="flex min-w-0 items-start gap-3">
+                {toast.tone === "start" && (
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+                    <Play className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                {(toast.tone === "complete" || toast.tone === "success") && (
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-secondary)]/15 text-[var(--accent-secondary)]">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </span>
+                )}
+                {toast.tone === "reminder" && (
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[rgba(201,147,59,0.16)] text-[#C9933B]">
+                    <BellRing className="h-4 w-4" />
+                  </span>
+                )}
+                {toast.tone === "error" && (
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#C44F44]/15 text-[#C44F44]">
+                    <AlertCircle className="h-4 w-4" />
+                  </span>
+                )}
+                {toast.tone === "info" && (
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+                    <Info className="h-4 w-4" />
+                  </span>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  {toast.title && (
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)]">
+                        {toast.title}
+                      </p>
+                      {toast.hasSound && (
+                        <Volume2
+                          className="h-3 w-3 text-[var(--text-muted)]"
+                          aria-label="Notification chime played"
+                        />
+                      )}
+                    </div>
+                  )}
+                  <p className="truncate font-medium text-[var(--text-primary)]">
+                    {toast.message}
+                  </p>
+                  {toast.actionLabel && toast.onAction && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toast.onAction?.();
+                        dismissToast(toast.id);
+                      }}
+                      className="mt-1.5 rounded-lg bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
+                    >
+                      {toast.actionLabel}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => dismissToast(toast.id)}
+                aria-label="Dismiss notification"
+                className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </motion.div>
           ))}
         </AnimatePresence>

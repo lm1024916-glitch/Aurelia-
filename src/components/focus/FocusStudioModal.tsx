@@ -36,7 +36,7 @@ export function FocusStudioModal() {
     forest,
     updateTask,
     toggleTaskCompleted,
-    pushToast,
+    notifyTaskEvent,
   } = useAurelia();
 
   // Keep task reference fresh from reactive provider state
@@ -56,6 +56,7 @@ export function FocusStudioModal() {
   const [durationMinutes, setDurationMinutes] = useState(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
+  const [timerCompleted, setTimerCompleted] = useState(false);
   const [soundMode, setSoundMode] = useState<SoundscapeMode>("silent");
   const [volume, setVolume] = useState(DEFAULT_SOUNDSCAPE_VOLUME);
   const [lastNonZeroVolume, setLastNonZeroVolume] = useState(
@@ -65,6 +66,7 @@ export function FocusStudioModal() {
   useEffect(() => {
     if (!focusStudioOpen) {
       setRunning(false);
+      setTimerCompleted(false);
       soundscapeEngine.stop();
       setSoundMode("silent");
       return;
@@ -72,6 +74,7 @@ export function FocusStudioModal() {
     setDurationMinutes(initialDurationMins);
     setSecondsLeft(initialDurationMins * 60);
     setRunning(false);
+    setTimerCompleted(false);
   }, [focusStudioOpen, initialDurationMins]);
 
   useEffect(() => {
@@ -90,14 +93,35 @@ export function FocusStudioModal() {
         if (prev <= 1) {
           window.clearInterval(timer);
           setRunning(false);
-          pushToast("Focus session complete — breathe & celebrate!", "success");
+          setTimerCompleted(true);
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [running, pushToast]);
+  }, [running]);
+
+  useEffect(() => {
+    if (!timerCompleted) return;
+    setTimerCompleted(false);
+    notifyTaskEvent({
+      kind: "complete",
+      title: "Focus Block Complete",
+      message: liveTask
+        ? `${liveTask.title} — timer finished`
+        : "Time to breathe & celebrate!",
+      tag: liveTask ? `focus-done-${liveTask.id}` : "focus-done",
+      ...(liveTask && liveTask.status !== "completed"
+        ? {
+            actionLabel: "Mark Done",
+            onAction: () => {
+              void toggleTaskCompleted(liveTask);
+            },
+          }
+        : {}),
+    });
+  }, [liveTask, notifyTaskEvent, timerCompleted, toggleTaskCompleted]);
 
   useEffect(() => {
     return () => {
@@ -120,13 +144,23 @@ export function FocusStudioModal() {
   const handleTogglePlay = async () => {
     const next = !running;
     setRunning(next);
-    if (next && liveTask && liveTask.status === "scheduled") {
-      await updateTask(liveTask.id, { status: "in_progress" });
+    if (next) {
+      if (liveTask && liveTask.status === "scheduled") {
+        await updateTask(liveTask.id, { status: "in_progress" });
+      } else {
+        notifyTaskEvent({
+          kind: "start",
+          title: "Focus Session Started",
+          message: liveTask ? liveTask.title : `${durationMinutes}m Deep Focus`,
+          tag: liveTask ? `focus-start-${liveTask.id}` : "focus-start",
+        });
+      }
     }
   };
 
   const handleSelectDuration = (mins: number) => {
     setRunning(false);
+    setTimerCompleted(false);
     setDurationMinutes(mins);
     setSecondsLeft(mins * 60);
   };

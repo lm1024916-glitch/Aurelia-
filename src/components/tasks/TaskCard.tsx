@@ -63,13 +63,8 @@ export function TaskCard({
   const handleToggleInProgress = async () => {
     const nextStatus = isInProgress ? "scheduled" : "in_progress";
     const updated = await updateTask(task.id, { status: nextStatus });
-    if (updated) {
-      pushToast(
-        nextStatus === "in_progress"
-          ? `Focused on "${task.title}"`
-          : `Paused "${task.title}"`,
-        "info"
-      );
+    if (updated && nextStatus === "scheduled") {
+      pushToast(`Paused "${task.title}"`, "info");
     }
   };
 
