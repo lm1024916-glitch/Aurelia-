@@ -21,6 +21,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
+import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
 import { formatShortDate, formatTime } from "@/lib/date";
 import { useHydratedToday } from "@/lib/useHydratedDate";
 import { STAGE_LABELS, type TreeSpecies, type TreeStage } from "@/lib/forest";
@@ -208,6 +209,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
             >
               Explore Interactive Studio
             </a>
+            <PwaInstallButton variant="button" />
           </div>
 
           {/* Interactive Try-It Natural Language Sandbox + Trio Showcase */}

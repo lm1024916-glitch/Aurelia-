@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
 import { THEME_PRESETS } from "@/lib/themes";
 import type { TimeFormat } from "@/types/aurelia";
 
@@ -315,6 +316,8 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+
+      <PwaInstallButton variant="card" />
 
       {/* Sign Out */}
       <section className="surface-card flex items-center justify-between gap-4 p-6">

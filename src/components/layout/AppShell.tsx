@@ -396,7 +396,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="surface-glass fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-2xl px-1.5 py-1.5 md:hidden">
+      <nav className="surface-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-around rounded-2xl px-1.5 py-1.5 md:hidden">
         {navItems
           .filter((item) => item.href !== "/settings" && item.href !== "/admin")
           .slice(0, 6)
