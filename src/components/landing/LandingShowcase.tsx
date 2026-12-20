@@ -956,13 +956,26 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
       </section>
 
       <footer className="border-t border-[var(--border-hairline)] py-8 text-center text-xs text-[var(--text-muted)]">
-        {settings.app_title} · Support:{" "}
-        <a
-          href={`mailto:${settings.support_email}`}
-          className="underline hover:text-[var(--text-primary)]"
-        >
-          {settings.support_email}
-        </a>
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <span>
+            {settings.app_title} · Support:{" "}
+            <a
+              href={`mailto:${settings.support_email}`}
+              className="underline hover:text-[var(--text-primary)]"
+            >
+              {settings.support_email}
+            </a>
+          </span>
+          <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
+            Terms
+          </Link>
+          <Link href="/delete-account" className="underline hover:text-[var(--text-primary)]">
+            Delete Account
+          </Link>
+        </div>
       </footer>
     </div>
   );

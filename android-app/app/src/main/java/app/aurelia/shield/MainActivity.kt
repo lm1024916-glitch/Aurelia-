@@ -5,30 +5,42 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.material.button.MaterialButton
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val START_URL = "https://aurelia-zeta-six.vercel.app/today"
+        const val ACTION_OPEN_PERMISSIONS = "app.aurelia.shield.ACTION_OPEN_PERMISSIONS"
+        const val ACTION_OPEN_APP_PICKER = "app.aurelia.shield.ACTION_OPEN_APP_PICKER"
     }
 
+    private lateinit var rootContainer: FrameLayout
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var webView: WebView
+    private lateinit var offlineOverlay: LinearLayout
     private lateinit var bridge: WebAppBridge
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
@@ -52,6 +64,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         PermissionHelper.createNotificationChannels(this)
 
+        rootContainer = FrameLayout(this)
+
         swipeRefresh = SwipeRefreshLayout(this).apply {
             setColorSchemeColors(Color.parseColor("#C26A4A"))
         }
@@ -66,8 +80,16 @@ class MainActivity : AppCompatActivity() {
 
         swipeRefresh.addView(webView)
         swipeRefresh.setOnChildScrollUpCallback { _, _ -> webView.scrollY > 0 }
-        swipeRefresh.setOnRefreshListener { webView.reload() }
-        setContentView(swipeRefresh)
+        swipeRefresh.setOnRefreshListener {
+            offlineOverlay.visibility = View.GONE
+            webView.reload()
+        }
+
+        offlineOverlay = buildOfflineFallbackView()
+
+        rootContainer.addView(swipeRefresh)
+        rootContainer.addView(offlineOverlay)
+        setContentView(rootContainer)
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
@@ -94,6 +116,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                offlineOverlay.visibility = View.GONE
                 bridge.updateCurrentUrl(url)
             }
 
@@ -103,6 +126,18 @@ class MainActivity : AppCompatActivity() {
                 bridge.updateCurrentUrl(url)
                 if (WebAppBridge.isTrustedAppUrl(url)) {
                     notifyWebNativeState()
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) {
+                    swipeRefresh.isRefreshing = false
+                    offlineOverlay.visibility = View.VISIBLE
                 }
             }
 
@@ -159,6 +194,70 @@ class MainActivity : AppCompatActivity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl(START_URL)
+        }
+
+        handleShortcutIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShortcutIntent(intent)
+    }
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_OPEN_PERMISSIONS -> startActivity(Intent(this, PermissionsActivity::class.java))
+            ACTION_OPEN_APP_PICKER -> startActivity(Intent(this, AppSelectorActivity::class.java))
+        }
+    }
+
+    private fun buildOfflineFallbackView(): LinearLayout {
+        val density = resources.displayMetrics.density
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#FAF8F5"))
+            val pad = (28 * density).toInt()
+            setPadding(pad, pad, pad, pad)
+
+            addView(TextView(context).apply {
+                text = "You're Offline"
+                textSize = 26f
+                typeface = Typeface.SERIF
+                setTextColor(Color.parseColor("#231F1D"))
+                gravity = Gravity.CENTER
+            })
+
+            addView(TextView(context).apply {
+                text = "Your active Aurelia Shield Locks and paused phone apps keep running on-device while offline. Reconnect to sync your calendar and focus history."
+                textSize = 13f
+                setTextColor(Color.parseColor("#6E655E"))
+                gravity = Gravity.CENTER
+                setPadding(0, (10 * density).toInt(), 0, (20 * density).toInt())
+            })
+
+            addView(MaterialButton(context).apply {
+                text = "Retry Connection"
+                setBackgroundColor(Color.parseColor("#C26A4A"))
+                setTextColor(Color.WHITE)
+                setOnClickListener {
+                    offlineOverlay.visibility = View.GONE
+                    webView.loadUrl(START_URL)
+                }
+            })
+
+            addView(MaterialButton(
+                context,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = "Manage Shield & Phone Apps Offline"
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, PermissionsActivity::class.java))
+                }
+            })
         }
     }
 

@@ -42,4 +42,5 @@ next-env.d.ts
 /android-app/build/
 /android-app/local.properties
 /android-app/*.jks
+/android-app/*.base64.txt
 /dist/

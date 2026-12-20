@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -80,6 +81,9 @@ export default function SettingsPage() {
     NotificationPermission | "unsupported"
   >("default");
   const [saving, setSaving] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) {
@@ -717,28 +721,136 @@ export default function SettingsPage() {
 
       <PwaInstallButton variant="card" />
 
-      {/* Sign Out */}
-      <section className="surface-card flex items-center justify-between gap-4 p-6">
-        <div>
-          <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-            Session
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Signed in as {profile.email}
-          </p>
+      {/* Sign Out, Legal & Self-Service Account Deletion */}
+      <section
+        id="delete-account"
+        className="surface-card space-y-5 p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
+              Session &amp; Account
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Signed in as {profile.email}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                router.push("/");
+                router.refresh();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
+            </button>
+            {!isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmText("");
+                  setDeleteModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#C44F44]/30 px-4 py-2 text-xs font-semibold text-[#C44F44] transition hover:bg-[#C44F44]/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete Account
+              </button>
+            )}
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={async () => {
-            await supabase.auth.signOut();
-            router.push("/");
-            router.refresh();
-          }}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#C44F44]/30 px-4 py-2 text-xs font-semibold text-[#C44F44] transition hover:bg-[#C44F44]/10"
-        >
-          <LogOut className="h-3.5 w-3.5" /> Sign Out
-        </button>
+
+        <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-secondary)]">
+          <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
+            Terms of Service
+          </Link>
+          <Link href="/delete-account" className="underline hover:text-[var(--text-primary)]">
+            Data Deletion Info
+          </Link>
+        </div>
       </section>
+
+      {deleteModalOpen && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (!deletingAccount) setDeleteModalOpen(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="surface-card w-full max-w-md space-y-4 rounded-[24px] p-6 shadow-2xl"
+          >
+            <h3 className="font-editorial text-2xl text-[var(--text-primary)]">
+              Delete Account Permanently?
+            </h3>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              This immediately deletes your {settings.app_title} account, scheduled
+              tasks, goals, habits, boundaries, and Wellbeing records. This
+              cannot be undone.
+            </p>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+              Type <code>DELETE</code> to confirm:
+              <input
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="DELETE"
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[#C44F44] focus:outline-none"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteModalOpen(false)}
+                className="rounded-xl border border-[var(--border-hairline)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount || deleteConfirmText !== "DELETE"}
+                onClick={async () => {
+                  setDeletingAccount(true);
+                  try {
+                    const res = await fetch("/api/account", {
+                      method: "DELETE",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ confirm: deleteConfirmText }),
+                    });
+                    const data = (await res.json()) as {
+                      deleted?: boolean;
+                      error?: string;
+                    };
+                    if (!res.ok || !data.deleted) {
+                      pushToast(
+                        data.error ?? "Unable to delete account right now.",
+                        "error"
+                      );
+                      return;
+                    }
+                    await supabase.auth.signOut().catch(() => null);
+                    pushToast("Account permanently deleted.", "info");
+                    router.replace("/");
+                    router.refresh();
+                  } finally {
+                    setDeletingAccount(false);
+                  }
+                }}
+                className="rounded-xl bg-[#C44F44] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45"
+              >
+                {deletingAccount ? "Deleting..." : "Confirm Deletion"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shield_permissions"
+        android:enabled="true"
+        android:icon="@drawable/ic_aurelia_shield"
+        android:shortcutShortLabel="@string/shortcut_permissions"
+        android:shortcutLongLabel="@string/shortcut_permissions_long">
+        <intent
+            android:action="app.aurelia.shield.ACTION_OPEN_PERMISSIONS"
+            android:targetPackage="app.aurelia.shield"
+            android:targetClass="app.aurelia.shield.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="pick_apps"
+        android:enabled="true"
+        android:icon="@drawable/ic_aurelia_shield"
+        android:shortcutShortLabel="@string/shortcut_apps"
+        android:shortcutLongLabel="@string/shortcut_apps_long">
+        <intent
+            android:action="app.aurelia.shield.ACTION_OPEN_APP_PICKER"
+            android:targetPackage="app.aurelia.shield"
+            android:targetClass="app.aurelia.shield.MainActivity" />
+    </shortcut>
+</shortcuts>

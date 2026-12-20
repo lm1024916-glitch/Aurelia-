@@ -546,26 +546,65 @@ export function AuthClient({
               </form>
               )}
               {!otpMode && mode === "login" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOtpMode(true);
-                    setErrorMsg("");
-                    setSuccessMsg("");
-                  }}
-                  className="w-full text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
-                >
-                  Use 6-Digit Email Code instead (No Password)
-                </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpMode(true);
+                      setErrorMsg("");
+                      setSuccessMsg("");
+                    }}
+                    className="font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                  >
+                    Use 6-Digit Email Code (No Password)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setErrorMsg("");
+                      setSuccessMsg("");
+                      if (!supabase) return;
+                      const cleanEmail = email.trim();
+                      if (!cleanEmail) {
+                        setErrorMsg("Enter your email address above first to set or reset a password.");
+                        return;
+                      }
+                      setLoading(true);
+                      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+                        redirectTo: `${window.location.origin}/auth/callback?next=/settings`,
+                      });
+                      setLoading(false);
+                      if (error) {
+                        setErrorMsg(error.message);
+                        return;
+                      }
+                      setSuccessMsg("Password setup/reset email sent! Check your inbox.");
+                    }}
+                    className="font-medium text-[var(--accent-primary)] hover:underline"
+                  >
+                    Set / Forgot Password
+                  </button>
+                </div>
               )}
             </div>
           )}
         </div>
       </div>
 
-      <p className="text-center text-xs text-[var(--text-muted)]">
-        Need help? Contact {settings.support_email}
-      </p>
+      <footer className="space-y-1.5 text-center text-xs text-[var(--text-muted)]">
+        <p>Need help? Contact {settings.support_email}</p>
+        <div className="flex justify-center gap-4">
+          <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
+            Terms
+          </Link>
+          <Link href="/delete-account" className="underline hover:text-[var(--text-primary)]">
+            Delete Account
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

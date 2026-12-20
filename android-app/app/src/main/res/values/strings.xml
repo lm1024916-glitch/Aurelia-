@@ -3,4 +3,8 @@
     <string name="app_name">Aurelia</string>
     <string name="accessibility_service_label">Aurelia Distraction Shield</string>
     <string name="accessibility_service_description">Monitors active apps and Reels/Shorts feeds so Aurelia can pause apps you chose until your timed shield session ends. No messages, passwords, or private inputs are collected.</string>
+    <string name="shortcut_permissions">Shield Perms</string>
+    <string name="shortcut_permissions_long">Manage Phone Shield Permissions</string>
+    <string name="shortcut_apps">Pause Apps</string>
+    <string name="shortcut_apps_long">Choose Apps to Pause</string>
 </resources>
