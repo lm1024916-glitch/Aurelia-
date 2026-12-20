@@ -370,7 +370,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
             {
               icon: Headphones,
               title: "Ambient Focus Studio",
-              desc: "Click Focus on any task for an orbital countdown timer with Rain, Cozy Fireplace, Ocean Waves, and Felt Piano.",
+              desc: "Click Focus on any task for an orbital countdown timer with Somniphoric Rain (YouTube), Felt Piano, Acoustic Guitar, Celtic Harp & Tibetan Bowls.",
               accent: "var(--accent-secondary)",
             },
             {

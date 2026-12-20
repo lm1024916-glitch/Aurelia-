@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
   CheckCircle2,
+  ExternalLink,
   Headphones,
   Pause,
   Play,
@@ -20,10 +21,83 @@ import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { getDurationMinutes } from "@/lib/date";
 import {
   DEFAULT_SOUNDSCAPE_VOLUME,
+  RAIN_YOUTUBE_URL,
+  RAIN_YOUTUBE_VIDEO_ID,
   SOUNDSCAPE_OPTIONS,
   soundscapeEngine,
   type SoundscapeMode,
 } from "@/lib/soundscape";
+
+interface YTPlayerInstance {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  stopVideo: () => void;
+  setVolume: (vol: number) => void;
+  mute: () => void;
+  unMute: () => void;
+  destroy: () => void;
+}
+
+interface YTGlobal {
+  Player: new (
+    el: HTMLElement,
+    opts: {
+      width?: string | number;
+      height?: string | number;
+      videoId: string;
+      playerVars?: Record<string, string | number>;
+      events?: {
+        onReady?: (ev: { target: YTPlayerInstance }) => void;
+        onStateChange?: (ev: { data: number; target: YTPlayerInstance }) => void;
+        onError?: () => void;
+      };
+    }
+  ) => YTPlayerInstance;
+}
+
+let ytApiPromise: Promise<YTGlobal> | null = null;
+
+function loadYouTubeIframeApi(): Promise<YTGlobal> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("SSR"));
+  }
+  const win = window as unknown as {
+    YT?: YTGlobal;
+    onYouTubeIframeAPIReady?: () => void;
+  };
+  if (win.YT?.Player) {
+    return Promise.resolve(win.YT);
+  }
+  if (ytApiPromise) return ytApiPromise;
+
+  ytApiPromise = new Promise<YTGlobal>((resolve, reject) => {
+    const prevReady = win.onYouTubeIframeAPIReady;
+    win.onYouTubeIframeAPIReady = () => {
+      prevReady?.();
+      if (win.YT?.Player) {
+        resolve(win.YT);
+      } else {
+        reject(new Error("YouTube Player API unavailable"));
+      }
+    };
+
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://www.youtube.com/iframe_api"]'
+    );
+    if (!existing) {
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      script.onerror = () => {
+        ytApiPromise = null;
+        reject(new Error("Failed to load YouTube Player API"));
+      };
+      document.head.appendChild(script);
+    }
+  });
+
+  return ytApiPromise;
+}
 
 const PRESET_MINUTES = [15, 25, 50, 90];
 
@@ -61,6 +135,16 @@ export function FocusStudioModal() {
   const [lastNonZeroVolume, setLastNonZeroVolume] = useState(
     DEFAULT_SOUNDSCAPE_VOLUME
   );
+  const [ytStatus, setYtStatus] = useState<
+    "loading" | "playing" | "paused" | "error"
+  >("loading");
+  const ytHostRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const volumeRef = useRef(volume);
+
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
 
   useEffect(() => {
     if (!focusStudioOpen) {
@@ -69,10 +153,106 @@ export function FocusStudioModal() {
       setSoundMode("silent");
       return;
     }
+    void loadYouTubeIframeApi().catch(() => null);
     setDurationMinutes(initialDurationMins);
     setSecondsLeft(initialDurationMins * 60);
     setRunning(false);
   }, [focusStudioOpen, initialDurationMins]);
+
+  // Mount & manage YouTube rain song player only when Rain mode is active
+  useEffect(() => {
+    const active = focusStudioOpen && soundMode === "rain";
+    if (!active) {
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.stopVideo();
+          ytPlayerRef.current.destroy();
+        } catch {
+          // Ignore teardown error
+        }
+        ytPlayerRef.current = null;
+      }
+      if (ytHostRef.current) {
+        ytHostRef.current.innerHTML = "";
+      }
+      return;
+    }
+
+    let cancelled = false;
+    setYtStatus("loading");
+
+    loadYouTubeIframeApi()
+      .then((YT) => {
+        if (cancelled || !ytHostRef.current) return;
+        ytHostRef.current.innerHTML = "";
+        const mountEl = document.createElement("div");
+        ytHostRef.current.appendChild(mountEl);
+
+        const player = new YT.Player(mountEl, {
+          width: 80,
+          height: 48,
+          videoId: RAIN_YOUTUBE_VIDEO_ID,
+          playerVars: {
+            autoplay: 1,
+            controls: 1,
+            loop: 1,
+            playlist: RAIN_YOUTUBE_VIDEO_ID,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+          },
+          events: {
+            onReady: (ev) => {
+              if (cancelled) return;
+              const volPct = Math.round(volumeRef.current * 100);
+              ev.target.setVolume(volPct);
+              if (volPct === 0) ev.target.mute();
+              else ev.target.unMute();
+              ev.target.playVideo();
+            },
+            onStateChange: (ev) => {
+              if (cancelled) return;
+              if (ev.data === 1) {
+                setYtStatus("playing");
+              } else if (ev.data === 0) {
+                ev.target.playVideo();
+              } else if (ev.data === 2 || ev.data === 5) {
+                setYtStatus("paused");
+              }
+            },
+            onError: () => {
+              if (!cancelled) {
+                setYtStatus("error");
+                soundscapeEngine.playRainBackup(volumeRef.current);
+              }
+            },
+          },
+        });
+        ytPlayerRef.current = player;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setYtStatus("error");
+          soundscapeEngine.playRainBackup(volumeRef.current);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.stopVideo();
+          ytPlayerRef.current.destroy();
+        } catch {
+          // Ignore cleanup errors
+        }
+        ytPlayerRef.current = null;
+      }
+      if (ytHostRef.current) {
+        ytHostRef.current.innerHTML = "";
+      }
+    };
+  }, [focusStudioOpen, soundMode]);
 
   useEffect(() => {
     if (!focusStudioOpen) return;
@@ -143,6 +323,32 @@ export function FocusStudioModal() {
       setLastNonZeroVolume(clamped);
     }
     soundscapeEngine.setVolume(clamped);
+    if (ytPlayerRef.current) {
+      try {
+        const pct = Math.round(clamped * 100);
+        ytPlayerRef.current.setVolume(pct);
+        if (pct === 0) ytPlayerRef.current.mute();
+        else ytPlayerRef.current.unMute();
+      } catch {
+        // Ignore transient YouTube API readiness errors
+      }
+    }
+  };
+
+  const handleToggleYtPlay = () => {
+    if (!ytPlayerRef.current) return;
+    try {
+      if (ytStatus === "playing") {
+        ytPlayerRef.current.pauseVideo();
+      } else {
+        const pct = Math.round(volume * 100);
+        ytPlayerRef.current.setVolume(pct);
+        if (pct > 0) ytPlayerRef.current.unMute();
+        ytPlayerRef.current.playVideo();
+      }
+    } catch {
+      // Ignore transient YouTube API errors
+    }
   };
 
   const handleToggleMute = () => {
@@ -379,6 +585,51 @@ export function FocusStudioModal() {
                       {Math.round(volume * 100)}%
                     </span>
                   </div>
+
+                  {soundMode === "rain" && (
+                    <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div
+                          ref={ytHostRef}
+                          className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-black/90"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                            Somniphoric Rain
+                          </p>
+                          <p className="text-[10px] text-[var(--text-muted)]">
+                            {ytStatus === "playing"
+                              ? "Playing YouTube track"
+                              : ytStatus === "paused"
+                              ? "Paused — tap Play"
+                              : ytStatus === "error"
+                              ? "YouTube unavailable · playing fallback"
+                              : "Connecting YouTube audio..."}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {ytStatus !== "error" && (
+                          <button
+                            type="button"
+                            onClick={handleToggleYtPlay}
+                            className="rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+                          >
+                            {ytStatus === "playing" ? "Pause" : "Play"}
+                          </button>
+                        )}
+                        <a
+                          href={RAIN_YOUTUBE_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Open track on YouTube"
+                          className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Live Subtasks or Forest Growth Preview */}
