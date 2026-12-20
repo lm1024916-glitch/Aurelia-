@@ -5,7 +5,9 @@ import { motion } from "framer-motion";
 import {
   Ban,
   Check,
+  Crown,
   Flame,
+  Lock,
   Plus,
   Repeat,
   ShieldAlert,
@@ -13,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
 import { useHydratedToday } from "@/lib/useHydratedDate";
 import type { NotToDoItem } from "@/types/aurelia";
 
@@ -28,6 +31,7 @@ const STARTER_SUGGESTIONS = [
 export default function BoundariesPage() {
   const {
     settings,
+    isPro,
     boundaries,
     boundaryLogs,
     createBoundary,
@@ -50,6 +54,9 @@ export default function BoundariesPage() {
     () => boundaries.filter((b) => b.is_recurring),
     [boundaries]
   );
+
+  const recurringLimitReached =
+    !isPro && recurringRules.length >= FREE_RECURRING_BOUNDARY_LIMIT;
 
   const isKeptToday = (item: NotToDoItem): boolean => {
     const log = boundaryLogs.find(
@@ -129,11 +136,22 @@ export default function BoundariesPage() {
             </div>
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-4 py-3 text-center">
               <p className="flex items-center justify-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                <Flame className="h-3 w-3" /> Best Streak
+                {isPro ? (
+                  <Flame className="h-3 w-3" />
+                ) : (
+                  <Lock className="h-3 w-3" />
+                )}{" "}
+                Best Streak
               </p>
-              <p className="tabular-time font-editorial text-3xl text-[var(--accent-primary)]">
-                {topStreak}d
-              </p>
+              {isPro ? (
+                <p className="tabular-time font-editorial text-3xl text-[var(--accent-primary)]">
+                  {topStreak}d
+                </p>
+              ) : (
+                <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+                  <Crown className="h-3 w-3" /> Pro Analytics
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -188,6 +206,11 @@ export default function BoundariesPage() {
                 }`}
               >
                 <Repeat className="h-3 w-3" /> Recurring Boundary
+                {!isPro && (
+                  <span className="tabular-time opacity-85">
+                    ({recurringRules.length}/{FREE_RECURRING_BOUNDARY_LIMIT})
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -202,6 +225,24 @@ export default function BoundariesPage() {
               </button>
             </div>
           </div>
+
+          {recurringLimitReached && isRecurring && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+              <span className="flex items-center gap-2">
+                <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                Essential includes up to {FREE_RECURRING_BOUNDARY_LIMIT} recurring
+                boundaries. Switch to Today Only for unlimited daily rules, or
+                upgrade to Aurelia Pro.
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsRecurring(false)}
+                className="rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 font-semibold text-[var(--accent-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                Use Today Only
+              </button>
+            </div>
+          )}
 
           {boundaries.length === 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -230,6 +271,7 @@ export default function BoundariesPage() {
           title="Recurring Guardrails"
           subtitle="Daily non-negotiables carried across every morning"
           items={recurringRules}
+          isPro={isPro}
           isKeptToday={isKeptToday}
           onToggle={(item) => void toggleBoundaryKept(item, todayKey)}
           onDelete={(id) => void deleteBoundary(id)}
@@ -241,6 +283,7 @@ export default function BoundariesPage() {
           title="Today's Rules"
           subtitle="Intentional refusals specific to today"
           items={dailyRules}
+          isPro={isPro}
           isKeptToday={isKeptToday}
           onToggle={(item) => void toggleBoundaryKept(item, todayKey)}
           onDelete={(id) => void deleteBoundary(id)}
@@ -255,6 +298,7 @@ function BoundarySection({
   title,
   subtitle,
   items,
+  isPro,
   isKeptToday,
   onToggle,
   onDelete,
@@ -263,6 +307,7 @@ function BoundarySection({
   title: string;
   subtitle: string;
   items: NotToDoItem[];
+  isPro: boolean;
   isKeptToday: (item: NotToDoItem) => boolean;
   onToggle: (item: NotToDoItem) => void;
   onDelete: (id: number) => void;
@@ -328,12 +373,18 @@ function BoundarySection({
                       <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-secondary)]">
                         {item.category}
                       </span>
-                      {item.is_recurring && (
-                        <span className="tabular-time inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)]">
-                          <Flame className="h-3 w-3" />
-                          {item.streak_count} day streak
-                        </span>
-                      )}
+                      {item.is_recurring &&
+                        (isPro ? (
+                          <span className="tabular-time inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)]">
+                            <Flame className="h-3 w-3" />
+                            {item.streak_count} day streak
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                            <Lock className="h-3 w-3" />
+                            Streak analytics · Pro
+                          </span>
+                        ))}
                       {kept && (
                         <span className="font-semibold text-[var(--accent-secondary)]">
                           Avoided · Stayed Disciplined

@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Lock, Palette } from "lucide-react";
+import { Check, Crown, Lock, Palette } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { canUseTheme, resolveAllowedTheme } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
 
 export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
-  const { theme, setTheme, settings } = useAurelia();
+  const { theme, setTheme, settings, profile, isSuperAdmin, isPro } =
+    useAurelia();
   const [open, setOpen] = useState(false);
+  const activeTheme = resolveAllowedTheme(theme, profile, settings, isSuperAdmin);
 
   return (
     <div className="relative">
@@ -24,13 +28,15 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
           <span>Theme</span>
         </span>
         <span className="flex items-center gap-1">
-          {THEME_PRESETS.find((t) => t.id === theme)?.swatches.map((hex, i) => (
-            <span
-              key={i}
-              className="h-2.5 w-2.5 rounded-full border border-black/10"
-              style={{ backgroundColor: hex }}
-            />
-          ))}
+          {THEME_PRESETS.find((t) => t.id === activeTheme)?.swatches.map(
+            (hex, i) => (
+              <span
+                key={i}
+                className="h-2.5 w-2.5 rounded-full border border-black/10"
+                style={{ backgroundColor: hex }}
+              />
+            )
+          )}
         </span>
       </button>
 
@@ -53,22 +59,30 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
               </p>
               <div className="space-y-1">
                 {THEME_PRESETS.map((preset) => {
-                  const active = theme === preset.id;
-                  const disabled = preset.isPro && !settings.feature_pro_themes;
+                  const active = activeTheme === preset.id;
+                  const check = canUseTheme(
+                    preset.id,
+                    profile,
+                    settings,
+                    isSuperAdmin
+                  );
+                  const locked = !check.allowed;
                   return (
                     <button
                       key={preset.id}
                       type="button"
-                      disabled={disabled}
+                      aria-disabled={locked}
                       onClick={() => {
                         void setTheme(preset.id);
-                        setOpen(false);
+                        if (!locked) {
+                          setOpen(false);
+                        }
                       }}
                       className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition ${
                         active
                           ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
                           : "hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
-                      } ${disabled ? "cursor-not-allowed opacity-45" : ""}`}
+                      } ${locked ? "cursor-not-allowed opacity-55" : ""}`}
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="flex -space-x-1">
@@ -84,14 +98,14 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
                           <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                             {preset.name}
                             {preset.isPro && (
-                              <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
-                                Curated
+                              <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+                                Pro
                               </span>
                             )}
                           </div>
                         </div>
                       </div>
-                      {disabled ? (
+                      {locked ? (
                         <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                       ) : active ? (
                         <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
@@ -100,6 +114,15 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
                   );
                 })}
               </div>
+              {!isPro && (
+                <Link
+                  href="/settings"
+                  onClick={() => setOpen(false)}
+                  className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-primary)] transition hover:bg-[var(--accent-soft)]"
+                >
+                  <Crown className="h-3 w-3" /> Unlock with Aurelia Pro
+                </Link>
+              )}
             </motion.div>
           </>
         )}

@@ -17,6 +17,12 @@ import {
   computeForestMetrics,
   type ForestMetrics,
 } from "@/lib/forest";
+import {
+  canUseTheme,
+  FREE_RECURRING_BOUNDARY_LIMIT,
+  isProAccount,
+  resolveAllowedTheme,
+} from "@/lib/plans";
 import { resolveThemeId, THEME_MAP } from "@/lib/themes";
 import type { Database, Json } from "@/types/database";
 import type {
@@ -110,6 +116,7 @@ interface AureliaContextValue {
   profile: UserProfile;
   settings: AppSettings;
   isSuperAdmin: boolean;
+  isPro: boolean;
   theme: ThemeId;
   tasks: TaskRecord[];
   boundaries: NotToDoItem[];
@@ -286,8 +293,17 @@ export function AureliaProvider({
 
   const [profile, setProfile] = useState<UserProfile>(initialProfile);
   const [settings, setSettings] = useState<AppSettings>(initialSettings);
-  const [theme, setThemeState] = useState<ThemeId>(
-    resolveThemeId(initialProfile.theme_preference)
+  const isPro = useMemo(
+    () => isProAccount(profile, isSuperAdmin),
+    [profile, isSuperAdmin]
+  );
+  const [theme, setThemeState] = useState<ThemeId>(() =>
+    resolveAllowedTheme(
+      resolveThemeId(initialProfile.theme_preference),
+      initialProfile,
+      initialSettings,
+      isSuperAdmin
+    )
   );
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [boundaries, setBoundaries] = useState<NotToDoItem[]>([]);
@@ -319,21 +335,19 @@ export function AureliaProvider({
     []
   );
 
-  // Sync HTML data-theme attribute whenever theme changes
+  // Sync HTML data-theme attribute whenever theme, plan, or global settings change
   useEffect(() => {
-    const allowedPro =
-      settings.feature_pro_themes ||
-      profile.plan === "pro" ||
-      isSuperAdmin ||
-      !THEME_MAP[theme].isPro;
-    const effectiveTheme =
-      !settings.feature_pro_themes && THEME_MAP[theme].isPro
-        ? "warm-linen"
-        : theme;
-    if (allowedPro || effectiveTheme === "warm-linen") {
-      document.documentElement.setAttribute("data-theme", effectiveTheme);
+    const effectiveTheme = resolveAllowedTheme(
+      theme,
+      profile,
+      settings,
+      isSuperAdmin
+    );
+    if (effectiveTheme !== theme) {
+      setThemeState(effectiveTheme);
     }
-  }, [theme, settings.feature_pro_themes, profile.plan, isSuperAdmin]);
+    document.documentElement.setAttribute("data-theme", effectiveTheme);
+  }, [theme, settings, profile, isSuperAdmin]);
 
   const refreshAll = useCallback(async (silent = false) => {
     if (!silent) {
@@ -691,8 +705,14 @@ export function AureliaProvider({
 
   const setTheme = useCallback(
     async (nextTheme: ThemeId) => {
-      if (THEME_MAP[nextTheme].isPro && !settings.feature_pro_themes) {
-        pushToast("Pro themes are currently paused by the administrator.", "info");
+      const check = canUseTheme(nextTheme, profile, settings, isSuperAdmin);
+      if (!check.allowed) {
+        pushToast(
+          check.reason === "admin_paused"
+            ? "Pro themes are currently paused by the administrator."
+            : "Midnight Obsidian & Botanical Mist require Aurelia Pro.",
+          "info"
+        );
         return;
       }
       setThemeState(nextTheme);
@@ -703,12 +723,23 @@ export function AureliaProvider({
         .update({ theme_preference: nextTheme })
         .eq("id", profile.id);
 
-      if (!error) {
-        setProfile((prev) => ({ ...prev, theme_preference: nextTheme }));
-        pushToast(`Theme switched to ${THEME_MAP[nextTheme].name}`, "info");
+      if (error) {
+        const reverted = resolveAllowedTheme(
+          profile.theme_preference,
+          profile,
+          settings,
+          isSuperAdmin
+        );
+        setThemeState(reverted);
+        document.documentElement.setAttribute("data-theme", reverted);
+        pushToast(error.message, "error");
+        return;
       }
+
+      setProfile((prev) => ({ ...prev, theme_preference: nextTheme }));
+      pushToast(`Theme switched to ${THEME_MAP[nextTheme].name}`, "info");
     },
-    [profile.id, pushToast, settings.feature_pro_themes, supabase]
+    [isSuperAdmin, profile, pushToast, settings, supabase]
   );
 
   const createTask = useCallback(
@@ -832,6 +863,16 @@ export function AureliaProvider({
       is_recurring: boolean;
       date?: string;
     }): Promise<NotToDoItem | null> => {
+      if (input.is_recurring && !isPro) {
+        const recurringCount = boundaries.filter((b) => b.is_recurring).length;
+        if (recurringCount >= FREE_RECURRING_BOUNDARY_LIMIT) {
+          pushToast(
+            `Essential includes up to ${FREE_RECURRING_BOUNDARY_LIMIT} recurring boundaries. Upgrade to Aurelia Pro for unlimited guardrails.`,
+            "info"
+          );
+          return null;
+        }
+      }
       const { data, error } = await supabase
         .from("not_to_do_items")
         .insert({
@@ -855,7 +896,7 @@ export function AureliaProvider({
       pushToast("Boundary added");
       return created;
     },
-    [profile.id, pushToast, supabase]
+    [boundaries, isPro, profile.id, pushToast, supabase]
   );
 
   const toggleBoundaryKept = useCallback(
@@ -1347,6 +1388,23 @@ export function AureliaProvider({
         >
       >
     ): Promise<boolean> => {
+      if (patch.theme_preference) {
+        const check = canUseTheme(
+          patch.theme_preference,
+          profile,
+          settings,
+          isSuperAdmin
+        );
+        if (!check.allowed) {
+          pushToast(
+            check.reason === "admin_paused"
+              ? "Pro themes are currently paused by the administrator."
+              : "Midnight Obsidian & Botanical Mist require Aurelia Pro.",
+            "info"
+          );
+          return false;
+        }
+      }
       const { data, error } = await supabase
         .from("users")
         .update(patch)
@@ -1366,7 +1424,7 @@ export function AureliaProvider({
       pushToast("Preferences saved");
       return true;
     },
-    [profile.id, pushToast, supabase]
+    [isSuperAdmin, profile, pushToast, settings, supabase]
   );
 
   const applySettingsUpdate = useCallback((next: AppSettings) => {
@@ -1378,6 +1436,7 @@ export function AureliaProvider({
       profile,
       settings,
       isSuperAdmin,
+      isPro,
       theme,
       tasks,
       boundaries,
@@ -1425,6 +1484,7 @@ export function AureliaProvider({
       profile,
       settings,
       isSuperAdmin,
+      isPro,
       theme,
       tasks,
       boundaries,

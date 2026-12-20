@@ -3,9 +3,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Palette, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Lock, Palette, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getTodayKey, resolveNextEndTime, timeToMinutes } from "@/lib/date";
+import {
+  canUseTheme,
+  isProAccount,
+  resolveAllowedTheme,
+} from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
 import type { AppSettings, ThemeId, UserProfile } from "@/types/aurelia";
 
@@ -20,8 +25,9 @@ export function OnboardingClient({
   const supabase = useMemo(() => createClient(), []);
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [selectedTheme, setSelectedTheme] = useState<ThemeId>(
-    profile.theme_preference
+  const userIsPro = isProAccount(profile);
+  const [selectedTheme, setSelectedTheme] = useState<ThemeId>(() =>
+    resolveAllowedTheme(profile.theme_preference, profile, settings)
   );
   const [taskTitle, setTaskTitle] = useState(
     "Review my top 3 priorities for today"
@@ -78,10 +84,12 @@ export function OnboardingClient({
       });
     }
 
+    const allowedTheme = resolveAllowedTheme(selectedTheme, profile, settings);
+
     await supabase
       .from("users")
       .update({
-        theme_preference: selectedTheme,
+        theme_preference: allowedTheme,
         onboarding_completed: true,
       })
       .eq("id", profile.id);
@@ -128,18 +136,20 @@ export function OnboardingClient({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {THEME_PRESETS.map((preset) => {
                 const active = selectedTheme === preset.id;
-                const locked = preset.isPro && !settings.feature_pro_themes;
+                const locked = !canUseTheme(preset.id, profile, settings).allowed;
                 return (
                   <button
                     key={preset.id}
                     type="button"
                     disabled={locked}
-                    onClick={() => setSelectedTheme(preset.id)}
+                    onClick={() => {
+                      if (!locked) setSelectedTheme(preset.id);
+                    }}
                     className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
                         : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:bg-[var(--bg-hover)]"
-                    } ${locked ? "opacity-45" : ""}`}
+                    } ${locked ? "cursor-not-allowed opacity-50" : ""}`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="flex -space-x-1.5">
@@ -152,21 +162,37 @@ export function OnboardingClient({
                         ))}
                       </span>
                       <div>
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">
-                          {preset.name}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-sm font-semibold text-[var(--text-primary)]">
+                            {preset.name}
+                          </p>
+                          {preset.isPro && (
+                            <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+                              Pro
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-[var(--text-secondary)]">
                           {preset.tagline}
                         </p>
                       </div>
                     </div>
-                    {active && (
+                    {locked ? (
+                      <Lock className="h-4 w-4 text-[var(--text-muted)]" />
+                    ) : active ? (
                       <Check className="h-4 w-4 text-[var(--accent-primary)]" />
-                    )}
+                    ) : null}
                   </button>
                 );
               })}
             </div>
+
+            {!userIsPro && (
+              <p className="text-xs text-[var(--text-muted)]">
+                Essential includes Warm Linen &amp; Minimalist Snow. Aurelia Pro
+                unlocks Midnight Obsidian &amp; Botanical Mist.
+              </p>
+            )}
 
             <div className="flex justify-end pt-2">
               <button

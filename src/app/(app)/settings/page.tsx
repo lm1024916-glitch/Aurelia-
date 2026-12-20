@@ -16,6 +16,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
+import { canUseTheme, FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
 import type { TimeFormat } from "@/types/aurelia";
 
@@ -23,6 +24,8 @@ export default function SettingsPage() {
   const {
     profile,
     settings,
+    isPro,
+    isSuperAdmin,
     theme,
     setTheme,
     tasks,
@@ -69,6 +72,10 @@ export default function SettingsPage() {
   };
 
   const handleExportJson = () => {
+    if (!isPro) {
+      pushToast("Workspace JSON & CSV exports require Aurelia Pro.", "info");
+      return;
+    }
     const payload = {
       exported_at: new Date().toISOString(),
       account: {
@@ -94,6 +101,10 @@ export default function SettingsPage() {
   };
 
   const handleExportCsv = () => {
+    if (!isPro) {
+      pushToast("Workspace JSON & CSV exports require Aurelia Pro.", "info");
+      return;
+    }
     const header = [
       "id",
       "title",
@@ -157,7 +168,8 @@ export default function SettingsPage() {
           </div>
 
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-            <Crown className="h-3.5 w-3.5" /> {profile.plan} Plan
+            <Crown className="h-3.5 w-3.5" />{" "}
+            {isPro ? "Aurelia Pro" : "Essential (Free)"}
           </span>
         </div>
 
@@ -227,6 +239,33 @@ export default function SettingsPage() {
         </div>
       </form>
 
+      {!isPro && (
+        <section className="surface-card accent-glow-ring flex flex-col justify-between gap-4 border-[var(--accent-primary)]/40 p-6 sm:flex-row sm:items-center">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+              <Crown className="h-3 w-3" /> Studio Pro
+            </span>
+            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
+              Unlock {settings.app_title} Pro
+            </h2>
+            <p className="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
+              You&apos;re currently on Essential (Free). Upgrade to unlock
+              Midnight Obsidian &amp; Botanical Mist themes, unlimited recurring
+              boundaries (above {FREE_RECURRING_BOUNDARY_LIMIT}) with streak
+              analytics, and full JSON &amp; CSV workspace exports.
+            </p>
+          </div>
+          <a
+            href={`mailto:${settings.support_email}?subject=${encodeURIComponent(
+              `${settings.app_title} Pro Upgrade Request (${profile.email})`
+            )}`}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+          >
+            <Crown className="h-3.5 w-3.5" /> Request Pro Access
+          </a>
+        </section>
+      )}
+
       {/* Theme Selector */}
       <section className="surface-card space-y-4 p-6">
         <div className="flex items-center gap-2.5">
@@ -244,18 +283,19 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {THEME_PRESETS.map((preset) => {
             const active = theme === preset.id;
-            const disabled = preset.isPro && !settings.feature_pro_themes;
+            const check = canUseTheme(preset.id, profile, settings, isSuperAdmin);
+            const locked = !check.allowed;
             return (
               <button
                 key={preset.id}
                 type="button"
-                disabled={disabled}
+                aria-disabled={locked}
                 onClick={() => void setTheme(preset.id)}
                 className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
                   active
                     ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
                     : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:bg-[var(--bg-hover)]"
-                } ${disabled ? "cursor-not-allowed opacity-45" : ""}`}
+                } ${locked ? "cursor-not-allowed opacity-55" : ""}`}
               >
                 <div className="flex items-center gap-3.5">
                   <div className="flex -space-x-1.5">
@@ -268,15 +308,22 @@ export default function SettingsPage() {
                     ))}
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {preset.name}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        {preset.name}
+                      </p>
+                      {preset.isPro && (
+                        <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+                          Pro
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-[var(--text-secondary)]">
                       {preset.tagline}
                     </p>
                   </div>
                 </div>
-                {disabled ? (
+                {locked ? (
                   <Lock className="h-4 w-4 text-[var(--text-muted)]" />
                 ) : active ? (
                   <Check className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -290,29 +337,56 @@ export default function SettingsPage() {
       {/* Data Export */}
       <section className="surface-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
         <div>
-          <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-            Data Ownership & Export
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
+              Data Ownership & Export
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              {!isPro && <Lock className="h-2.5 w-2.5" />}
+              Pro
+            </span>
+          </div>
           <p className="text-xs text-[var(--text-secondary)]">
-            Download your complete schedule, notes, and Not-To-Do history
-            anytime.
+            {isPro
+              ? "Download your complete schedule, notes, and Not-To-Do history anytime."
+              : "Full JSON backup & Tasks CSV exports are unlocked with Aurelia Pro."}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
+            aria-disabled={!isPro}
             onClick={handleExportJson}
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            className={`inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition ${
+              isPro
+                ? "hover:bg-[var(--bg-hover)]"
+                : "cursor-not-allowed opacity-55"
+            }`}
           >
-            <Download className="h-3.5 w-3.5" /> Export JSON
+            {isPro ? (
+              <Download className="h-3.5 w-3.5" />
+            ) : (
+              <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+            )}{" "}
+            Export JSON
           </button>
           <button
             type="button"
+            aria-disabled={!isPro}
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            className={`inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition ${
+              isPro
+                ? "hover:bg-[var(--bg-hover)]"
+                : "cursor-not-allowed opacity-55"
+            }`}
           >
-            <Download className="h-3.5 w-3.5" /> Export Tasks CSV
+            {isPro ? (
+              <Download className="h-3.5 w-3.5" />
+            ) : (
+              <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+            )}{" "}
+            Export Tasks CSV
           </button>
         </div>
       </section>

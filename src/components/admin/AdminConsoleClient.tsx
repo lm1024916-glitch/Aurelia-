@@ -481,7 +481,7 @@ export function AdminConsoleClient() {
             />
             <FeatureToggleRow
               title="Curated Pro Themes"
-              description="Unlock Midnight Obsidian & Botanical Mist presets globally."
+              description="Make Midnight Obsidian & Botanical Mist presets available to Pro members."
               checked={featureProThemes}
               onToggle={(val) => {
                 setFeatureProThemes(val);
