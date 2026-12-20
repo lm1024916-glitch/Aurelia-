@@ -261,6 +261,7 @@ interface AureliaContextValue {
     >
   ) => Promise<boolean>;
   applySettingsUpdate: (next: AppSettings) => void;
+  refreshProfile: () => Promise<UserProfile | null>;
   pushToast: (message: string, tone?: ToastItem["tone"]) => void;
   notifyTaskEvent: (event: TaskNotificationEvent) => void;
   reminderPlayback: ReminderPlaybackSnapshot;
@@ -1816,6 +1817,35 @@ export function AureliaProvider({
     setSettings(next);
   }, []);
 
+  const refreshProfile = useCallback(async (): Promise<UserProfile | null> => {
+    try {
+      const { data, error } = await supabase
+        .from("users")
+        .select("*")
+        .eq("id", profileRef.current.id)
+        .maybeSingle();
+      if (error || !data) return null;
+      const next = {
+        ...(data as unknown as UserProfile),
+        reminder_song: resolveReminderSongId(
+          (data as Record<string, unknown>).reminder_song as string | null
+        ),
+      };
+      setProfile(next);
+      setThemeState(
+        resolveAllowedTheme(
+          resolveThemeId(next.theme_preference),
+          next,
+          settingsRef.current,
+          isSuperAdmin
+        )
+      );
+      return next;
+    } catch {
+      return null;
+    }
+  }, [isSuperAdmin, supabase]);
+
   const setReminderSong = useCallback(
     async (songId: ReminderSongId): Promise<boolean> => {
       if (songId === "off") {
@@ -1906,6 +1936,7 @@ export function AureliaProvider({
       upsertDailyCheckin,
       updateProfile,
       applySettingsUpdate,
+      refreshProfile,
       pushToast,
       notifyTaskEvent,
       reminderPlayback,
@@ -1964,6 +1995,7 @@ export function AureliaProvider({
       upsertDailyCheckin,
       updateProfile,
       applySettingsUpdate,
+      refreshProfile,
       pushToast,
       notifyTaskEvent,
       reminderPlayback,

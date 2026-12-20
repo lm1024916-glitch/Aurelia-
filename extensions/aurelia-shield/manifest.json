@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Aurelia Shield — Targeted Feed Blocker",
+  "version": "1.0.0",
+  "description": "Blocks YouTube Shorts, Instagram Reels, and short-form distracting feeds while keeping Search, Messages, and standard videos open.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://m.youtube.com/*",
+    "https://www.instagram.com/*",
+    "https://www.tiktok.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://www.instagram.com/*",
+        "https://www.tiktok.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

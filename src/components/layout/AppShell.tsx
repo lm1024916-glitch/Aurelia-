@@ -16,6 +16,7 @@ import {
   Megaphone,
   Plus,
   Settings,
+  Shield,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -105,6 +106,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         label: "All Tasks Hub",
         shortLabel: "All Tasks",
         icon: Layers,
+      },
+      {
+        href: "/wellbeing",
+        label: "Wellbeing & Shield",
+        shortLabel: "Wellbeing",
+        icon: Shield,
       },
       {
         href: "/settings",
@@ -341,6 +348,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <ShieldCheck className="h-4 w-4" />
               </Link>
             )}
+            <Link
+              href="/wellbeing"
+              className={`flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] ${
+                pathname === "/wellbeing"
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                  : "bg-[var(--bg-subtle)]/65 text-[var(--text-secondary)]"
+              }`}
+              aria-label="Wellbeing & Shield"
+              title="Wellbeing & Shield"
+            >
+              <Shield className="h-4 w-4" />
+            </Link>
             <Link
               href="/settings"
               className={`flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] ${

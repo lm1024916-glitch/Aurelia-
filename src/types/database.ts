@@ -542,6 +542,171 @@ export type Database = {
         };
         Relationships: [];
       };
+      wellbeing_app_limits: {
+        Row: {
+          app_key: string;
+          app_name: string;
+          created_at: string;
+          daily_limit_minutes: number;
+          id: number;
+          is_enabled: boolean;
+          schedule_window: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          app_key: string;
+          app_name: string;
+          created_at?: string;
+          daily_limit_minutes?: number;
+          id?: never;
+          is_enabled?: boolean;
+          schedule_window?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          app_key?: string;
+          app_name?: string;
+          created_at?: string;
+          daily_limit_minutes?: number;
+          id?: never;
+          is_enabled?: boolean;
+          schedule_window?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      wellbeing_blocking_rules: {
+        Row: {
+          allow_core_features: boolean;
+          allowed_sections: string;
+          block_feed_only: boolean;
+          created_at: string;
+          id: number;
+          is_enabled: boolean;
+          schedule_window: string;
+          target_key: string;
+          target_name: string;
+          target_pattern: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          allow_core_features?: boolean;
+          allowed_sections?: string;
+          block_feed_only?: boolean;
+          created_at?: string;
+          id?: never;
+          is_enabled?: boolean;
+          schedule_window?: string;
+          target_key: string;
+          target_name: string;
+          target_pattern: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          allow_core_features?: boolean;
+          allowed_sections?: string;
+          block_feed_only?: boolean;
+          created_at?: string;
+          id?: never;
+          is_enabled?: boolean;
+          schedule_window?: string;
+          target_key?: string;
+          target_name?: string;
+          target_pattern?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      wellbeing_focus_sessions: {
+        Row: {
+          bypass_attempts: number;
+          created_at: string;
+          elapsed_minutes: number;
+          ended_at: string | null;
+          id: number;
+          label: string;
+          mode: string;
+          started_at: string;
+          status: string;
+          strict_mode: boolean;
+          target_minutes: number;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          bypass_attempts?: number;
+          created_at?: string;
+          elapsed_minutes?: number;
+          ended_at?: string | null;
+          id?: never;
+          label?: string;
+          mode?: string;
+          started_at?: string;
+          status?: string;
+          strict_mode?: boolean;
+          target_minutes: number;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          bypass_attempts?: number;
+          created_at?: string;
+          elapsed_minutes?: number;
+          ended_at?: string | null;
+          id?: never;
+          label?: string;
+          mode?: string;
+          started_at?: string;
+          status?: string;
+          strict_mode?: boolean;
+          target_minutes?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      wellbeing_usage_logs: {
+        Row: {
+          app_key: string;
+          app_name: string;
+          created_at: string;
+          id: number;
+          minutes_saved: number;
+          minutes_used: number;
+          updated_at: string;
+          usage_date: string;
+          user_id: string;
+        };
+        Insert: {
+          app_key: string;
+          app_name: string;
+          created_at?: string;
+          id?: never;
+          minutes_saved?: number;
+          minutes_used?: number;
+          updated_at?: string;
+          usage_date?: string;
+          user_id: string;
+        };
+        Update: {
+          app_key?: string;
+          app_name?: string;
+          created_at?: string;
+          id?: never;
+          minutes_saved?: number;
+          minutes_used?: number;
+          updated_at?: string;
+          usage_date?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

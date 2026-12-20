@@ -1,0 +1,104 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Crown, RefreshCw, Shield } from "lucide-react";
+import { useAurelia } from "@/components/providers/AureliaProvider";
+import { FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
+import { ProPaywallModal } from "@/components/wellbeing/ProPaywallModal";
+
+export function PlanStatusCard() {
+  const { profile, settings, isPro, refreshProfile, pushToast } = useAurelia();
+  const [paywallOpen, setPaywallOpen] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+
+  const handleRestore = async () => {
+    setRestoring(true);
+    try {
+      const res = await fetch("/api/billing/restore", { method: "POST" });
+      const data = (await res.json()) as { isPro?: boolean; error?: string };
+      if (!res.ok) {
+        pushToast(data.error ?? "Unable to check subscription.", "error");
+        return;
+      }
+      const next = await refreshProfile();
+      if (data.isPro || next?.plan === "pro") {
+        pushToast("Subscription verified — Aurelia Pro is active.");
+      } else {
+        pushToast("Currently on Essential (Free) plan.", "info");
+      }
+    } catch {
+      pushToast("Unable to verify subscription status right now.", "error");
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  return (
+    <>
+      <section className="surface-card accent-glow-ring flex flex-col justify-between gap-4 border-[var(--accent-primary)]/40 p-6 sm:flex-row sm:items-center">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+              <Crown className="h-3 w-3" />{" "}
+              {isPro ? "Aurelia Pro Active" : "Essential (Free)"}
+            </span>
+            {isPro && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-secondary)]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-secondary)]">
+                <CheckCircle2 className="h-3 w-3" /> Wellbeing Unlocked
+              </span>
+            )}
+          </div>
+
+          <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
+            {isPro
+              ? `${settings.app_title} Pro Subscription`
+              : `Unlock ${settings.app_title} Pro & Digital Wellbeing`}
+          </h2>
+
+          <p className="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
+            {isPro
+              ? `Signed in as ${profile.email}. You have full access to Targeted Feed Blocking, Strict Mode focus sessions, App Limits, Usage Insights, Pro Themes, and JSON/CSV exports.`
+              : `All core calendar, task, boundary (up to ${FREE_RECURRING_BOUNDARY_LIMIT} recurring), and reminder tools remain free forever. Upgrade to unlock Targeted Feed Blocking, Strict Mode, App Limits, Detailed Usage Insights, Pro Themes, and exports.`}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={restoring}
+            onClick={() => void handleRestore()}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${restoring ? "animate-spin" : ""}`}
+            />
+            {restoring ? "Checking..." : "Restore Purchases"}
+          </button>
+
+          {isPro ? (
+            <Link
+              href="/wellbeing"
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+            >
+              <Shield className="h-3.5 w-3.5" /> Open Wellbeing Hub
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPaywallOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+            >
+              <Crown className="h-3.5 w-3.5" /> Upgrade to Pro
+            </button>
+          )}
+        </div>
+      </section>
+
+      <ProPaywallModal
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+      />
+    </>
+  );
+}

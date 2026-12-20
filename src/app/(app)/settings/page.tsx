@@ -24,6 +24,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
+import { PlanStatusCard } from "@/components/wellbeing/PlanStatusCard";
 import { requestBrowserNotificationPermission } from "@/lib/notifications";
 import {
   getLastActiveReminderSong,
@@ -31,7 +32,7 @@ import {
   REMINDER_SONG_DURATION_SEC,
   REMINDER_SONG_OPTIONS,
 } from "@/lib/reminderMelody";
-import { canUseTheme, FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
+import { canUseTheme } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
 import {
   resolveReminderSongId,
@@ -586,32 +587,8 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {!isPro && (
-        <section className="surface-card accent-glow-ring flex flex-col justify-between gap-4 border-[var(--accent-primary)]/40 p-6 sm:flex-row sm:items-center">
-          <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-              <Crown className="h-3 w-3" /> Studio Pro
-            </span>
-            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-              Unlock {settings.app_title} Pro
-            </h2>
-            <p className="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
-              You&apos;re currently on Essential (Free). Upgrade to unlock
-              Midnight Obsidian &amp; Botanical Mist themes, unlimited recurring
-              boundaries (above {FREE_RECURRING_BOUNDARY_LIMIT}) with streak
-              analytics, and full JSON &amp; CSV workspace exports.
-            </p>
-          </div>
-          <a
-            href={`mailto:${settings.support_email}?subject=${encodeURIComponent(
-              `${settings.app_title} Pro Upgrade Request (${profile.email})`
-            )}`}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
-          >
-            <Crown className="h-3.5 w-3.5" /> Request Pro Access
-          </a>
-        </section>
-      )}
+      {/* Subscription Plan Status & Restore Purchases */}
+      <PlanStatusCard />
 
       {/* Theme Selector */}
       <section className="surface-card space-y-4 p-6">
