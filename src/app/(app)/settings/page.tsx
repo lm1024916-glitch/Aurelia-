@@ -19,12 +19,14 @@ import {
   Upload,
   User,
   Volume2,
+  VolumeX,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
 import { requestBrowserNotificationPermission } from "@/lib/notifications";
 import {
+  getLastActiveReminderSong,
   getReminderSongLabel,
   REMINDER_SONG_DURATION_SEC,
   REMINDER_SONG_OPTIONS,
@@ -360,25 +362,55 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {reminderPlayback.isPlaying && (
+          <div className="flex flex-wrap items-center gap-2">
+            {reminderPlayback.isPlaying && (
+              <button
+                type="button"
+                onClick={stopReminderSong}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                Stop (0:
+                {String(reminderPlayback.elapsedSeconds).padStart(2, "0")} / 0:
+                {REMINDER_SONG_DURATION_SEC})
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={stopReminderSong}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+              onClick={() => {
+                if (activeReminderSong === "off") {
+                  void setReminderSong(getLastActiveReminderSong());
+                } else {
+                  void setReminderSong("off");
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                activeReminderSong === "off"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                  : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[#C44F44]/40 hover:text-[#C44F44]"
+              }`}
             >
-              <Square className="h-3 w-3 fill-current" />
-              Stop (0:
-              {String(reminderPlayback.elapsedSeconds).padStart(2, "0")} / 0:
-              {REMINDER_SONG_DURATION_SEC})
+              {activeReminderSong === "off" ? (
+                <>
+                  <Volume2 className="h-3.5 w-3.5" /> Turn On Reminder Song
+                </>
+              ) : (
+                <>
+                  <VolumeX className="h-3.5 w-3.5" /> Turn Off Song
+                </>
+              )}
             </button>
-          )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {REMINDER_SONG_OPTIONS.filter((opt) => opt.id !== "custom").map(
             (opt) => {
               const selected = activeReminderSong === opt.id;
+              const isOffCard = opt.id === "off";
               const isPlayingThis =
+                !isOffCard &&
                 reminderPlayback.isPlaying &&
                 reminderPlayback.resolvedSongId === opt.id;
               return (
@@ -409,34 +441,40 @@ export default function SettingsPage() {
                   </button>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isPlayingThis) {
-                          stopReminderSong();
-                        } else {
-                          previewReminderSong(opt.id, `Preview · ${opt.label}`);
+                    {isOffCard ? (
+                      <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)]">
+                        <VolumeX className="h-3 w-3" /> Muted
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isPlayingThis) {
+                            stopReminderSong();
+                          } else {
+                            previewReminderSong(opt.id, `Preview · ${opt.label}`);
+                          }
+                        }}
+                        aria-label={
+                          isPlayingThis
+                            ? `Stop previewing ${opt.label}`
+                            : `Preview 30s ${opt.label}`
                         }
-                      }}
-                      aria-label={
-                        isPlayingThis
-                          ? `Stop previewing ${opt.label}`
-                          : `Preview 30s ${opt.label}`
-                      }
-                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent-primary)]"
-                    >
-                      {isPlayingThis ? (
-                        <>
-                          <Square className="h-3 w-3 fill-current text-[var(--accent-primary)]" />
-                          Stop
-                        </>
-                      ) : (
-                        <>
-                          <Play className="h-3 w-3 text-[var(--accent-primary)]" />
-                          30s
-                        </>
-                      )}
-                    </button>
+                        className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent-primary)]"
+                      >
+                        {isPlayingThis ? (
+                          <>
+                            <Square className="h-3 w-3 fill-current text-[var(--accent-primary)]" />
+                            Stop
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-3 w-3 text-[var(--accent-primary)]" />
+                            30s
+                          </>
+                        )}
+                      </button>
+                    )}
                     {selected && (
                       <Check className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
                     )}

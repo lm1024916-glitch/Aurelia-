@@ -19,6 +19,7 @@ import {
   Sparkles,
   Sun,
   Trees,
+  VolumeX,
   Wand2,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
@@ -259,7 +260,11 @@ export default function TodayPage() {
                 href="/settings#reminder-song"
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
               >
-                <Music2 className="h-3 w-3 text-[var(--accent-primary)]" />
+                {resolveReminderSongId(profile.reminder_song) === "off" ? (
+                  <VolumeX className="h-3 w-3 text-[var(--text-muted)]" />
+                ) : (
+                  <Music2 className="h-3 w-3 text-[var(--accent-primary)]" />
+                )}
                 Reminder Song:{" "}
                 <strong className="text-[var(--text-primary)]">
                   {getReminderSongLabel(

@@ -15,6 +15,7 @@ import {
   Trash2,
   Upload,
   Volume2,
+  VolumeX,
   Wand2,
   X,
   CheckSquare,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/date";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import {
+  getLastActiveReminderSong,
   getReminderSongLabel,
   REMINDER_LEAD_OPTIONS,
   REMINDER_SONG_DURATION_SEC,
@@ -497,6 +499,10 @@ export function QuickAddModal() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (activeReminderSong === "off") {
+                          void setReminderSong(getLastActiveReminderSong());
+                          return;
+                        }
                         if (reminderPlayback.isPlaying) {
                           stopReminderSong();
                         } else {
@@ -509,9 +515,17 @@ export function QuickAddModal() {
                           );
                         }
                       }}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
+                      className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition hover:opacity-90 ${
+                        activeReminderSong === "off"
+                          ? "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                          : "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                      }`}
                     >
-                      {reminderPlayback.isPlaying ? (
+                      {activeReminderSong === "off" ? (
+                        <>
+                          <VolumeX className="h-3 w-3" /> Song Off (Enable)
+                        </>
+                      ) : reminderPlayback.isPlaying ? (
                         <>
                           <Square className="h-3 w-3 fill-current" /> Stop (0:
                           {String(reminderPlayback.elapsedSeconds).padStart(
@@ -526,6 +540,17 @@ export function QuickAddModal() {
                         </>
                       )}
                     </button>
+                    {activeReminderSong !== "off" && (
+                      <button
+                        type="button"
+                        onClick={() => void setReminderSong("off")}
+                        title="Turn off reminder song"
+                        aria-label="Turn off reminder song"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:text-[#C44F44]"
+                      >
+                        <VolumeX className="h-3 w-3" /> Off
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

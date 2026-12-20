@@ -21,6 +21,7 @@ export type AnnouncementTone = "warm" | "info" | "alert";
 export type GoalStatus = "active" | "completed" | "archived";
 export type MoodPulse = "calm" | "focused" | "energized" | "tired" | "overwhelmed";
 export type ReminderSongId =
+  | "off"
   | "music-box"
   | "dawn-piano"
   | "celestial-harp"
@@ -30,6 +31,7 @@ export type ReminderSongId =
   | "custom";
 
 export const REMINDER_SONG_IDS: readonly ReminderSongId[] = [
+  "off",
   "music-box",
   "dawn-piano",
   "celestial-harp",

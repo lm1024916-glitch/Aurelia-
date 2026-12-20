@@ -21,6 +21,7 @@ import {
   Play,
   Square,
   Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -46,6 +47,7 @@ import {
   REMINDER_SONG_DURATION_SEC,
   reminderMelodyEngine,
   saveCustomReminderAudioFile,
+  saveLastActiveReminderSong,
   type ReminderPlaybackSnapshot,
 } from "@/lib/reminderMelody";
 import {
@@ -498,6 +500,10 @@ export function AureliaProvider({
   const previewReminderSong = useCallback(
     (songId?: ReminderSongId, label?: string) => {
       const target = songId ?? resolveReminderSongId(profileRef.current.reminder_song);
+      if (target === "off") {
+        reminderMelodyEngine.stop();
+        return;
+      }
       reminderMelodyEngine.unlockAudio();
       reminderMelodyEngine.play(
         target,
@@ -525,6 +531,8 @@ export function AureliaProvider({
           ? task.reminder_minutes_before && task.reminder_minutes_before > 0
             ? `Starts in ${task.reminder_minutes_before} min`
             : "Scheduled task reminder"
+          : songId === "off"
+          ? "Visual reminder test (song off)"
           : "30-second sweet melody test");
 
       setActiveReminder({
@@ -538,8 +546,12 @@ export function AureliaProvider({
       });
 
       if (profileRef.current.notifications_enabled || !task) {
-        reminderMelodyEngine.unlockAudio();
-        reminderMelodyEngine.play(songId, taskTitle);
+        if (songId === "off") {
+          reminderMelodyEngine.stop();
+        } else {
+          reminderMelodyEngine.unlockAudio();
+          reminderMelodyEngine.play(songId, taskTitle);
+        }
         if (profileRef.current.notifications_enabled) {
           void sendBrowserNotification(
             `Task Reminder: ${taskTitle}`,
@@ -1806,6 +1818,11 @@ export function AureliaProvider({
 
   const setReminderSong = useCallback(
     async (songId: ReminderSongId): Promise<boolean> => {
+      if (songId === "off") {
+        reminderMelodyEngine.stop();
+      } else {
+        saveLastActiveReminderSong(songId);
+      }
       const ok = await updateProfile({ reminder_song: songId });
       return ok;
     },
@@ -2008,45 +2025,54 @@ export function AureliaProvider({
               </button>
             </div>
 
-            {/* 30-second Sweet Melody Progress */}
-            <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="flex min-w-0 items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                  <Music2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
-                  <span className="truncate">
-                    {getReminderSongLabel(
-                      reminderPlayback.songId,
-                      reminderPlayback.customSongName
-                    )}
+            {/* 30-second Sweet Melody Progress / Muted State */}
+            {profile.reminder_song === "off" || activeReminder.songId === "off" ? (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3 py-2 text-xs text-[var(--text-secondary)]">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <VolumeX className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  Reminder song is turned off (silent alert)
+                </span>
+              </div>
+            ) : (
+              <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                    <Music2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    <span className="truncate">
+                      {getReminderSongLabel(
+                        reminderPlayback.songId,
+                        reminderPlayback.customSongName
+                      )}
+                    </span>
                   </span>
-                </span>
-                <span className="tabular-time shrink-0 text-[11px] font-semibold text-[var(--text-secondary)]">
-                  {reminderPlayback.isPlaying
-                    ? `0:${String(reminderPlayback.elapsedSeconds).padStart(2, "0")} / 0:${REMINDER_SONG_DURATION_SEC}`
-                    : "0:30 melody finished"}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
-                <div
-                  className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-500"
-                  style={{
-                    width: `${
-                      reminderPlayback.isPlaying
-                        ? Math.min(
-                            100,
-                            Math.max(
-                              4,
-                              (reminderPlayback.elapsedSeconds /
-                                REMINDER_SONG_DURATION_SEC) *
-                                100
+                  <span className="tabular-time shrink-0 text-[11px] font-semibold text-[var(--text-secondary)]">
+                    {reminderPlayback.isPlaying
+                      ? `0:${String(reminderPlayback.elapsedSeconds).padStart(2, "0")} / 0:${REMINDER_SONG_DURATION_SEC}`
+                      : "0:30 melody finished"}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-500"
+                    style={{
+                      width: `${
+                        reminderPlayback.isPlaying
+                          ? Math.min(
+                              100,
+                              Math.max(
+                                4,
+                                (reminderPlayback.elapsedSeconds /
+                                  REMINDER_SONG_DURATION_SEC) *
+                                  100
+                              )
                             )
-                          )
-                        : 100
-                    }%`,
-                  }}
-                />
+                          : 100
+                      }%`,
+                    }}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Action Buttons */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -2096,15 +2122,30 @@ export function AureliaProvider({
                 )}
               </div>
 
-              {reminderPlayback.isPlaying && (
-                <button
-                  type="button"
-                  onClick={stopReminderSong}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
-                >
-                  <Square className="h-3 w-3 fill-current" /> Stop Song
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {reminderPlayback.isPlaying && (
+                  <button
+                    type="button"
+                    onClick={stopReminderSong}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                  >
+                    <Square className="h-3 w-3 fill-current" /> Stop
+                  </button>
+                )}
+                {profile.reminder_song !== "off" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopReminderSong();
+                      void setReminderSong("off");
+                    }}
+                    title="Turn off reminder song for future reminders"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[#C44F44]"
+                  >
+                    <VolumeX className="h-3.5 w-3.5" /> Turn Off Song
+                  </button>
+                )}
+              </div>
             </div>
           </motion.div>
         )}

@@ -3,9 +3,12 @@ import type { ReminderSongId } from "@/types/aurelia";
 export const REMINDER_SONG_DURATION_SEC = 30;
 export const MAX_CUSTOM_SONG_BYTES = 25 * 1024 * 1024;
 export const CUSTOM_SONG_META_KEY = "aurelia_custom_reminder_meta";
+export const LAST_REMINDER_SONG_KEY = "aurelia_last_reminder_song";
 const CUSTOM_AUDIO_DB = "aurelia-custom-audio";
 const CUSTOM_AUDIO_STORE = "songs";
 const CUSTOM_AUDIO_KEY = "reminder";
+
+export type SynthReminderSongId = Exclude<ReminderSongId, "custom" | "off">;
 
 export interface ReminderLeadOption {
   value: number | null;
@@ -30,6 +33,12 @@ export interface ReminderSongOption {
 }
 
 export const REMINDER_SONG_OPTIONS: ReminderSongOption[] = [
+  {
+    id: "off",
+    label: "Silent (Song Off)",
+    tagline: "Show reminder pop-up only — no song played",
+    badge: "Muted",
+  },
   {
     id: "music-box",
     label: "Sweet Music Box",
@@ -73,6 +82,32 @@ export const REMINDER_SONG_OPTIONS: ReminderSongOption[] = [
     badge: "Personal",
   },
 ];
+
+export function saveLastActiveReminderSong(songId: ReminderSongId) {
+  if (songId === "off" || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LAST_REMINDER_SONG_KEY, songId);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getLastActiveReminderSong(): Exclude<ReminderSongId, "off"> {
+  if (typeof window === "undefined") return "music-box";
+  try {
+    const raw = window.localStorage.getItem(LAST_REMINDER_SONG_KEY);
+    if (
+      raw &&
+      raw !== "off" &&
+      REMINDER_SONG_OPTIONS.some((o) => o.id === raw)
+    ) {
+      return raw as Exclude<ReminderSongId, "off">;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return "music-box";
+}
 
 export function formatReminderLeadLabel(minutes: number | null | undefined): string {
   if (minutes === null) return "Reminder off";
@@ -252,7 +287,7 @@ export async function clearCustomReminderAudioFile(): Promise<void> {
 export interface ReminderPlaybackSnapshot {
   isPlaying: boolean;
   songId: ReminderSongId;
-  resolvedSongId: Exclude<ReminderSongId, "custom"> | "custom";
+  resolvedSongId: SynthReminderSongId | "custom" | "off";
   activeLabel: string;
   elapsedSeconds: number;
   durationSeconds: number;
@@ -827,11 +862,11 @@ class ReminderMelodyEngine {
   private scheduleSynthBar(
     ctx: AudioContext,
     bus: AudioNode,
-    mode: Exclude<ReminderSongId, "custom">,
+    mode: SynthReminderSongId,
     barIdx: number,
     barDurationSec: number
   ) {
-    const barsMap: Record<Exclude<ReminderSongId, "custom">, BarArrangement[]> = {
+    const barsMap: Record<SynthReminderSongId, BarArrangement[]> = {
       "music-box": MUSIC_BOX_BARS,
       "dawn-piano": DAWN_PIANO_BARS,
       "celestial-harp": HARP_WALTZ_BARS,
@@ -979,6 +1014,19 @@ class ReminderMelodyEngine {
     activeLabel = "Task Reminder"
   ): boolean {
     this.stopInternal(false);
+    if (preferredSongId === "off") {
+      this.state = {
+        ...this.state,
+        isPlaying: false,
+        songId: "off",
+        resolvedSongId: "off",
+        activeLabel: "",
+        elapsedSeconds: 0,
+      };
+      this.emit();
+      return false;
+    }
+
     const seq = ++this.sessionSeq;
     const customUrl = this.cachedCustomUrl;
     const canPlayCustom =
@@ -1064,7 +1112,7 @@ class ReminderMelodyEngine {
 
   private startSynthSong(
     seq: number,
-    synthMode: Exclude<ReminderSongId, "custom">
+    synthMode: SynthReminderSongId
   ): boolean {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) {
