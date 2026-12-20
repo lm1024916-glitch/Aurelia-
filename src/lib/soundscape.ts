@@ -13,20 +13,11 @@ export interface SoundscapeOption {
   id: SoundscapeMode;
   label: string;
   tagline: string;
-  isYouTube?: boolean;
 }
-
-export const RAIN_YOUTUBE_VIDEO_ID = "kXxdN0xAvdc";
-export const RAIN_YOUTUBE_URL = "https://youtu.be/kXxdN0xAvdc";
 
 export const SOUNDSCAPE_OPTIONS: SoundscapeOption[] = [
   { id: "silent", label: "Quiet", tagline: "Pure silence" },
-  {
-    id: "rain",
-    label: "Rain Song",
-    tagline: "Somniphoric Rain · YouTube",
-    isYouTube: true,
-  },
+  { id: "rain", label: "Rain on Window", tagline: "Real rainfall atmosphere" },
   { id: "nocturne", label: "Felt Piano", tagline: "Warm nocturnal piano song" },
   { id: "guitar", label: "Acoustic Guitar", tagline: "Gentle fingerstyle chords" },
   { id: "kalimba", label: "Thumb Kalimba", tagline: "Bouncy wooden mbira melody" },
@@ -36,6 +27,7 @@ export const SOUNDSCAPE_OPTIONS: SoundscapeOption[] = [
   { id: "amber", label: "Velvet Synth", tagline: "Breathing ambient pad chords" },
 ];
 
+export const RAIN_AUDIO_SRC = "/audio/rain.mp3";
 export const DEFAULT_SOUNDSCAPE_VOLUME = 0.75;
 const MASTER_OUTPUT_SCALE = 1.45;
 
@@ -86,6 +78,8 @@ class AmbientSoundEngine {
   private compressor: DynamicsCompressorNode | null = null;
   private activeNodes: AudioNode[] = [];
   private activeTimers: number[] = [];
+  private rainAudio: HTMLAudioElement | null = null;
+  private rainMediaNode: MediaElementAudioSourceNode | null = null;
   private currentMode: SoundscapeMode = "silent";
   private currentVolume = DEFAULT_SOUNDSCAPE_VOLUME;
 
@@ -147,6 +141,57 @@ class AmbientSoundEngine {
       }
     }
     this.activeNodes = [];
+  }
+
+  private stopRainAudio() {
+    if (this.rainAudio) {
+      try {
+        this.rainAudio.pause();
+      } catch {
+        // Ignore media pause failures
+      }
+    }
+  }
+
+  private startRainAudio(ctx: AudioContext) {
+    if (typeof Audio === "undefined") {
+      this.playRainBackup(this.currentVolume);
+      return;
+    }
+
+    if (!this.rainAudio) {
+      const audio = new Audio(RAIN_AUDIO_SRC);
+      audio.loop = true;
+      audio.preload = "auto";
+      audio.onerror = () => {
+        if (this.currentMode === "rain") {
+          this.playRainBackup(this.currentVolume);
+        }
+      };
+      this.rainAudio = audio;
+    }
+
+    if (!this.rainMediaNode && typeof ctx.createMediaElementSource === "function") {
+      try {
+        this.rainMediaNode = ctx.createMediaElementSource(this.rainAudio);
+        const rainBoost = ctx.createGain();
+        rainBoost.gain.value = 1.45;
+        this.rainMediaNode.connect(rainBoost);
+        rainBoost.connect(this.masterGain!);
+        this.rainAudio.volume = 1;
+      } catch {
+        this.rainMediaNode = null;
+        this.rainAudio.volume = this.currentVolume;
+      }
+    } else if (!this.rainMediaNode) {
+      this.rainAudio.volume = this.currentVolume;
+    }
+
+    void this.rainAudio.play().catch(() => {
+      if (this.currentMode === "rain") {
+        this.playRainBackup(this.currentVolume);
+      }
+    });
   }
 
   private registerTransient(nodes: AudioNode[], driver: OscillatorNode) {
@@ -251,14 +296,12 @@ class AmbientSoundEngine {
     osc.frequency.setValueAtTime(hz * 0.985, start);
     osc.frequency.exponentialRampToValueAtTime(hz, start + 0.14);
 
-    // Subtle 2nd harmonic warmth (soft octave overtone)
     const harmonic = ctx.createOscillator();
     harmonic.type = "sine";
     harmonic.frequency.value = hz * 2;
     const harmonicGain = ctx.createGain();
     harmonicGain.gain.value = 0.04;
 
-    // Gentle singing vibrato
     const vibrato = ctx.createOscillator();
     const vibDepth = ctx.createGain();
     vibrato.frequency.value = 4.8;
@@ -296,7 +339,6 @@ class AmbientSoundEngine {
     );
   }
 
-  /** Backup rain synth only used if user clicks fallback when YouTube is blocked offline */
   public playRainBackup(volume = this.currentVolume) {
     this.currentMode = "rain";
     this.currentVolume = Math.min(1, Math.max(0, volume));
@@ -328,9 +370,9 @@ class AmbientSoundEngine {
     this.currentVolume = Math.min(1, Math.max(0, volume));
     this.clearActiveTimers();
     this.clearActiveNodes();
+    this.stopRainAudio();
 
-    // Rain mode uses the dedicated YouTube IFrame player inside FocusStudioModal
-    if (mode === "silent" || mode === "rain") {
+    if (mode === "silent") {
       return;
     }
 
@@ -342,6 +384,11 @@ class AmbientSoundEngine {
       ctx.currentTime,
       0.06
     );
+
+    if (mode === "rain") {
+      this.startRainAudio(ctx);
+      return;
+    }
 
     if (mode === "nocturne") {
       const pianoBus = this.createSoftEchoBus(ctx, 0.38, 0.34, 1450, 0.44);
@@ -400,7 +447,6 @@ class AmbientSoundEngine {
     }
 
     if (mode === "guitar") {
-      // Rhythmic fingerpicked acoustic guitar arpeggio (6-step pattern)
       const guitarBus = this.createSoftEchoBus(ctx, 0.24, 0.22, 1800, 0.24);
       const pattern = [0, 2, 3, 4, 3, 2];
       let chordIdx = 0;
@@ -437,7 +483,6 @@ class AmbientSoundEngine {
     }
 
     if (mode === "kalimba") {
-      // Bright woody rhythmic kalimba melody with crisp mallet attack
       const kalimbaBus = this.createSoftEchoBus(ctx, 0.28, 0.25, 2200, 0.3);
       let idx = 0;
 
@@ -456,7 +501,6 @@ class AmbientSoundEngine {
           "sine",
           2600
         );
-        // Wooden percussive mallet harmonic overtone
         this.scheduleNote(
           this.ctx,
           kalimbaBus,
@@ -477,7 +521,6 @@ class AmbientSoundEngine {
     }
 
     if (mode === "harp") {
-      // Sweeping cascading Celtic harp chord rolls
       const harpBus = this.createSoftEchoBus(ctx, 0.44, 0.38, 1900, 0.46);
       let chordIdx = 0;
 
@@ -508,7 +551,6 @@ class AmbientSoundEngine {
     }
 
     if (mode === "flute") {
-      // Slow expressive bamboo flute phrases with vibrato breath envelope
       const fluteBus = this.createSoftEchoBus(ctx, 0.42, 0.36, 1700, 0.42);
       let phraseIdx = 0;
 
@@ -531,7 +573,6 @@ class AmbientSoundEngine {
     }
 
     if (mode === "bowls") {
-      // Deep resonant Tibetan bronze singing bowls
       const bowlBus = this.createSoftEchoBus(ctx, 0.48, 0.42, 1300, 0.48);
       let idx = 0;
 
@@ -615,12 +656,16 @@ class AmbientSoundEngine {
         0.05
       );
     }
+    if (this.rainAudio && !this.rainMediaNode) {
+      this.rainAudio.volume = this.currentVolume;
+    }
   }
 
   public stop() {
     this.currentMode = "silent";
     this.clearActiveTimers();
     this.clearActiveNodes();
+    this.stopRainAudio();
   }
 }
 
