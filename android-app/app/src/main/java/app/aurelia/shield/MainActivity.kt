@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val START_URL = "https://aurelia-zeta-six.vercel.app/today"
+        private val EXTERNAL_LINK_SCHEMES = setOf("https", "http", "mailto", "tel")
         const val ACTION_OPEN_PERMISSIONS = "app.aurelia.shield.ACTION_OPEN_PERMISSIONS"
         const val ACTION_OPEN_APP_PICKER = "app.aurelia.shield.ACTION_OPEN_APP_PICKER"
     }
@@ -117,7 +118,7 @@ class MainActivity : AppCompatActivity() {
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        cookieManager.setAcceptThirdPartyCookies(webView, false)
 
         with(webView.settings) {
             javaScriptEnabled = true
@@ -179,8 +180,11 @@ class MainActivity : AppCompatActivity() {
                     bridge.updateCurrentUrl(targetUrl)
                     return false
                 }
-                runCatching {
-                    startActivity(Intent(Intent.ACTION_VIEW, targetUri))
+                // Only hand ordinary links to other apps; drop custom app schemes.
+                if (targetUri.scheme?.lowercase() in EXTERNAL_LINK_SCHEMES) {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, targetUri))
+                    }
                 }
                 return true
             }
