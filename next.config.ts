@@ -12,6 +12,22 @@ const resolvedSupabaseKey =
   process.env.SUPABASE_PUBLISHABLE_DEFAULT_KEY?.trim() ||
   process.env.SUPABASE_ANON_KEY?.trim();
 
+// The browser may only talk to this project's Supabase, not any *.supabase.co host.
+function resolveSupabaseHost(): string {
+  try {
+    return new URL(resolvedSupabaseUrl ?? "").host;
+  } catch {
+    return "jguettksbtovsdhkdtol.supabase.co";
+  }
+}
+const supabaseHost = resolveSupabaseHost();
+
+// React needs eval only for development error overlays.
+const scriptSrc =
+  process.env.NODE_ENV === "development"
+    ? "'self' 'unsafe-inline' 'unsafe-eval'"
+    : "'self' 'unsafe-inline'";
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   allowedDevOrigins: ["*.trycloudflare.com", "10.101.152.105", "192.168.137.1"],
@@ -63,7 +79,7 @@ const nextConfig: NextConfig = {
           {
             key: "Content-Security-Policy",
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://*.googleusercontent.com data: blob:; media-src 'self' blob: data:; connect-src 'self' https://jguettksbtovsdhkdtol.supabase.co wss://jguettksbtovsdhkdtol.supabase.co https://*.supabase.co wss://*.supabase.co; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://jguettksbtovsdhkdtol.supabase.co https://checkout.stripe.com https://billing.stripe.com; upgrade-insecure-requests;",
+              `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://*.googleusercontent.com data: blob:; media-src 'self' blob: data:; connect-src 'self' https://${supabaseHost} wss://${supabaseHost}; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://${supabaseHost} https://checkout.stripe.com https://billing.stripe.com; upgrade-insecure-requests;`,
           },
         ],
       },

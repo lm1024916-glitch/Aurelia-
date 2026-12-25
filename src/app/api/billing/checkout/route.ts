@@ -98,14 +98,7 @@ export async function POST(request: Request) {
       configured: true,
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Unable to create Stripe checkout session.",
-      },
-      { status: 500 }
-    );
+    console.error("Billing checkout failed:", err);
+    return NextResponse.json({ error: "Unable to create Stripe checkout session." }, { status: 500 });
   }
 }

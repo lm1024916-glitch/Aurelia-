@@ -14,12 +14,9 @@ export async function GET(request: Request) {
   const next = sanitizeRedirectPath(searchParams.get("next"), "/today");
 
   if (oauthError || oauthErrorDesc) {
-    const reason = encodeURIComponent(
-      oauthErrorDesc || oauthError || "OAuth sign-in failed"
-    );
-    return NextResponse.redirect(
-      `${resolvedOrigin}/auth?error=oauth_error&message=${reason}`
-    );
+    // Never echo URL text onto the login page: anyone could craft a link to it.
+    console.error("OAuth sign-in failed:", JSON.stringify(oauthError), JSON.stringify(oauthErrorDesc));
+    return NextResponse.redirect(`${resolvedOrigin}/auth?error=oauth_error`);
   }
 
   if (code) {
@@ -28,11 +25,8 @@ export async function GET(request: Request) {
     if (!error) {
       return NextResponse.redirect(`${resolvedOrigin}${next}`);
     }
-    return NextResponse.redirect(
-      `${resolvedOrigin}/auth?error=oauth_error&message=${encodeURIComponent(
-        error.message
-      )}`
-    );
+    console.error("OAuth code exchange failed:", error.message);
+    return NextResponse.redirect(`${resolvedOrigin}/auth?error=oauth_error`);
   }
 
   return NextResponse.redirect(`${resolvedOrigin}/auth?error=auth_callback_failed`);

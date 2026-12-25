@@ -111,14 +111,7 @@ export async function POST(request: Request) {
       profile: effectiveProfile,
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Unable to verify subscription status right now.",
-      },
-      { status: 500 }
-    );
+    console.error("Billing restore failed:", err);
+    return NextResponse.json({ error: "Unable to verify subscription status right now." }, { status: 500 });
   }
 }
