@@ -30,7 +30,7 @@ android {
             if (!envPath.isNullOrBlank()) {
                 storeFile = file(envPath)
                 storePassword = System.getenv("AURELIA_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("AURELIA_KEYSTORE_ALIAS")
+                keyAlias = System.getenv("AURELIA_KEY_ALIAS")
                 keyPassword = System.getenv("AURELIA_KEY_PASSWORD")
             } else if (!propPath.isNullOrBlank()) {
                 storeFile = rootProject.file(propPath)
