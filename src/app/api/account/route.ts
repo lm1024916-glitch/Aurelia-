@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerAppContext } from "@/lib/auth";
+import { cancelSubscriptionsBeforeAccountDeletion } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,6 +24,19 @@ export async function DELETE(request: Request) {
     return NextResponse.json(
       { error: "Confirmation text DELETE is required." },
       { status: 400 }
+    );
+  }
+
+  try {
+    await cancelSubscriptionsBeforeAccountDeletion(ctx.profile);
+  } catch (err) {
+    console.error("Subscription cancellation before account deletion failed:", err);
+    return NextResponse.json(
+      {
+        error:
+          "We could not cancel your subscription, so your account was not deleted. Please try again or contact support.",
+      },
+      { status: 502 }
     );
   }
 

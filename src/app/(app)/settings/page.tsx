@@ -791,7 +791,8 @@ export default function SettingsPage() {
             </h3>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               This immediately deletes your {settings.app_title} account, scheduled
-              tasks, goals, habits, boundaries, and Wellbeing records. This
+              tasks, goals, habits, boundaries, and Wellbeing records. Any
+              active Aurelia Pro subscription is cancelled right away. This
               cannot be undone.
             </p>
             <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-primary)]">

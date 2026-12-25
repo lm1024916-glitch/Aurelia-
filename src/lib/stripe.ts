@@ -148,6 +148,56 @@ export async function findOrCreateStripeCustomer(input: {
   return created.id;
 }
 
+const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
+
+/**
+ * Cancels every subscription that could still bill this customer. Call before
+ * deleting an account, and keep the account if this throws: once the user row is
+ * gone, nothing links the person to their Stripe subscription anymore.
+ */
+export async function cancelSubscriptionsBeforeAccountDeletion(
+  account: {
+    stripe_customer_id?: string | null;
+    stripe_subscription_id?: string | null;
+    stripe_subscription_status?: string | null;
+  },
+  stripeClient?: Stripe
+): Promise<number> {
+  const customerId = account.stripe_customer_id;
+  if (!customerId) return 0;
+
+  if (!stripeClient && !isStripeCheckoutConfigured()) {
+    const mayStillBill =
+      Boolean(account.stripe_subscription_id) &&
+      !ENDED_SUBSCRIPTION_STATUSES.has(account.stripe_subscription_status ?? "");
+    if (mayStillBill) {
+      throw new Error("Stripe is not configured, so the subscription cannot be cancelled.");
+    }
+    return 0;
+  }
+
+  const stripe = stripeClient ?? getStripeClient();
+  const billable: string[] = [];
+  try {
+    for await (const sub of stripe.subscriptions.list({
+      customer: customerId,
+      status: "all",
+      limit: 100,
+    })) {
+      if (!ENDED_SUBSCRIPTION_STATUSES.has(sub.status)) billable.push(sub.id);
+    }
+  } catch (err) {
+    // A customer that no longer exists in Stripe cannot be billed.
+    if ((err as { code?: string }).code === "resource_missing") return 0;
+    throw err;
+  }
+
+  for (const id of billable) {
+    await stripe.subscriptions.cancel(id);
+  }
+  return billable.length;
+}
+
 export async function resolveUserIdFromStripe(input: {
   metadataUserId?: string | null;
   clientReferenceId?: string | null;
