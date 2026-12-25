@@ -4,7 +4,13 @@
 -- 3. Prevent disabling or deleting enabled blocking rules or app limits while a Strict Lock session is running.
 -- 4. Require HTTPS scheme for user avatar_url values.
 
-revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+-- Only exists where Supabase automatic RLS is turned on, so skip it on databases without it.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
 
 create or replace function private.has_active_strict_session(p_user_id uuid)
 returns boolean
