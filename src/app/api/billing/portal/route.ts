@@ -51,14 +51,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ url: portal.url });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Unable to open Stripe billing portal right now.",
-      },
-      { status: 500 }
-    );
+    console.error("Billing portal failed:", err);
+    return NextResponse.json({ error: "Unable to open Stripe billing portal right now." }, { status: 500 });
   }
 }

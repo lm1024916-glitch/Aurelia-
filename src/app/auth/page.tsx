@@ -31,7 +31,6 @@ export default async function AuthPage({
     mode?: string;
     next?: string;
     error?: string;
-    message?: string;
   }>;
 }) {
   const ctx = await getServerAppContext();
@@ -49,8 +48,8 @@ export default async function AuthPage({
   const envConfigured = Boolean(getSupabasePublicEnv());
   const initialError = !envConfigured
     ? "Supabase environment variables are missing in this deployment. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in your hosting settings and redeploy."
-    : sp.message
-    ? sp.message
+    : sp.error === "oauth_error"
+    ? "Sign-in could not be completed. Please try again, or use another sign-in method."
     : sp.error === "auth_callback_failed"
     ? "Authentication link expired or cancelled. Please try signing in again."
     : "";
