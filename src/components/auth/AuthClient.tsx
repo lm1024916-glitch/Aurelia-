@@ -3,9 +3,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, ExternalLink, Mail, Lock, Sparkles, User } from "lucide-react";
+import { CheckCircle2, ExternalLink, Mail, Lock, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
+import { BrandMark } from "@/components/scenery/BrandMark";
+import { LivingScene } from "@/components/scenery/LivingScene";
 import type { AppSettings } from "@/types/aurelia";
 
 export function AuthClient({
@@ -234,32 +236,35 @@ export function AuthClient({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between px-4 py-8 sm:px-8">
-      <div className="mx-auto w-full max-w-md">
+    <div className="relative isolate grid min-h-dvh grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
+      {/* The garden: full height beside the form, a banner above it on phones */}
+      <aside className="relative isolate flex min-h-[340px] flex-col overflow-hidden px-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-10 lg:sticky lg:top-0 lg:h-dvh lg:pt-8">
+        <LivingScene
+          className="-z-10"
+          height="clamp(11.5rem, 26vw, 25rem)"
+          prop="cottage"
+          rise={mode === "signup" ? 0.95 : 0.6}
+        />
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          aria-label={`Back to ${settings.app_title}`}
+          className="flex min-h-11 items-center gap-2.5 self-start"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to {settings.app_title}
+          <BrandMark size={40} />
+          <span className="font-editorial text-[26px] leading-none text-[var(--text-primary)]">
+            {settings.app_title}
+          </span>
         </Link>
-      </div>
+        <h1 className="font-editorial mt-5 max-w-lg text-4xl leading-[1.05] text-[var(--text-primary)] lg:mt-[9vh] lg:text-6xl xl:text-7xl">
+          {mode === "signup" ? "Plant your first day" : "Your garden missed you"}
+        </h1>
+      </aside>
 
-      <div className="mx-auto my-8 w-full max-w-md">
-        <div className="surface-card p-6 sm:p-8">
-          <div className="mb-6 text-center">
-            <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-sm">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <h1 className="font-editorial text-4xl text-[var(--text-primary)]">
-              Welcome to {settings.app_title}
-            </h1>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Calm daily structure, visual clarity, and intentional focus.
-            </p>
-          </div>
-
+      <div className="relative flex flex-col justify-center px-3 pb-8 sm:px-8 lg:py-10">
+      <div className="mx-auto -mt-16 mb-8 w-full max-w-md lg:my-8">
+        <div className="surface-card p-5 sm:p-8">
           {/* Mode Tabs */}
-          <div className="mb-6 flex rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 p-1 text-xs">
+          <div className="mb-6 flex rounded-full bg-[var(--bg-subtle)] p-1 text-[15px]">
             <button
               type="button"
               onClick={() => {
@@ -267,13 +272,13 @@ export function AuthClient({
                 setErrorMsg("");
                 setSuccessMsg("");
               }}
-              className={`flex-1 rounded-xl py-2 font-semibold transition ${
+              className={`min-h-11 flex-1 rounded-full font-bold transition ${
                 mode === "login"
                   ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-secondary)]"
               }`}
             >
-              Log In
+              Log in
             </button>
             <button
               type="button"
@@ -282,18 +287,18 @@ export function AuthClient({
                 setErrorMsg("");
                 setSuccessMsg("");
               }}
-              className={`flex-1 rounded-xl py-2 font-semibold transition ${
+              className={`min-h-11 flex-1 rounded-full font-bold transition ${
                 mode === "signup"
                   ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-secondary)]"
               }`}
             >
-              {signupsBlocked ? "Waitlist" : "Create Account"}
+              {signupsBlocked ? "Waitlist" : "Create account"}
             </button>
           </div>
 
           {errorMsg && (
-            <div className="mb-4 rounded-2xl border border-[#C44F44]/30 bg-[#C44F44]/10 px-4 py-3 text-xs font-medium text-[#C44F44]">
+            <div className="mb-4 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 px-4 py-3 text-sm font-medium text-[var(--danger)]" role="alert">
               {errorMsg}
             </div>
           )}
@@ -312,31 +317,31 @@ export function AuthClient({
                 join the waitlist.
               </p>
 
-              <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                 Full Name
                 <div className="relative">
-                  <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Alex Mercer"
-                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                    className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                   />
                 </div>
               </label>
 
-              <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                 Email Address
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@gmail.com"
-                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                    className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                   />
                 </div>
               </label>
@@ -344,7 +349,7 @@ export function AuthClient({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-2xl bg-[var(--accent-primary)] py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                className="btn-bloom w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-base font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
               >
                 {loading ? "Joining..." : "Request Early Access"}
               </button>
@@ -356,7 +361,7 @@ export function AuthClient({
                 type="button"
                 disabled={googleLoading}
                 onClick={() => void handleGoogleSignIn()}
-                className="flex w-full items-center justify-center gap-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-semibold text-[var(--text-primary)] shadow-xs transition hover:bg-[var(--bg-hover)] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-3.5 text-base font-semibold text-[var(--text-primary)] shadow-xs transition hover:bg-[var(--bg-hover)] disabled:opacity-60"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -380,14 +385,14 @@ export function AuthClient({
                   ? "Connecting to Google..."
                   : "Continue with Google"}
                 {!googleEnabled && (
-                  <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+                  <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
                     Needs OAuth setup
                   </span>
                 )}
               </button>
 
               {isEmbeddedWebView && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
                   <span>
                     {isNativeApp
                       ? "Inside Aurelia Android App: sign in with Email & Password or an Email Code below."
@@ -418,7 +423,7 @@ export function AuthClient({
                 </div>
               )}
 
-              <div className="relative flex items-center justify-center text-[11px] uppercase tracking-widest text-[var(--text-muted)]">
+              <div className="relative flex items-center justify-center text-sm text-[var(--text-secondary)]">
                 <span className="h-px flex-1 bg-[var(--border-hairline)]" />
                 <span className="px-3">or with email</span>
                 <span className="h-px flex-1 bg-[var(--border-hairline)]" />
@@ -426,23 +431,23 @@ export function AuthClient({
 
               {otpMode ? (
                 <form onSubmit={handleOtpAuth} className="space-y-4">
-                  <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                     Email Address
                     <div className="relative">
-                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                      <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@gmail.com"
-                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                        className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                       />
                     </div>
                   </label>
 
                   {otpSent && (
-                    <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                    <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                       6-Digit Email Code
                       <input
                         type="text"
@@ -451,7 +456,7 @@ export function AuthClient({
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value)}
                         placeholder="123456"
-                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm tracking-widest text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                        className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-base tracking-widest text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                       />
                     </label>
                   )}
@@ -459,7 +464,7 @@ export function AuthClient({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full rounded-2xl bg-[var(--accent-primary)] py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                    className="btn-bloom w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-base font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
                   >
                     {loading
                       ? "Please wait..."
@@ -477,7 +482,7 @@ export function AuthClient({
                       setErrorMsg("");
                       setSuccessMsg("");
                     }}
-                    className="w-full text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="min-h-11 w-full text-center text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     Back to Email &amp; Password
                   </button>
@@ -485,41 +490,41 @@ export function AuthClient({
               ) : (
               <form onSubmit={handleEmailAuth} className="space-y-4">
                 {mode === "signup" && (
-                  <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                     Full Name
                     <div className="relative">
-                      <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                      <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                       <input
                         type="text"
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Alex Mercer"
-                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                        className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                       />
                     </div>
                   </label>
                 )}
 
-                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                   Email Address
                   <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@gmail.com"
-                      className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                      className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                     />
                   </div>
                 </label>
 
-                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                   Password
                   <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                     <input
                       type="password"
                       required
@@ -527,7 +532,7 @@ export function AuthClient({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                      className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                     />
                   </div>
                 </label>
@@ -535,7 +540,7 @@ export function AuthClient({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-2xl bg-[var(--accent-primary)] py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                  className="btn-bloom w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-base font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
                 >
                   {loading
                     ? "Please wait..."
@@ -546,7 +551,7 @@ export function AuthClient({
               </form>
               )}
               {!otpMode && mode === "login" && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
                   <button
                     type="button"
                     onClick={() => {
@@ -554,9 +559,9 @@ export function AuthClient({
                       setErrorMsg("");
                       setSuccessMsg("");
                     }}
-                    className="font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                    className="min-h-11 font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
                   >
-                    Use 6-Digit Email Code (No Password)
+                    Email me a code instead
                   </button>
                   <button
                     type="button"
@@ -580,9 +585,9 @@ export function AuthClient({
                       }
                       setSuccessMsg("Password setup/reset email sent! Check your inbox.");
                     }}
-                    className="font-medium text-[var(--accent-primary)] hover:underline"
+                    className="min-h-11 font-semibold text-[var(--accent-primary)] hover:underline"
                   >
-                    Set / Forgot Password
+                    Forgot password?
                   </button>
                 </div>
               )}
@@ -591,7 +596,7 @@ export function AuthClient({
         </div>
       </div>
 
-      <footer className="space-y-1.5 text-center text-xs text-[var(--text-muted)]">
+      <footer className="space-y-1.5 text-center text-sm text-[var(--text-secondary)]">
         <p>Need help? Contact {settings.support_email}</p>
         <div className="flex justify-center gap-4">
           <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
@@ -605,6 +610,7 @@ export function AuthClient({
           </Link>
         </div>
       </footer>
+      </div>
     </div>
   );
 }

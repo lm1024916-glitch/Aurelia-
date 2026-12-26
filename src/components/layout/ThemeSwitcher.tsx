@@ -4,13 +4,69 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Crown, Lock, Palette } from "lucide-react";
+import { LivingScene } from "@/components/scenery/LivingScene";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { canUseTheme, resolveAllowedTheme } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
 
+/** The four themes, each shown as a small painting of its own landscape. */
+export function ThemeGrid({
+  onPicked,
+  large = false,
+}: {
+  onPicked?: () => void;
+  large?: boolean;
+}) {
+  const { theme, setTheme, settings, profile, isSuperAdmin } = useAurelia();
+  const activeTheme = resolveAllowedTheme(theme, profile, settings, isSuperAdmin);
+
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      {THEME_PRESETS.map((preset) => {
+        const active = activeTheme === preset.id;
+        const locked = !canUseTheme(preset.id, profile, settings, isSuperAdmin)
+          .allowed;
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            aria-disabled={locked}
+            aria-pressed={active}
+            onClick={() => {
+              void setTheme(preset.id);
+              if (!locked) onPicked?.();
+            }}
+            className={`overflow-hidden rounded-[20px] border-2 bg-[var(--bg-surface)] text-left transition active:scale-[0.97] ${
+              active
+                ? "border-[var(--accent-primary)]"
+                : "border-transparent hover:border-[var(--border-strong)]"
+            } ${locked ? "cursor-not-allowed" : ""}`}
+          >
+            <span data-theme={preset.id} className={`relative block ${large ? "h-40" : "h-[72px]"}`}>
+              <LivingScene simple={!large} height={large ? "8.5rem" : "72px"} />
+              {(locked || active) && (
+                <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--accent-primary)]">
+                  {locked ? <Lock className="h-3 w-3" /> : <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                </span>
+              )}
+            </span>
+            <span className="flex items-center justify-between gap-1 px-2.5 py-2 text-xs font-bold text-[var(--text-primary)]">
+              {preset.name}
+              {preset.isPro && (
+                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[11px] text-[var(--accent-primary)]">
+                  Pro
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
-  const { theme, setTheme, settings, profile, isSuperAdmin, isPro } =
-    useAurelia();
+  const { theme, settings, profile, isSuperAdmin, isPro } = useAurelia();
   const [open, setOpen] = useState(false);
   const activeTheme = resolveAllowedTheme(theme, profile, settings, isSuperAdmin);
 
@@ -64,77 +120,23 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: compact ? -4 : 4, scale: 0.97 }}
               transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              className={`absolute z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2 shadow-2xl backdrop-blur-xl ${
+              className={`absolute z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-[28px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 shadow-2xl ${
                 compact
                   ? "right-0 top-full mt-2"
                   : "bottom-full left-0 mb-2"
               }`}
             >
-              <p className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Aesthetic Presets
+              <p className="font-editorial px-2 pb-2.5 pt-1.5 text-xl text-[var(--text-primary)]">
+                Choose your view
               </p>
-              <div className="space-y-1">
-                {THEME_PRESETS.map((preset) => {
-                  const active = activeTheme === preset.id;
-                  const check = canUseTheme(
-                    preset.id,
-                    profile,
-                    settings,
-                    isSuperAdmin
-                  );
-                  const locked = !check.allowed;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      aria-disabled={locked}
-                      onClick={() => {
-                        void setTheme(preset.id);
-                        if (!locked) {
-                          setOpen(false);
-                        }
-                      }}
-                      className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition ${
-                        active
-                          ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
-                          : "hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
-                      } ${locked ? "cursor-not-allowed opacity-55" : ""}`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex -space-x-1">
-                          {preset.swatches.map((hex, i) => (
-                            <span
-                              key={i}
-                              className="h-3.5 w-3.5 rounded-full border border-black/15"
-                              style={{ backgroundColor: hex }}
-                            />
-                          ))}
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                            {preset.name}
-                            {preset.isPro && (
-                              <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
-                                Pro
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      {locked ? (
-                        <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                      ) : active ? (
-                        <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+              <ThemeGrid
+                onPicked={() => setOpen(false)}
+              />
               {!isPro && (
                 <Link
                   href="/settings"
                   onClick={() => setOpen(false)}
-                  className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--accent-primary)] transition hover:bg-[var(--accent-soft)]"
+                  className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-primary)] transition hover:bg-[var(--accent-soft)]"
                 >
                   <Crown className="h-3 w-3" /> Unlock with Aurelia Pro
                 </Link>

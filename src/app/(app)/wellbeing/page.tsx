@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { Crown, Lock, RefreshCw, Shield } from "lucide-react";
+import { Crown, Lock, RefreshCw } from "lucide-react";
+import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { FocusTimerProPanel } from "@/components/wellbeing/FocusTimerProPanel";
@@ -11,7 +12,7 @@ import { AppLimitsPanel } from "@/components/wellbeing/AppLimitsPanel";
 import { UsageInsightsDashboard } from "@/components/wellbeing/UsageInsightsDashboard";
 
 function WellbeingHubContent() {
-  const { settings, refreshProfile, pushToast } = useAurelia();
+  const { refreshProfile, pushToast } = useAurelia();
   const { hasProAccess, openPaywall } = useWellbeing();
   const [restoring, setRestoring] = React.useState(false);
   const handledSessionRef = React.useRef<string | null>(null);
@@ -85,54 +86,17 @@ function WellbeingHubContent() {
   return (
     <div className="space-y-8">
       {/* Editorial Header */}
-      <section className="surface-card relative overflow-hidden p-6 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(circle at 88% 10%, var(--accent-soft), transparent 48%)",
-          }}
-        />
-
-        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
-                <Shield className="h-3.5 w-3.5" /> Digital Wellbeing · Pro Suite
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
-                {hasProAccess ? (
-                  <>
-                    <Crown className="h-3 w-3 text-[var(--accent-primary)]" /> Pro
-                    Active
-                  </>
-                ) : (
-                  <>
-                    <Lock className="h-3 w-3 text-[var(--text-muted)]" /> Preview
-                    Mode (Free Plan)
-                  </>
-                )}
-              </span>
-            </div>
-
-            <h1 className="font-editorial text-4xl text-[var(--text-primary)] sm:text-5xl">
-              Attention <span className="italic">Sanctuary</span>
-            </h1>
-            <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
-              Selective Reels/Shorts shielding, strict unbreakable focus locks,
-              daily app budgets, and deep usage insights — modularly built atop{" "}
-              {settings.app_title}. All your existing calendar, tasks, and
-              reminders remain 100% free.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
+      <SceneHeader
+        label="Digital wellbeing"
+        title="A quiet place for your attention"
+        description="Block reels and shorts, lock in a focus session, and set daily limits for the apps that pull you away."
+        prop="lantern"
+      >
             {!hasProAccess && (
               <button
                 type="button"
                 onClick={() => openPaywall(null)}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-sm transition hover:opacity-95"
+                className="btn-bloom inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
               >
                 <Crown className="h-4 w-4" /> Unlock Pro Wellbeing
               </button>
@@ -152,11 +116,20 @@ function WellbeingHubContent() {
               href="/settings"
               className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              Plan Settings
+              Plan settings
             </Link>
-          </div>
-        </div>
-      </section>
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
+              {hasProAccess ? (
+                <>
+                  <Crown className="h-4 w-4" /> Pro is on
+                </>
+              ) : (
+                <>
+                  <Lock className="h-4 w-4" /> Preview
+                </>
+              )}
+            </span>
+      </SceneHeader>
 
       {/* Pro Focus Timer + Strict Mode */}
       <FocusTimerProPanel />

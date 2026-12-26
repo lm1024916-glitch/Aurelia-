@@ -340,7 +340,7 @@ export function TargetedBlockingPanel() {
     <section className="surface-card space-y-5 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+          <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
             <Shield className="h-5 w-5" />
           </span>
           <div>
@@ -348,12 +348,12 @@ export function TargetedBlockingPanel() {
               <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
                 Targeted Feed &amp; App Blocking
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                 {!hasProAccess && <Lock className="h-2.5 w-2.5" />} Pro
               </span>
               {hasProAccess && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     enforcementMode === "android_native_ready" ||
                     enforcementMode === "extension_connected" ||
                     enforcementMode === "dns_verified"
@@ -388,7 +388,7 @@ export function TargetedBlockingPanel() {
             <button
               type="button"
               onClick={openTimedLockModalForActive}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
+              className="btn-bloom inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               <Lock className="h-3.5 w-3.5" /> Lock Active ({enabledCount})
             </button>
@@ -444,7 +444,7 @@ export function TargetedBlockingPanel() {
             <button
               type="button"
               onClick={openNativePermissionWizard}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
+              className="btn-bloom inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               <ShieldCheck className="h-3.5 w-3.5" /> Grant Phone Permissions
             </button>
@@ -453,7 +453,7 @@ export function TargetedBlockingPanel() {
             <button
               type="button"
               onClick={requestNativeUsageAccess}
-              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-xs"
             >
               <span>Usage Access</span>
               <strong
@@ -469,7 +469,7 @@ export function TargetedBlockingPanel() {
             <button
               type="button"
               onClick={requestNativeOverlay}
-              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-xs"
             >
               <span>Overlay</span>
               <strong
@@ -485,7 +485,7 @@ export function TargetedBlockingPanel() {
             <button
               type="button"
               onClick={requestNativeAccessibility}
-              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-xs"
             >
               <span>Accessibility</span>
               <strong
@@ -501,7 +501,7 @@ export function TargetedBlockingPanel() {
             <button
               type="button"
               onClick={requestNativeNotifications}
-              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-[11px]"
+              className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-left text-xs"
             >
               <span>Notifications</span>
               <strong
@@ -530,7 +530,7 @@ export function TargetedBlockingPanel() {
               nativeSelectedApps.map((app) => (
                 <span
                   key={app.packageName}
-                  className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-primary)]"
+                  className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-primary)]"
                 >
                   {app.label} ({app.feedOnly ? "Reels/Shorts" : "Full Pause"})
                 </span>
@@ -546,7 +546,7 @@ export function TargetedBlockingPanel() {
             type="button"
             disabled={isStrictLocked}
             onClick={openNativeAppPicker}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
           >
             Choose Installed Apps
           </button>
@@ -574,7 +574,7 @@ export function TargetedBlockingPanel() {
                   ? `Timed Shield Lock Active · ${strictRemaining} remaining`
                   : `${enabledCount} Shield${enabledCount === 1 ? "" : "s"} Enabled`}
               </p>
-              <p className="text-[11px] text-[var(--text-secondary)]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 {isStrictLocked
                   ? `Strict rules locked in database until ${new Date(
                       strictLock!.endsAtMs
@@ -592,7 +592,7 @@ export function TargetedBlockingPanel() {
               <button
                 type="button"
                 onClick={() => void requestShieldNotifications()}
-                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <Bell className="h-3 w-3 text-[var(--accent-primary)]" />
                 Allow Notifications
@@ -632,7 +632,7 @@ export function TargetedBlockingPanel() {
             />
             <button
               type="submit"
-              className="rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
+              className="btn-bloom rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               Add
             </button>
@@ -660,7 +660,7 @@ export function TargetedBlockingPanel() {
                     <p className="text-sm font-semibold text-[var(--text-primary)]">
                       {rule.target_name}
                     </p>
-                    <span className="rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                    <span className="rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                       {effectivePattern}
                     </span>
                   </div>
@@ -678,9 +678,9 @@ export function TargetedBlockingPanel() {
                     !hasProAccess
                       ? "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                       : lockedEnabled
-                      ? "bg-[var(--accent-primary)]/85 text-[var(--accent-primary-ink)]"
+                      ? "seg-active bg-[var(--accent-primary)]/85 text-[var(--accent-primary-ink)]"
                       : rule.is_enabled
-                      ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                      ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                       : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                   }`}
                 >
@@ -702,7 +702,7 @@ export function TargetedBlockingPanel() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-[11px] text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-secondary)]">
                 <label className="flex items-center gap-1.5">
                   <span>Schedule:</span>
                   <select
@@ -720,7 +720,7 @@ export function TargetedBlockingPanel() {
                         rule.allow_core_features
                       );
                     }}
-                    className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] focus:outline-none disabled:opacity-60"
+                    className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-primary)] focus:outline-none disabled:opacity-60"
                   >
                     <option value="All day">All day</option>
                     <option value="09:00 - 18:00">Work hours (9–6)</option>
@@ -789,7 +789,7 @@ export function TargetedBlockingPanel() {
                   <button
                     type="button"
                     onClick={() => void handleCopyDnsHostnames()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1 text-[10px] font-medium text-[var(--text-primary)]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)]"
                   >
                     {copiedDns ? (
                       <>
@@ -803,18 +803,18 @@ export function TargetedBlockingPanel() {
                     )}
                   </button>
                 </div>
-                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   Add these to{" "}
                   <strong>NextDNS / Control D</strong> (trusted on Google Play
                   &amp; App Store), then set{" "}
                   <em>Settings → Network → Private DNS</em> on your phone to
                   block Instagram/YouTube app feeds OS-wide:
                 </p>
-                <pre className="max-h-20 overflow-x-auto rounded-lg bg-[var(--bg-canvas)] p-2 text-[10px] text-[var(--text-secondary)]">
+                <pre className="max-h-20 overflow-x-auto rounded-lg bg-[var(--bg-canvas)] p-2 text-[11px] text-[var(--text-secondary)]">
                   {androidDnsHostnames.join("\n")}
                 </pre>
               </div>
-              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[var(--text-primary)]">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
                 <input
                   type="checkbox"
                   checked={dnsConfirmed}
@@ -831,7 +831,7 @@ export function TargetedBlockingPanel() {
                 <p className="text-xs font-semibold text-[var(--text-primary)]">
                   2. Built-In Phone App Timer (Zero Downloads)
                 </p>
-                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   On Android: open{" "}
                   <strong>
                     Settings → Digital Wellbeing &amp; parental controls → Dashboard
@@ -845,7 +845,7 @@ export function TargetedBlockingPanel() {
                 <button
                   type="button"
                   onClick={openNativePermissionWizard}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-primary-ink)]"
+                  className="btn-bloom inline-flex items-center justify-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
                 >
                   Open Native Android Permissions
                 </button>
@@ -861,7 +861,7 @@ export function TargetedBlockingPanel() {
                     3. Desktop Chrome / Edge Shield
                   </p>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                       extensionConnected
                         ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                         : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
@@ -870,7 +870,7 @@ export function TargetedBlockingPanel() {
                     {extensionConnected ? "Live Synced" : "Optional"}
                   </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   Desktop users can load{" "}
                   <code className="rounded bg-[var(--bg-subtle)] px-1">
                     extensions/aurelia-shield
@@ -882,21 +882,21 @@ export function TargetedBlockingPanel() {
                 <button
                   type="button"
                   onClick={pingExtension}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                 >
                   <RefreshCw className="h-3 w-3" /> Check Extension
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadExtensionConfig}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
                 >
                   <Download className="h-3 w-3" /> JSON
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleCopyFilter()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
                 >
                   {copiedFilter ? "Copied Rules" : "Copy Filter"}
                 </button>
@@ -918,7 +918,7 @@ export function TargetedBlockingPanel() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                   <ShieldAlert className="h-3 w-3" /> Permissions &amp; Timed Lock
                 </span>
                 <h3 className="font-editorial mt-1.5 text-2xl text-[var(--text-primary)]">
@@ -946,7 +946,7 @@ export function TargetedBlockingPanel() {
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
                       1. Notification &amp; Timer Chimes
                     </p>
-                    <p className="text-[11px] text-[var(--text-secondary)]">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       {notificationPermission === "granted" &&
                       profile.notifications_enabled
                         ? "Granted — Aurelia notifies when shield locks or finishes."
@@ -965,12 +965,12 @@ export function TargetedBlockingPanel() {
                       }
                       void requestShieldNotifications();
                     }}
-                    className="rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
+                    className="btn-bloom rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
                   >
                     Allow Alerts
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                     <Check className="h-3 w-3" /> Enabled
                   </span>
                 )}
@@ -983,13 +983,13 @@ export function TargetedBlockingPanel() {
                 <p className="font-semibold text-[var(--text-primary)]">
                   2. How Blocking Enforces on This Device
                 </p>
-                <span className="rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+                <span className="rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                   {enforcementBadgeLabel}
                 </span>
               </div>
 
               {nativeAppDetected ? (
-                <div className="space-y-2 text-[11px]">
+                <div className="space-y-2 text-xs">
                   <p className="text-[var(--text-secondary)]">
                     Grant required Android permissions so Aurelia pauses
                     Instagram directly on your phone:
@@ -1019,7 +1019,7 @@ export function TargetedBlockingPanel() {
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2 text-[11px] text-[var(--text-secondary)]">
+                <div className="space-y-2 text-xs text-[var(--text-secondary)]">
                   <p className="leading-relaxed">
                     {isMobileClient
                       ? "Your Pro Timed Lock is strictly locked in Aurelia. Because mobile browsers cannot close native apps alone, copy these domains into Play-Store-trusted NextDNS / AdGuard or use Android Digital Wellbeing to block the native Instagram app simultaneously:"
@@ -1067,7 +1067,7 @@ export function TargetedBlockingPanel() {
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
                       Feed-Only (Reels / Shorts)
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                       Blocks short-form distraction feed while keeping DMs open.
                     </p>
                   </button>
@@ -1084,7 +1084,7 @@ export function TargetedBlockingPanel() {
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
                       Full App / Site Pause
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                       Locks the full platform (`domain/*`) until timer completes.
                     </p>
                   </button>
@@ -1106,7 +1106,7 @@ export function TargetedBlockingPanel() {
                     onClick={() => setSelectedDurationMinutes(opt.minutes)}
                     className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                       selectedDurationMinutes === opt.minutes
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        ? "seg-active border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                         : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
                     }`}
                   >
@@ -1127,7 +1127,7 @@ export function TargetedBlockingPanel() {
                     <strong className="text-[var(--text-primary)]">
                       Strict Shield Lock
                     </strong>
-                    <span className="block text-[11px] text-[var(--text-secondary)]">
+                    <span className="block text-xs text-[var(--text-secondary)]">
                       Cannot turn off, delete, or shorten rules until countdown
                       hits 00:00 (enforced in PostgreSQL &amp; companion blocker).
                     </span>
@@ -1148,7 +1148,7 @@ export function TargetedBlockingPanel() {
                 type="button"
                 disabled={activatingShield || nativeBlockedFromLocking}
                 onClick={() => void handleConfirmShieldActivation()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] disabled:cursor-not-allowed disabled:opacity-45"
+                className="btn-bloom inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {nativeBlockedFromLocking

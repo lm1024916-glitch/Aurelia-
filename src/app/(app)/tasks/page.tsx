@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Filter, Layers, Plus, Search, ArrowUpDown } from "lucide-react";
+import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { addDays } from "@/lib/date";
@@ -130,24 +131,20 @@ export default function AllTasksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
-            Master Archive
-          </p>
-          <h1 className="font-editorial mt-1 text-4xl text-[var(--text-primary)] sm:text-5xl">
-            All Tasks & <span className="italic">Categories</span>
-          </h1>
-        </div>
-
+      <SceneHeader
+        label="All tasks"
+        title="Everything you have planted"
+        description="Search, filter and tend every task in one place."
+        prop="kites"
+      >
         <button
           type="button"
           onClick={() => openQuickAdd()}
-          className="inline-flex items-center gap-2 self-start rounded-2xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs sm:self-auto"
+          className="btn-bloom inline-flex items-center gap-2 self-start rounded-2xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] sm:self-auto"
         >
-          <Plus className="h-4 w-4" /> New Task
+          <Plus className="h-4 w-4" /> New task
         </button>
-      </div>
+      </SceneHeader>
 
       {/* Search & Multi-Dimensional Filters */}
       <section className="surface-card space-y-4 p-4 sm:p-5">
@@ -227,7 +224,7 @@ export default function AllTasksPage() {
                 onClick={() => setStatusFilter(key)}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition ${
                   statusFilter === key
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >

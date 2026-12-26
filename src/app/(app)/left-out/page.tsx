@@ -11,6 +11,7 @@ import {
   Sparkles,
   Sun,
 } from "lucide-react";
+import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import {
   addDays,
@@ -119,44 +120,30 @@ export default function LeftOutPage() {
 
   return (
     <div className="space-y-8">
-      <section className="surface-card p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
-              Missed & Rolled Over
-            </p>
-            <h1 className="font-editorial mt-1 text-4xl text-[var(--text-primary)] sm:text-5xl">
-              Left-Out <span className="italic">Intentions</span>
-            </h1>
-            <p className="mt-2 max-w-xl text-sm text-[var(--text-secondary)]">
-              Every unfinished item from past days lands here without guilt.
-              Reclaim it for today, choose a fresh slot, mark it complete, or
-              consciously let it go.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-4 py-3 text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Pending Rollover
-            </p>
-            <p className="tabular-time font-editorial text-3xl text-[var(--text-primary)]">
-              {leftOutTasks.length}
-            </p>
-          </div>
-        </div>
-      </section>
+      <SceneHeader
+        label="Left-out tasks"
+        title="Still floating by"
+        description="Unfinished tasks from past days drift here, without guilt. Bring one back to today, pick a new time, or let it go."
+        prop="boats"
+      >
+        <span className="tabular-time font-editorial text-3xl leading-none text-[var(--accent-primary)]">
+          {leftOutTasks.length}
+        </span>
+        <span className="text-sm font-semibold text-[var(--text-primary)]">
+          {leftOutTasks.length === 1 ? "task is" : "tasks are"} waiting for you
+        </span>
+      </SceneHeader>
 
       {leftOutTasks.length === 0 ? (
-        <div className="surface-card flex flex-col items-center justify-center px-6 py-16 text-center">
-          <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-secondary)]">
+        <div className="surface-card card-sprig flex flex-col items-center justify-center px-6 py-16 text-center">
+          <span className="petal-badge mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-secondary)]">
             <Sparkles className="h-6 w-6" />
           </span>
           <h2 className="font-editorial text-3xl text-[var(--text-primary)]">
-            Zero carried-over weight
+            Clear water
           </h2>
           <p className="mt-2 max-w-md text-sm text-[var(--text-secondary)]">
-            You have zero overdue items from past dates. Enjoy the clarity of a
-            clean horizon.
+            Nothing is left over from past days. Enjoy the open horizon.
           </p>
         </div>
       ) : (
@@ -172,7 +159,7 @@ export default function LeftOutPage() {
                       {formatEditorialDate(dateKey)}
                     </h2>
                   </div>
-                  <span className="tabular-time rounded-full bg-[rgba(196,79,68,0.12)] px-3 py-1 text-xs font-semibold text-[#C44F44]">
+                  <span className="tabular-time rounded-full bg-[var(--danger)]/12 px-3 py-1 text-xs font-semibold text-[var(--danger)]">
                     {overdueDays} {overdueDays === 1 ? "day" : "days"} overdue
                   </span>
                 </div>
@@ -208,12 +195,12 @@ export default function LeftOutPage() {
                                   {task.title}
                                 </h3>
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${p.pillClass}`}
+                                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${p.pillClass}`}
                                 >
                                   {p.label}
                                 </span>
                                 <span
-                                  className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                  className="rounded-full px-2 py-0.5 text-xs font-medium"
                                   style={{
                                     backgroundColor: c.bg,
                                     color: c.text,
@@ -246,7 +233,7 @@ export default function LeftOutPage() {
                               <button
                                 type="button"
                                 onClick={() => openPopover(task, "today")}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+                                className="btn-bloom inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
                               >
                                 <Sun className="h-3.5 w-3.5" /> Move to Today
                               </button>
@@ -272,7 +259,7 @@ export default function LeftOutPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleDropArchive(task)}
-                                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[#C44F44]"
+                                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--danger)]"
                               >
                                 <Archive className="h-3.5 w-3.5" /> Drop /
                                 Archive
@@ -332,7 +319,7 @@ export default function LeftOutPage() {
                                           setPickAnytime((v) => !v);
                                           setPickError(null);
                                         }}
-                                        className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                                        className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
                                       >
                                         {pickAnytime ? "Set hours" : "Anytime"}
                                       </button>
@@ -349,7 +336,7 @@ export default function LeftOutPage() {
                                     />
                                   </label>
                                   {pickError && (
-                                    <p className="col-span-full w-full basis-full text-[11px] text-rose-500">
+                                    <p className="col-span-full w-full basis-full text-xs text-rose-500">
                                       {pickError}
                                     </p>
                                   )}
@@ -365,7 +352,7 @@ export default function LeftOutPage() {
                                             : pickDate
                                         )
                                       }
-                                      className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
+                                      className="btn-bloom rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
                                     >
                                       {activePopover.mode === "today"
                                         ? "Confirm Today"

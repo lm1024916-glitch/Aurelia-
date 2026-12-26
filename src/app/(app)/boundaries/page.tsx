@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
 import { useHydratedToday } from "@/lib/useHydratedDate";
@@ -109,53 +110,31 @@ export default function BoundariesPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <section className="surface-card p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
-              Daily Boundaries
-            </p>
-            <h1 className="font-editorial mt-1 text-4xl text-[var(--text-primary)] sm:text-5xl">
-              The <span className="italic">Not-To-Do</span> List
-            </h1>
-            <p className="mt-2 max-w-xl text-sm text-[var(--text-secondary)]">
-              Clarity comes from what you refuse to let steal your energy. Check
-              off the boundaries you honored at the end of the day to build
-              lasting discipline streaks.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-4 py-3 text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Honored Today
-              </p>
-              <p className="tabular-time font-editorial text-3xl text-[var(--text-primary)]">
-                {keptTodayCount}/{activeTodayCount}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-4 py-3 text-center">
-              <p className="flex items-center justify-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                {isPro ? (
-                  <Flame className="h-3 w-3" />
-                ) : (
-                  <Lock className="h-3 w-3" />
-                )}{" "}
-                Best Streak
-              </p>
-              {isPro ? (
-                <p className="tabular-time font-editorial text-3xl text-[var(--accent-primary)]">
-                  {topStreak}d
-                </p>
-              ) : (
-                <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                  <Crown className="h-3 w-3" /> Pro Analytics
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
+      <SceneHeader
+        label="Not-to-do list"
+        title="Guard your garden"
+        description="Choose what stays outside the gate. Tick off each boundary you kept to grow your streak."
+        prop="gate"
+      >
+        <p className="flex items-center gap-2.5 text-sm font-semibold text-[var(--text-primary)]">
+          <span className="tabular-time font-editorial text-3xl leading-none text-[var(--accent-primary)]">
+            {keptTodayCount}/{activeTodayCount}
+          </span>
+          kept today
+        </p>
+        <p className="ml-auto flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
+          {isPro ? (
+            <>
+              <Flame className="h-4 w-4" />
+              <span className="tabular-time">Best streak: {topStreak} days</span>
+            </>
+          ) : (
+            <>
+              <Crown className="h-4 w-4" /> Streak history with Pro
+            </>
+          )}
+        </p>
+      </SceneHeader>
 
       {/* Add New Boundary Form */}
       <section className="surface-card p-5 sm:p-6">
@@ -171,7 +150,7 @@ export default function BoundariesPage() {
             <button
               type="submit"
               disabled={submitting || !ruleText.trim()}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-55"
+              className="btn-bloom inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] disabled:opacity-55"
             >
               <Plus className="h-4 w-4" /> Add Boundary
             </button>
@@ -201,7 +180,7 @@ export default function BoundariesPage() {
                 onClick={() => setIsRecurring(true)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 font-medium transition ${
                   isRecurring
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)]"
                 }`}
               >
@@ -217,7 +196,7 @@ export default function BoundariesPage() {
                 onClick={() => setIsRecurring(false)}
                 className={`rounded-lg px-3 py-1 font-medium transition ${
                   !isRecurring
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)]"
                 }`}
               >
@@ -347,7 +326,7 @@ function BoundarySection({
                     onClick={() => onToggle(item)}
                     className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${
                       kept
-                        ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                        ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
                         : "border-[var(--border-strong)] hover:border-[var(--accent-secondary)]"
                     }`}
                     aria-label="Toggle stayed disciplined"
@@ -369,7 +348,7 @@ function BoundarySection({
                     >
                       {item.rule_text}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                       <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-secondary)]">
                         {item.category}
                       </span>
@@ -397,7 +376,7 @@ function BoundarySection({
                 <button
                   type="button"
                   onClick={() => onDelete(item.id)}
-                  className="rounded-xl p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[#C44F44]"
+                  className="rounded-xl p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--danger)]"
                   aria-label="Delete boundary"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

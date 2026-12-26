@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Shield } from "lucide-react";
+import { LivingScene } from "@/components/scenery/LivingScene";
 import { getPublicSettings } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -9,15 +10,19 @@ export default async function PrivacyPolicyPage() {
   const settings = await getPublicSettings();
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-5 py-10 sm:px-8">
-      <div className="mb-6 flex items-center justify-between gap-4">
+    <main className="relative isolate">
+      <div className="absolute inset-x-0 top-0 -z-10 h-72 overflow-hidden">
+        <LivingScene height="11rem" />
+      </div>
+      <div className="mx-auto min-h-dvh max-w-3xl px-5 pb-16 pt-5 sm:px-8">
+      <div className="mb-24 flex items-center justify-between gap-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          className="inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-[var(--text-primary)] hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to {settings.app_title}
         </Link>
-        <div className="flex gap-4 text-xs text-[var(--text-secondary)]">
+        <div className="flex gap-4 text-sm font-semibold text-[var(--text-primary)]">
           <Link href="/terms" className="hover:text-[var(--text-primary)]">
             Terms
           </Link>
@@ -32,18 +37,18 @@ export default async function PrivacyPolicyPage() {
 
       <article className="surface-card space-y-6 p-6 sm:p-10">
         <header className="space-y-2 border-b border-[var(--border-hairline)] pb-6">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)]">
             <Shield className="h-3.5 w-3.5" /> Privacy Policy
           </span>
           <h1 className="font-editorial text-4xl text-[var(--text-primary)]">
             {settings.app_title} Privacy Policy
           </h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="text-sm text-[var(--text-secondary)]">
             Last updated: December 20, 2026
           </p>
         </header>
 
-        <section className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+        <section className="space-y-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             1. Information We Collect
           </h2>
@@ -57,7 +62,7 @@ export default async function PrivacyPolicyPage() {
           </p>
         </section>
 
-        <section className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+        <section className="space-y-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             2. Android Accessibility, Usage Access &amp; Overlay Disclosure
           </h2>
@@ -80,7 +85,7 @@ export default async function PrivacyPolicyPage() {
           </p>
         </section>
 
-        <section className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+        <section className="space-y-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             3. Data Storage &amp; Security
           </h2>
@@ -94,7 +99,7 @@ export default async function PrivacyPolicyPage() {
 
         <section
           id="delete-account"
-          className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]"
+          className="space-y-2 text-[15px] leading-relaxed text-[var(--text-secondary)]"
         >
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             4. Account &amp; Data Deletion
@@ -119,7 +124,7 @@ export default async function PrivacyPolicyPage() {
           </p>
         </section>
 
-        <section className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+        <section className="space-y-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             5. Contact Us
           </h2>
@@ -135,6 +140,7 @@ export default async function PrivacyPolicyPage() {
           </p>
         </section>
       </article>
+      </div>
     </main>
   );
 }

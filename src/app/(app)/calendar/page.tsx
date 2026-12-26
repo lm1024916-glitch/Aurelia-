@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import {
@@ -255,23 +256,17 @@ export default function CalendarPage() {
   return (
     <div className="space-y-6">
       {/* Calendar Header & Controls */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
-            Mark & Plan
-          </p>
-          <h1 className="font-editorial mt-1 text-3xl text-[var(--text-primary)] sm:text-4xl">
-            {headerTitle}
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+      <SceneHeader
+        label="Calendar"
+        title={headerTitle}
+        prop="balloon"
+      >
           {/* Prev / Today / Next */}
           <div className="flex items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="rounded-xl p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               aria-label="Previous"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -286,7 +281,7 @@ export default function CalendarPage() {
             <button
               type="button"
               onClick={() => navigate(1)}
-              className="rounded-xl p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               aria-label="Next"
             >
               <ChevronRight className="h-4 w-4" />
@@ -302,7 +297,7 @@ export default function CalendarPage() {
                 onClick={() => setView(m)}
                 className={`relative rounded-xl px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
                   view === m
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -314,12 +309,11 @@ export default function CalendarPage() {
           <button
             type="button"
             onClick={() => openQuickAdd({ scheduled_date: cursorDate })}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+            className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
           >
             <CalendarPlus className="h-3.5 w-3.5" /> Add Event
           </button>
-        </div>
-      </div>
+      </SceneHeader>
 
       {/* Views */}
       <AnimatePresence mode="wait">
@@ -337,7 +331,7 @@ export default function CalendarPage() {
               {WEEKDAYS.map((day) => (
                 <div
                   key={day}
-                  className="py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
+                  className="py-2.5 text-center text-xs font-semibold text-[var(--text-muted)]"
                 >
                   {day}
                 </div>
@@ -366,7 +360,7 @@ export default function CalendarPage() {
                       <span
                         className={`tabular-time flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition ${
                           isToday
-                            ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-xs"
+                            ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-xs"
                             : "text-[var(--text-primary)] group-hover:bg-[var(--bg-subtle)]"
                         }`}
                       >
@@ -392,7 +386,7 @@ export default function CalendarPage() {
                         return (
                           <div
                             key={t.id}
-                            className="flex items-center gap-1.5 truncate rounded-lg px-1.5 py-0.5 text-[10px] font-medium sm:text-[11px]"
+                            className="flex items-center gap-1.5 truncate rounded-lg px-1.5 py-0.5 text-[11px] font-medium sm:text-xs"
                             style={{
                               backgroundColor: c.bg,
                               color: c.text,
@@ -422,12 +416,12 @@ export default function CalendarPage() {
                             return (
                               <span
                                 key={t.id}
-                                className="h-1.5 w-1.5 rounded-full"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full"
                                 style={{ backgroundColor: c.dot }}
                               />
                             );
                           })}
-                          <span className="tabular-time text-[10px] font-medium text-[var(--text-muted)]">
+                          <span className="tabular-time text-[11px] font-medium text-[var(--text-muted)]">
                             +{dayTasks.length - 2}
                           </span>
                         </div>
@@ -461,7 +455,7 @@ export default function CalendarPage() {
                     gridTemplateColumns: `72px repeat(${visibleColumns.length}, minmax(0, 1fr))`,
                   }}
                 >
-                  <div className="p-3 text-[11px] font-medium text-[var(--text-muted)]">
+                  <div className="p-3 text-xs font-medium text-[var(--text-muted)]">
                     Time
                   </div>
                   {visibleColumns.map((colDate) => {
@@ -483,7 +477,7 @@ export default function CalendarPage() {
                           <span
                             className={`tabular-time flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
                               isToday
-                                ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                                ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                                 : "bg-[var(--bg-subtle)] text-[var(--text-primary)]"
                             }`}
                           >
@@ -512,7 +506,7 @@ export default function CalendarPage() {
                                   onDragStart={() => setDraggedTaskId(t.id)}
                                   onClick={() => setDrawerDate(colDate)}
                                   title="Drag onto timeline to assign hours"
-                                  className="cursor-grab truncate rounded-lg px-2 py-0.5 text-[10px] font-medium active:cursor-grabbing"
+                                  className="cursor-grab truncate rounded-lg px-2 py-0.5 text-[11px] font-medium active:cursor-grabbing"
                                   style={{
                                     backgroundColor: c.bg,
                                     color: c.text,
@@ -543,7 +537,7 @@ export default function CalendarPage() {
                       <div
                         key={h}
                         style={{ height: HOUR_HEIGHT }}
-                        className="tabular-time flex items-start justify-end border-b border-[var(--border-hairline)] pr-3 pt-1 text-[11px] font-medium text-[var(--text-muted)]"
+                        className="tabular-time flex items-start justify-end border-b border-[var(--border-hairline)] pr-3 pt-1 text-xs font-medium text-[var(--text-muted)]"
                       >
                         {formatTime(`${String(h).padStart(2, "0")}:00`, profile.time_format)}
                       </div>
@@ -666,7 +660,7 @@ export default function CalendarPage() {
                                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.dot }} />
                               </div>
                               {heightPx >= 44 && (
-                                <p className="tabular-time mt-0.5 flex items-center gap-1 text-[10px] opacity-85">
+                                <p className="tabular-time mt-0.5 flex items-center gap-1 text-[11px] opacity-85">
                                   <Clock className="h-2.5 w-2.5" />
                                   {formatTime(
                                     task.start_time,
@@ -713,7 +707,7 @@ export default function CalendarPage() {
             >
               <div className="flex items-start justify-between border-b border-[var(--border-hairline)] pb-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
+                  <p className="eyebrow text-[var(--accent-primary)]">
                     Day Blueprint
                   </p>
                   <h2 className="font-editorial mt-1 text-3xl text-[var(--text-primary)]">
@@ -739,7 +733,7 @@ export default function CalendarPage() {
                   onClick={() =>
                     openQuickAdd({ scheduled_date: drawerDate })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs"
+                  className="btn-bloom inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
                 >
                   <CalendarPlus className="h-3.5 w-3.5" /> Add to This Date
                 </button>

@@ -121,7 +121,7 @@ export function PwaInstallButton({
         <div className="surface-card space-y-3 p-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+              <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
                 <Smartphone className="h-5 w-5" />
               </span>
               <div>
@@ -146,7 +146,7 @@ export function PwaInstallButton({
               <button
                 type="button"
                 onClick={() => void handleInstallClick()}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+                className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
               >
                 <Download className="h-3.5 w-3.5" />
                 {deferredPrompt ? "Install App" : "How to Install"}
@@ -268,7 +268,7 @@ export function PwaInstallButton({
               <button
                 type="button"
                 onClick={() => setGuideOpen(false)}
-                className="w-full rounded-xl bg-[var(--accent-primary)] py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
+                className="btn-bloom w-full rounded-xl bg-[var(--accent-primary)] py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
               >
                 Got It
               </button>

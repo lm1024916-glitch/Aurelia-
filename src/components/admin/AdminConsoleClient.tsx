@@ -270,7 +270,7 @@ export function AdminConsoleClient() {
       {/* Admin Header */}
       <section className="surface-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-8">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)]">
             <ShieldCheck className="h-3.5 w-3.5" /> Super Admin Control Plane
           </span>
           <h1 className="font-editorial mt-2 text-4xl text-[var(--text-primary)] sm:text-5xl">
@@ -339,7 +339,7 @@ export function AdminConsoleClient() {
               />
             </div>
           </div>
-          <span className="tabular-time text-[11px] text-[var(--text-muted)]">
+          <span className="tabular-time text-xs text-[var(--text-muted)]">
             {proPct}% Pro adoption
           </span>
         </div>
@@ -392,7 +392,7 @@ export function AdminConsoleClient() {
                     onClick={() => setAnnouncementTone(t)}
                     className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
                       announcementTone === t
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                         : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
                     }`}
                   >
@@ -446,7 +446,7 @@ export function AdminConsoleClient() {
                 type="button"
                 disabled={savingSettings}
                 onClick={() => void handleSaveGlobalControls()}
-                className="rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                className="btn-bloom rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
               >
                 {savingSettings ? "Publishing..." : "Publish Branding & Banner"}
               </button>
@@ -574,7 +574,7 @@ export function AdminConsoleClient() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <tr className="border-b border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-muted)]">
                 <th className="py-3 pr-4">Member</th>
                 <th className="py-3 pr-4">Role</th>
                 <th className="py-3 pr-4">Plan</th>
@@ -609,7 +609,7 @@ export function AdminConsoleClient() {
                           <p className="font-semibold text-[var(--text-primary)]">
                             {u.full_name || "Unnamed User"}
                           </p>
-                          <p className="text-[11px] text-[var(--text-secondary)]">
+                          <p className="text-xs text-[var(--text-secondary)]">
                             {u.email}
                           </p>
                         </div>
@@ -625,7 +625,7 @@ export function AdminConsoleClient() {
                             role: e.target.value as UserRole,
                           })
                         }
-                        className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium disabled:opacity-60"
+                        className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-xs font-medium disabled:opacity-60"
                       >
                         <option value="USER">USER</option>
                         <option value="SUPER_ADMIN">SUPER_ADMIN</option>
@@ -641,7 +641,7 @@ export function AdminConsoleClient() {
                             plan: e.target.value as PlanTier,
                           })
                         }
-                        className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-semibold uppercase disabled:opacity-60"
+                        className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-xs font-semibold disabled:opacity-60"
                       >
                         <option value="free">Free</option>
                         <option value="pro">Pro</option>
@@ -650,10 +650,10 @@ export function AdminConsoleClient() {
 
                     <td className="py-3.5 pr-4">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           u.status === "active"
                             ? "bg-[var(--accent-secondary)]/15 text-[var(--accent-secondary)]"
-                            : "bg-[#C44F44]/15 text-[#C44F44]"
+                            : "bg-[var(--danger)]/15 text-[var(--danger)]"
                         }`}
                       >
                         {u.status === "active" ? "Active" : "Suspended"}
@@ -687,9 +687,9 @@ export function AdminConsoleClient() {
                                       : "active",
                                 })
                               }
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                                 u.status === "active"
-                                  ? "border-[#C44F44]/30 text-[#C44F44] hover:bg-[#C44F44]/10"
+                                  ? "border-[var(--danger)]/30 text-[var(--danger)] hover:bg-[var(--danger)]/10"
                                   : "border-[var(--accent-secondary)]/30 text-[var(--accent-secondary)] hover:bg-[var(--accent-secondary)]/10"
                               }`}
                             >
@@ -708,7 +708,7 @@ export function AdminConsoleClient() {
                               type="button"
                               disabled={busy}
                               onClick={() => setDeleteTarget(u)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)] transition hover:border-[#C44F44]/40 hover:text-[#C44F44]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] transition hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
                             >
                               <Trash2 className="h-3 w-3" /> Delete
                             </button>
@@ -745,7 +745,7 @@ export function AdminConsoleClient() {
                 <button
                   type="button"
                   onClick={() => void handleDeleteWaitlist(entry.id)}
-                  className="text-[var(--text-muted)] hover:text-[#C44F44]"
+                  className="text-[var(--text-muted)] hover:text-[var(--danger)]"
                 >
                   Remove
                 </button>
@@ -772,7 +772,7 @@ export function AdminConsoleClient() {
               onClick={(e) => e.stopPropagation()}
               className="surface-card w-full max-w-md space-y-4 p-6"
             >
-              <div className="flex items-center gap-3 text-[#C44F44]">
+              <div className="flex items-center gap-3 text-[var(--danger)]">
                 <ShieldAlert className="h-6 w-6" />
                 <h3 className="font-editorial text-2xl text-[var(--text-primary)]">
                   Permanently Delete Account
@@ -798,7 +798,7 @@ export function AdminConsoleClient() {
                   type="button"
                   disabled={busyUserId === deleteTarget.id}
                   onClick={() => void handleConfirmDelete()}
-                  className="rounded-xl bg-[#C44F44] px-4 py-2 text-xs font-semibold text-white"
+                  className="rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-semibold text-white"
                 >
                   {busyUserId === deleteTarget.id
                     ? "Removing..."
@@ -835,7 +835,7 @@ function MetricCard({
       <p className="tabular-time font-editorial my-1.5 text-4xl text-[var(--text-primary)]">
         {value}
       </p>
-      <span className="text-[11px] text-[var(--text-muted)]">{sub}</span>
+      <span className="text-xs text-[var(--text-muted)]">{sub}</span>
     </div>
   );
 }

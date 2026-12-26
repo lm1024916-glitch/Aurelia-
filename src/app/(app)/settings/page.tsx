@@ -23,6 +23,8 @@ import {
   VolumeX,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { ThemeGrid } from "@/components/layout/ThemeSwitcher";
+import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
 import { PlanStatusCard } from "@/components/wellbeing/PlanStatusCard";
@@ -33,8 +35,6 @@ import {
   REMINDER_SONG_DURATION_SEC,
   REMINDER_SONG_OPTIONS,
 } from "@/lib/reminderMelody";
-import { canUseTheme } from "@/lib/plans";
-import { THEME_PRESETS } from "@/lib/themes";
 import {
   resolveReminderSongId,
   type ReminderSongId,
@@ -47,8 +47,6 @@ export default function SettingsPage() {
     settings,
     isPro,
     isSuperAdmin,
-    theme,
-    setTheme,
     tasks,
     boundaries,
     goals,
@@ -207,20 +205,18 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
-          Preferences & Identity
-        </p>
-        <h1 className="font-editorial mt-1 text-4xl text-[var(--text-primary)] sm:text-5xl">
-          Workspace <span className="italic">Settings</span>
-        </h1>
-      </div>
+      <SceneHeader
+        label="Settings"
+        title="Make yourself at home"
+        description="Your profile, sounds, theme and plan."
+        prop="cottage"
+      />
 
       {/* Profile & Preferences */}
       <form onSubmit={handleSaveProfile} className="surface-card space-y-6 p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+            <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
               <User className="h-5 w-5" />
             </span>
             <div>
@@ -233,7 +229,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
             <Crown className="h-3.5 w-3.5" />{" "}
             {isPro ? "Aurelia Pro" : "Essential (Free)"}
           </span>
@@ -263,7 +259,7 @@ export default function SettingsPage() {
                   onClick={() => setTimeFormat(fmt)}
                   className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
                     timeFormat === fmt
-                      ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                      ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                       : "text-[var(--text-secondary)]"
                   }`}
                 >
@@ -336,7 +332,7 @@ export default function SettingsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-60"
+              className="btn-bloom rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
             >
               {saving ? "Saving..." : "Save Preferences"}
             </button>
@@ -347,7 +343,7 @@ export default function SettingsPage() {
       <section id="reminder-song" className="surface-card space-y-5 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+            <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
               <Music2 className="h-5 w-5" />
             </span>
             <div>
@@ -393,7 +389,7 @@ export default function SettingsPage() {
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                 activeReminderSong === "off"
                   ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
-                  : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[#C44F44]/40 hover:text-[#C44F44]"
+                  : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
               }`}
             >
               {activeReminderSong === "off" ? (
@@ -436,7 +432,7 @@ export default function SettingsPage() {
                       <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
                         {opt.label}
                       </span>
-                      <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                      <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                         {opt.badge}
                       </span>
                     </div>
@@ -505,7 +501,7 @@ export default function SettingsPage() {
                   ? `Custom Song: ${reminderPlayback.customSongName}`
                   : "Use Your Own Song"}
               </p>
-              <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                 Personal
               </span>
             </div>
@@ -532,7 +528,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => customSongInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+              className="btn-bloom inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               <Upload className="h-3.5 w-3.5" />
               {reminderPlayback.customSongName ? "Change Audio" : "Choose Song"}
@@ -581,7 +577,7 @@ export default function SettingsPage() {
                   onClick={() => void clearCustomReminderSong()}
                   title="Remove custom song"
                   aria-label="Remove custom song"
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-[var(--text-muted)] hover:text-[#C44F44]"
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-[var(--text-muted)] hover:text-[var(--danger)]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -600,66 +596,15 @@ export default function SettingsPage() {
           <Palette className="h-5 w-5 text-[var(--accent-primary)]" />
           <div>
             <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-              Aesthetic Atmosphere
+              The view from your window
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Choose the light, tone, and tactile contrast of your workspace.
+              Pick the garden your days grow in.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {THEME_PRESETS.map((preset) => {
-            const active = theme === preset.id;
-            const check = canUseTheme(preset.id, profile, settings, isSuperAdmin);
-            const locked = !check.allowed;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-disabled={locked}
-                onClick={() => void setTheme(preset.id)}
-                className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
-                  active
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:bg-[var(--bg-hover)]"
-                } ${locked ? "cursor-not-allowed opacity-55" : ""}`}
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="flex -space-x-1.5">
-                    {preset.swatches.map((hex, i) => (
-                      <span
-                        key={i}
-                        className="h-6 w-6 rounded-full border border-black/15 shadow-xs"
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-[var(--text-primary)]">
-                        {preset.name}
-                      </p>
-                      {preset.isPro && (
-                        <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
-                          Pro
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      {preset.tagline}
-                    </p>
-                  </div>
-                </div>
-                {locked ? (
-                  <Lock className="h-4 w-4 text-[var(--text-muted)]" />
-                ) : active ? (
-                  <Check className="h-4 w-4 text-[var(--accent-primary)]" />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <ThemeGrid large />
       </section>
 
       {/* Data Export */}
@@ -669,7 +614,7 @@ export default function SettingsPage() {
             <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
               Data Ownership & Export
             </h2>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
               {!isPro && <Lock className="h-2.5 w-2.5" />}
               Pro
             </span>
@@ -754,7 +699,7 @@ export default function SettingsPage() {
                   setDeleteConfirmText("");
                   setDeleteModalOpen(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#C44F44]/30 px-4 py-2 text-xs font-semibold text-[#C44F44] transition hover:bg-[#C44F44]/10"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--danger)]/30 px-4 py-2 text-xs font-semibold text-[var(--danger)] transition hover:bg-[var(--danger)]/10"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete Account
               </button>
@@ -802,7 +747,7 @@ export default function SettingsPage() {
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder="DELETE"
-                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[#C44F44] focus:outline-none"
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--danger)] focus:outline-none"
               />
             </label>
             <div className="flex justify-end gap-2 pt-1">
@@ -844,7 +789,7 @@ export default function SettingsPage() {
                     setDeletingAccount(false);
                   }
                 }}
-                className="rounded-xl bg-[#C44F44] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45"
+                className="rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45"
               >
                 {deletingAccount ? "Deleting..." : "Confirm Deletion"}
               </button>

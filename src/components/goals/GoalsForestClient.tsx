@@ -16,7 +16,9 @@ import {
   Trash2,
   Trees,
 } from "lucide-react";
+import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { LivingScene } from "@/components/scenery/LivingScene";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { addDays, formatShortDate } from "@/lib/date";
 import { useHydratedToday } from "@/lib/useHydratedDate";
@@ -228,7 +230,7 @@ export function GoalsForestClient() {
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                       step.is_done
-                        ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                        ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
                         : "border-[var(--border-strong)] group-hover:border-[var(--accent-primary)]"
                     }`}
                   >
@@ -248,7 +250,7 @@ export function GoalsForestClient() {
                       {step.title}
                     </p>
                     {step.due_date && (
-                      <p className="tabular-time text-[11px] text-[var(--text-muted)]">
+                      <p className="tabular-time text-xs text-[var(--text-muted)]">
                         Target {formatShortDate(step.due_date)}
                       </p>
                     )}
@@ -269,7 +271,7 @@ export function GoalsForestClient() {
                         })
                       }
                       title="Schedule this step onto Today's Focus"
-                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
                     >
                       <CalendarPlus className="h-3 w-3 text-[var(--accent-primary)]" />
                       <span className="hidden sm:inline">Today</span>
@@ -279,7 +281,7 @@ export function GoalsForestClient() {
                     type="button"
                     onClick={() => void deleteGoalStep(step.id)}
                     aria-label="Remove step"
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[#C44F44]"
+                    className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--danger)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -323,51 +325,34 @@ export function GoalsForestClient() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <section className="surface-card p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-secondary)]">
-              2027 Horizons &amp; Daily Rituals
-            </p>
-            <h1 className="font-editorial mt-1 text-4xl text-[var(--text-primary)] sm:text-5xl">
-              Goals, Habits &amp; <span className="italic">Forest</span>
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">
-              Pick one big goal for 2027, break it into quiet actionable steps,
-              tend your daily habits, and watch your Forest grow with every
-              consistent day.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 px-4 py-2.5 text-center">
-              <p className="tabular-time text-2xl font-bold text-[var(--accent-secondary)]">
-                {forest.treesGrown}
-              </p>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                Trees Grown
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 px-4 py-2.5 text-center">
-              <p className="tabular-time flex items-center justify-center gap-1 text-2xl font-bold text-[var(--accent-primary)]">
-                <Flame className="h-4 w-4" />
-                {forest.activeStreak}d
-              </p>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                Forest Streak
-              </p>
-            </div>
+      <SceneHeader
+        label="Goals & forest"
+        title="One big goal, small daily steps"
+        description="Pick your goal for 2027, break it into steps, and watch your forest grow with every steady day."
+        prop="flag"
+      >
+        <p className="flex items-center gap-2.5 text-sm font-semibold text-[var(--text-primary)]">
+          <span className="tabular-time font-editorial text-3xl leading-none text-[var(--accent-secondary)]">
+            {forest.treesGrown}
+          </span>
+          trees grown
+        </p>
+        <p className="flex items-center gap-2.5 text-sm font-semibold text-[var(--text-primary)]">
+          <span className="tabular-time font-editorial flex items-center gap-1 text-3xl leading-none text-[var(--accent-primary)]">
+            <Flame className="h-6 w-6" />
+            {forest.activeStreak}
+          </span>
+          day streak
+        </p>
             <button
               type="button"
               onClick={() => setGoalFormOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-3 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-sm transition hover:opacity-95"
+              className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-5 py-3 text-sm sm:ml-auto font-semibold text-[var(--accent-primary-ink)]"
             >
               <Plus className="h-4 w-4" />
-              {goalFormOpen ? "Close Goal Form" : "New 2027 Goal"}
+              {goalFormOpen ? "Close goal form" : "New 2027 goal"}
             </button>
-          </div>
-        </div>
-      </section>
+      </SceneHeader>
 
       {/* New Goal Composer */}
       <AnimatePresence>
@@ -471,7 +456,7 @@ export function GoalsForestClient() {
                           onClick={() => setGoalCategory(cat)}
                           className={`rounded-full px-3 py-1 text-xs font-medium transition ${
                             goalCategory === cat
-                              ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                              ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                               : "border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)]"
                           }`}
                         >
@@ -525,7 +510,7 @@ export function GoalsForestClient() {
                 <button
                   type="submit"
                   disabled={savingGoal}
-                  className="rounded-xl bg-[var(--accent-primary)] px-5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                  className="btn-bloom rounded-xl bg-[var(--accent-primary)] px-5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
                 >
                   {savingGoal ? "Saving..." : "Save 2027 Goal"}
                 </button>
@@ -538,7 +523,7 @@ export function GoalsForestClient() {
       {/* SECTION 1: North Star 2027 Goal + Steps */}
       <section className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+          <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
             <Compass className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             2027 North Star Goal
           </h2>
@@ -549,7 +534,7 @@ export function GoalsForestClient() {
 
         {!primaryGoal ? (
           <div className="surface-card flex flex-col items-center justify-center px-6 py-12 text-center">
-            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+            <span className="petal-badge mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
               <Target className="h-5 w-5" />
             </span>
             <h3 className="font-editorial text-3xl text-[var(--text-primary)]">
@@ -562,7 +547,7 @@ export function GoalsForestClient() {
             <button
               type="button"
               onClick={() => setGoalFormOpen(true)}
-              className="mt-5 inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
+              className="btn-bloom mt-5 inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               <Plus className="h-4 w-4" /> Set My 2027 Goal
             </button>
@@ -572,10 +557,10 @@ export function GoalsForestClient() {
             <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
                     <Star className="h-3 w-3" /> {primaryGoal.target_year} North Star
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                     <span
                       className="h-2 w-2 rounded-full"
                       style={{
@@ -627,7 +612,7 @@ export function GoalsForestClient() {
                   type="button"
                   onClick={() => void deleteGoal(primaryGoal.id)}
                   aria-label="Delete goal"
-                  className="rounded-xl p-2 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[#C44F44]"
+                  className="rounded-xl p-2 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--danger)]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -644,7 +629,7 @@ export function GoalsForestClient() {
               <div key={goal.id} className="surface-card space-y-4 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                    <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
                       <span className="tabular-time font-semibold">
                         {goal.target_year}
                       </span>
@@ -659,7 +644,7 @@ export function GoalsForestClient() {
                     <button
                       type="button"
                       onClick={() => void setPrimaryGoal(goal.id)}
-                      className="rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                      className="rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
                     >
                       Make North Star
                     </button>
@@ -667,7 +652,7 @@ export function GoalsForestClient() {
                       type="button"
                       onClick={() => void deleteGoal(goal.id)}
                       aria-label="Delete goal"
-                      className="rounded-lg p-1.5 text-[var(--text-muted)] hover:text-[#C44F44]"
+                      className="rounded-lg p-1.5 text-[var(--text-muted)] hover:text-[var(--danger)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -683,7 +668,7 @@ export function GoalsForestClient() {
       {/* SECTION 2: Daily Habit Tracking Dashboard */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+          <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
             <Repeat className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
             Daily Habit Tracking
           </h2>
@@ -725,7 +710,7 @@ export function GoalsForestClient() {
             <button
               type="submit"
               disabled={savingHabit}
-              className="inline-flex items-center justify-center gap-1 rounded-xl bg-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95 disabled:opacity-60 sm:col-span-2"
+              className="inline-flex items-center justify-center gap-1 rounded-xl bg-[var(--accent-secondary)] px-4 py-2 text-xs font-semibold text-[var(--accent-secondary-ink)] transition hover:opacity-95 disabled:opacity-60 sm:col-span-2"
             >
               <Plus className="h-3.5 w-3.5" /> Add Habit
             </button>
@@ -784,7 +769,7 @@ export function GoalsForestClient() {
                         onClick={() => void toggleHabitDate(habit, todayKey)}
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
                           doneToday
-                            ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                            ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
                             : "border-[var(--border-strong)] hover:border-[var(--accent-secondary)]"
                         }`}
                         aria-label={`Toggle ${habit.title} for today`}
@@ -804,7 +789,7 @@ export function GoalsForestClient() {
                             {habit.title}
                           </span>
                           {streak > 0 && (
-                            <span className="tabular-time inline-flex items-center gap-0.5 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+                            <span className="tabular-time inline-flex items-center gap-0.5 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
                               <Flame className="h-3 w-3" /> {streak}d
                             </span>
                           )}
@@ -837,9 +822,9 @@ export function GoalsForestClient() {
                               type="button"
                               onClick={() => void toggleHabitDate(habit, dayKey)}
                               title={`${dayKey} — click to toggle`}
-                              className={`flex h-7 w-7 flex-col items-center justify-center rounded-lg border text-[10px] font-semibold transition ${
+                              className={`flex h-7 w-7 flex-col items-center justify-center rounded-lg border text-[11px] font-semibold transition ${
                                 kept
-                                  ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                                  ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
                                   : isToday
                                   ? "border-[var(--accent-primary)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"
                                   : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 text-[var(--text-muted)] hover:border-[var(--border-strong)]"
@@ -855,7 +840,7 @@ export function GoalsForestClient() {
                         type="button"
                         onClick={() => void deleteHabit(habit.id)}
                         aria-label={`Delete ${habit.title}`}
-                        className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[#C44F44]"
+                        className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--danger)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -871,9 +856,9 @@ export function GoalsForestClient() {
       {/* SECTION 3: Motivation Layer — Calm Forest */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+          <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
             <Trees className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
-            The Forest · Quiet Consistency Rewards
+            Your forest
           </h2>
           <span className="text-xs text-[var(--text-muted)]">
             Every completed task, habit, step &amp; boundary grows your grove
@@ -882,15 +867,16 @@ export function GoalsForestClient() {
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Today's Living Tree Card */}
-          <div className="surface-card flex flex-col items-center justify-between p-6 text-center lg:col-span-5">
+          <div className="surface-card relative isolate flex min-h-[460px] flex-col items-center justify-between overflow-hidden p-6 text-center lg:col-span-5">
+            <LivingScene className="-z-10" height="13.5rem" />
             <div className="space-y-1">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-secondary)]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-secondary)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--accent-secondary)]">
                 <Sparkles className="h-3 w-3" /> Today&apos;s Tree
               </span>
               <h3 className="font-editorial text-3xl text-[var(--text-primary)]">
                 {forest.stageLabel}
               </h3>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
                 {forest.nextStageHint}
               </p>
             </div>
@@ -900,33 +886,33 @@ export function GoalsForestClient() {
               initial={{ scale: 0.9, opacity: 0.5 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", stiffness: 220, damping: 20 }}
-              className="my-3 flex items-center justify-center rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4"
+              className="mt-auto flex items-center justify-center pb-3"
             >
               <ForestTreeArtwork
                 stage={forest.todaySummary.stage}
                 species={forest.todaySummary.species}
-                size={136}
+                size={220}
               />
             </motion.div>
 
             <div className="grid w-full grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-[var(--bg-subtle)]/65 px-2 py-2">
+              <div className="rounded-2xl bg-[var(--bg-surface)] px-2 py-2.5">
                 <p className="tabular-time text-sm font-bold text-[var(--text-primary)]">
                   {forest.todaySummary.points}
                 </p>
-                <p className="text-[10px] text-[var(--text-muted)]">Today pts</p>
+                <p className="text-[11px] text-[var(--text-muted)]">Today pts</p>
               </div>
-              <div className="rounded-xl bg-[var(--bg-subtle)]/65 px-2 py-2">
+              <div className="rounded-2xl bg-[var(--bg-surface)] px-2 py-2.5">
                 <p className="tabular-time text-sm font-bold text-[var(--text-primary)]">
                   {forest.bestStreak}d
                 </p>
-                <p className="text-[10px] text-[var(--text-muted)]">Best streak</p>
+                <p className="text-[11px] text-[var(--text-muted)]">Best streak</p>
               </div>
-              <div className="rounded-xl bg-[var(--bg-subtle)]/65 px-2 py-2">
+              <div className="rounded-2xl bg-[var(--bg-surface)] px-2 py-2.5">
                 <p className="tabular-time text-sm font-bold text-[var(--text-primary)]">
                   {forest.totalPoints}
                 </p>
-                <p className="text-[10px] text-[var(--text-muted)]">Lifetime pts</p>
+                <p className="text-[11px] text-[var(--text-muted)]">Lifetime pts</p>
               </div>
             </div>
           </div>
@@ -936,13 +922,13 @@ export function GoalsForestClient() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-editorial text-2xl text-[var(--text-primary)]">
-                  35-Day Woodland Grove
+                  The last 35 days
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)]">
                   Click any day to inspect what grew that tree.
                 </p>
               </div>
-              <span className="text-[11px] font-medium text-[var(--text-muted)]">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
                 +1 task · +2 habit · +2 step · +1 boundary
               </span>
             </div>
@@ -968,9 +954,9 @@ export function GoalsForestClient() {
                     <ForestTreeArtwork
                       stage={day.stage}
                       species={day.species}
-                      size={38}
+                      size={46}
                     />
-                    <span className="tabular-time text-[9px] font-medium text-[var(--text-muted)]">
+                    <span className="tabular-time text-[11px] font-medium text-[var(--text-muted)]">
                       {day.date.slice(8)}
                     </span>
                   </button>

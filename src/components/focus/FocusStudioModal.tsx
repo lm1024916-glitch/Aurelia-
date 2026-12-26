@@ -17,6 +17,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { LivingScene } from "@/components/scenery/LivingScene";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { getDurationMinutes } from "@/lib/date";
@@ -256,7 +257,7 @@ export function FocusStudioModal() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1c1030]/65 p-3 sm:p-4"
           onClick={closeFocusStudio}
         >
           <motion.div
@@ -267,16 +268,13 @@ export function FocusStudioModal() {
             onClick={(e) => e.stopPropagation()}
             className="surface-card relative max-h-[92dvh] w-full max-w-3xl overflow-y-auto p-6 sm:p-8"
           >
-            {/* Ambient background aura inside Focus Studio */}
-            <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-[var(--accent-primary)]/12 blur-3xl" />
-
             <div className="relative flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
-                  <Sparkles className="h-3 w-3" /> Ambient Focus Studio
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)]">
+                  <Headphones className="h-3.5 w-3.5" /> Focus Studio
                 </span>
                 <h2 className="font-editorial mt-2 text-3xl text-[var(--text-primary)] sm:text-4xl">
-                  {liveTask ? liveTask.title : "Deep Intentional Focus"}
+                  {liveTask ? liveTask.title : "One thing at a time"}
                 </h2>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   {liveTask
@@ -292,7 +290,7 @@ export function FocusStudioModal() {
                 type="button"
                 onClick={closeFocusStudio}
                 aria-label="Exit Focus Studio"
-                className="rounded-xl p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -300,8 +298,18 @@ export function FocusStudioModal() {
 
             <div className="relative mt-6 grid grid-cols-1 gap-6 md:grid-cols-12">
               {/* Orbital Timer Column */}
-              <div className="flex flex-col items-center justify-center rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 p-6 md:col-span-6">
-                <div className="relative flex h-56 w-56 items-center justify-center">
+              <div className="relative isolate flex flex-col items-center justify-center overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-6">
+                {/* The sun climbs as the session runs */}
+                <div className="absolute inset-x-0 top-0 -z-10 h-[280px]">
+                  <LivingScene
+                    simple
+                    height="10rem"
+                    orbX={775}
+                    rise={1 - secondsLeft / Math.max(1, durationMinutes * 60)}
+                    bloom={0.4 + 0.6 * (1 - secondsLeft / Math.max(1, durationMinutes * 60))}
+                  />
+                </div>
+                <div className="relative flex h-56 w-56 items-center justify-center rounded-full bg-[var(--bg-surface)]">
                   <svg className="h-56 w-56 -rotate-90" viewBox="0 0 220 220">
                     <circle
                       cx="110"
@@ -329,18 +337,18 @@ export function FocusStudioModal() {
                     <span className="tabular-time font-editorial text-[44px] leading-none tracking-tight text-[var(--text-primary)] sm:text-5xl">
                       {minsDisplay}:{secsDisplay}
                     </span>
-                    <span className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                    <span className="mt-1 text-xs font-medium text-[var(--text-muted)]">
                       {running ? "In Flow" : "Ready"}
                     </span>
                   </div>
                 </div>
 
                 {/* Timer Controls */}
-                <div className="mt-4 flex items-center gap-3">
+                <div className="mt-14 flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => void handleTogglePlay()}
-                    className="accent-glow-ring inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
+                    className="btn-bloom inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)]"
                   >
                     {running ? (
                       <>
@@ -413,13 +421,13 @@ export function FocusStudioModal() {
                         onBlur={handleApplyCustomMinutes}
                         className="tabular-time w-12 bg-transparent text-center text-xs font-semibold text-[var(--text-primary)] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       />
-                      <span className="text-[11px] text-[var(--text-muted)]">
+                      <span className="text-xs text-[var(--text-muted)]">
                         min
                       </span>
                       <button
                         type="submit"
                         aria-label="Set custom duration"
-                        className="ml-0.5 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+                        className="ml-0.5 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)]"
                       >
                         Set
                       </button>
@@ -446,9 +454,9 @@ export function FocusStudioModal() {
                       value={durationMinutes}
                       aria-label="Adjust focus timer duration in minutes"
                       onChange={(e) => handleSelectDuration(Number(e.target.value))}
-                      className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--bg-subtle)] accent-[var(--accent)]"
+                      className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--bg-subtle)] accent-[var(--accent-primary)]"
                     />
-                    <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                       <span>{MIN_FOCUS_MINUTES}m</span>
                       <span className="tabular-time font-medium text-[var(--text-secondary)]">
                         Custom: {durationMinutes} min
@@ -464,7 +472,7 @@ export function FocusStudioModal() {
                 {/* Ambient Soundscapes */}
                 <div className="space-y-3 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                       <Headphones className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                       Ambient Soundscape
                     </span>
@@ -496,7 +504,7 @@ export function FocusStudioModal() {
                           }`}
                         >
                           <p className="text-xs font-semibold">{opt.label}</p>
-                          <p className="truncate text-[10px] text-[var(--text-muted)]">
+                          <p className="truncate text-[11px] text-[var(--text-muted)]">
                             {opt.tagline}
                           </p>
                         </button>
@@ -529,7 +537,7 @@ export function FocusStudioModal() {
                       }
                       className="w-full accent-[var(--accent-primary)]"
                     />
-                    <span className="tabular-time w-9 shrink-0 text-right text-[11px] font-semibold text-[var(--text-secondary)]">
+                    <span className="tabular-time w-9 shrink-0 text-right text-xs font-semibold text-[var(--text-secondary)]">
                       {Math.round(volume * 100)}%
                     </span>
                   </div>
@@ -538,7 +546,7 @@ export function FocusStudioModal() {
                 {/* Live Subtasks or Forest Growth Preview */}
                 {liveTask && liveTask.checklist.length > 0 ? (
                   <div className="space-y-2 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                    <p className="text-xs font-semibold text-[var(--text-secondary)]">
                       Block Checklist
                     </p>
                     <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
@@ -552,7 +560,7 @@ export function FocusStudioModal() {
                           <span
                             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                               item.done
-                                ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                                ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
                                 : "border-[var(--border-strong)]"
                             }`}
                           >
@@ -580,7 +588,7 @@ export function FocusStudioModal() {
                       <p className="font-editorial mt-0.5 text-2xl text-[var(--text-primary)]">
                         {forest.stageLabel}
                       </p>
-                      <p className="text-[11px] text-[var(--text-muted)]">
+                      <p className="text-xs text-[var(--text-muted)]">
                         {forest.nextStageHint}
                       </p>
                     </div>
@@ -596,7 +604,7 @@ export function FocusStudioModal() {
                   <button
                     type="button"
                     onClick={() => void handleCompleteTask()}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-secondary)] px-4 py-3 text-xs font-semibold text-white shadow-sm transition hover:opacity-95"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-secondary)] px-4 py-3 text-xs font-semibold text-[var(--accent-secondary-ink)] shadow-sm transition hover:opacity-95"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     {liveTask.status === "completed"

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, Lock, Palette, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Lock, Palette } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getTodayKey, resolveNextEndTime, timeToMinutes } from "@/lib/date";
 import {
@@ -12,6 +12,8 @@ import {
   resolveAllowedTheme,
 } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
+import { BrandMark } from "@/components/scenery/BrandMark";
+import { LivingScene } from "@/components/scenery/LivingScene";
 import type { AppSettings, ThemeId, UserProfile } from "@/types/aurelia";
 
 export function OnboardingClient({
@@ -101,7 +103,11 @@ export function OnboardingClient({
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center px-4 py-10">
+    <div
+      data-theme={selectedTheme}
+      className="relative isolate flex min-h-dvh items-center justify-center px-4 pb-32 pt-8"
+    >
+      <LivingScene className="-z-10" height="clamp(14rem, 34vw, 26rem)" prop="cottage" />
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -109,9 +115,7 @@ export function OnboardingClient({
       >
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <BrandMark size={38} />
             <span className="font-editorial text-2xl text-[var(--text-primary)]">
               {settings.app_title}
             </span>
@@ -126,11 +130,11 @@ export function OnboardingClient({
           <div className="space-y-6">
             <div>
               <h1 className="font-editorial text-4xl text-[var(--text-primary)]">
-                Choose your <span className="italic">atmosphere</span>
+                Pick the view from your window
               </h1>
               <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                Pick the aesthetic preset that feels calmest to work in. You can
-                switch anytime.
+                This is the garden your days will grow in. You can move
+                anytime.
               </p>
             </div>
 
@@ -156,43 +160,38 @@ export function OnboardingClient({
                       setProNotice(null);
                       setSelectedTheme(preset.id);
                     }}
-                    className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
+                    aria-pressed={active}
+                    className={`surface-interactive overflow-hidden rounded-[24px] border-[3px] bg-[var(--bg-surface)] text-left active:scale-[0.98] ${
                       active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:bg-[var(--bg-hover)]"
-                    } ${locked ? "cursor-not-allowed opacity-55" : ""}`}
+                        ? "border-[var(--accent-primary)]"
+                        : "border-[var(--bg-subtle)]"
+                    } ${locked ? "cursor-not-allowed" : ""}`}
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="flex -space-x-1.5">
-                        {preset.swatches.map((hex, i) => (
-                          <span
-                            key={i}
-                            className="h-5 w-5 rounded-full border border-black/15"
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
-                      </span>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-semibold text-[var(--text-primary)]">
-                            {preset.name}
-                          </p>
-                          {preset.isPro && (
-                            <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
-                              Pro
-                            </span>
+                    <span data-theme={preset.id} className="relative block h-28">
+                      <LivingScene simple height="7rem" />
+                      {(locked || active) && (
+                        <span className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--accent-primary)]">
+                          {locked ? (
+                            <Lock className="h-4 w-4" />
+                          ) : (
+                            <Check className="h-4 w-4 stroke-[3]" />
                           )}
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          {preset.tagline}
-                        </p>
-                      </div>
-                    </div>
-                    {locked ? (
-                      <Lock className="h-4 w-4 text-[var(--text-muted)]" />
-                    ) : active ? (
-                      <Check className="h-4 w-4 text-[var(--accent-primary)]" />
-                    ) : null}
+                        </span>
+                      )}
+                    </span>
+                    <span className="block px-4 py-3">
+                      <span className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+                        {preset.name}
+                        {preset.isPro && (
+                          <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs text-[var(--accent-primary)]">
+                            Pro
+                          </span>
+                        )}
+                      </span>
+                      <span className="block text-sm text-[var(--text-secondary)]">
+                        {preset.tagline}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
@@ -213,7 +212,7 @@ export function OnboardingClient({
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs"
+                className="btn-bloom inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-[var(--accent-primary-ink)]"
               >
                 <Palette className="h-4 w-4" /> Continue
                 <ArrowRight className="h-4 w-4" />
@@ -224,7 +223,7 @@ export function OnboardingClient({
           <form onSubmit={handleFinish} className="space-y-6">
             <div>
               <h1 className="font-editorial text-4xl text-[var(--text-primary)]">
-                Set today&apos;s <span className="italic">first rhythm</span>
+                Plant your first task
               </h1>
               <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
                 Add one intentional task for today and one boundary to protect
@@ -320,7 +319,7 @@ export function OnboardingClient({
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] shadow-xs disabled:opacity-60"
+                className="btn-bloom inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
               >
                 {saving ? "Entering Workspace..." : `Enter ${settings.app_title}`}
                 <ArrowRight className="h-4 w-4" />

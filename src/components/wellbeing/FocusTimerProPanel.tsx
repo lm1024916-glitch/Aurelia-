@@ -191,7 +191,7 @@ export function FocusTimerProPanel() {
     <section className="surface-card space-y-5 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+          <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
             <Timer className="h-5 w-5" />
           </span>
           <div>
@@ -199,7 +199,7 @@ export function FocusTimerProPanel() {
               <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
                 Focus Timer &amp; Strict Mode
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                 {!hasProAccess && <Lock className="h-2.5 w-2.5" />} Pro
               </span>
             </div>
@@ -211,7 +211,7 @@ export function FocusTimerProPanel() {
         </div>
 
         {isStrictLocked && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C44F44]/40 bg-[#C44F44]/10 px-3 py-1 text-xs font-semibold text-[#C44F44]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-1 text-xs font-semibold text-[var(--danger)]">
             <Lock className="h-3.5 w-3.5" /> Strict Lock Active ·{" "}
             {strictLock?.bypassAttempts ?? 0} attempts resisted
           </span>
@@ -235,7 +235,7 @@ export function FocusTimerProPanel() {
                 cx="90"
                 cy="90"
                 r="78"
-                stroke={isStrictLocked ? "#C44F44" : "var(--accent-primary)"}
+                stroke={isStrictLocked ? "var(--danger)" : "var(--accent-primary)"}
                 strokeWidth="7"
                 strokeLinecap="round"
                 fill="none"
@@ -248,7 +248,7 @@ export function FocusTimerProPanel() {
               <span className="tabular-time font-editorial text-4xl text-[var(--text-primary)]">
                 {minsText}:{secsText}
               </span>
-              <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <span className="mt-1 text-[11px] font-semibold text-[var(--text-muted)]">
                 {inBreak
                   ? "Rest Break"
                   : isStrictLocked
@@ -267,7 +267,7 @@ export function FocusTimerProPanel() {
               className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-semibold shadow-xs transition ${
                 isStrictLocked && isRunning
                   ? "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
-                  : "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-95"
+                  : "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-95"
               }`}
             >
               {!hasProAccess ? (
@@ -407,13 +407,13 @@ export function FocusTimerProPanel() {
           <div
             className={`flex items-start justify-between gap-3 rounded-2xl border p-4 transition ${
               strictEnabled
-                ? "border-[#C44F44]/40 bg-[#C44F44]/8"
+                ? "border-[var(--danger)]/40 bg-[var(--danger)]/8"
                 : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40"
             }`}
           >
             <div className="flex items-start gap-2.5">
               {strictEnabled ? (
-                <ShieldAlert className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#C44F44]" />
+                <ShieldAlert className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[var(--danger)]" />
               ) : (
                 <Flame className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[var(--accent-primary)]" />
               )}
@@ -422,7 +422,7 @@ export function FocusTimerProPanel() {
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
                     Strict Mode Lock
                   </p>
-                  <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+                  <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                     Pro
                   </span>
                 </div>
@@ -449,7 +449,7 @@ export function FocusTimerProPanel() {
               }}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                 strictEnabled
-                  ? "bg-[#C44F44] text-white"
+                  ? "bg-[var(--danger)] text-white"
                   : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               }`}
             >
