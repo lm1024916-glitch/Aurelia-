@@ -14,6 +14,8 @@ const PROTECTED_PREFIXES = [
   "/wellbeing",
   "/settings",
   "/onboarding",
+  "/age-check",
+  "/support",
   "/admin",
 ];
 

@@ -1,0 +1,45 @@
+export const OCCUPATIONS = [
+  "School student",
+  "College or university student",
+  "Working full time",
+  "Working part time",
+  "Freelancer or creator",
+  "Running a business",
+  "Preparing for an exam",
+  "Looking for work",
+  "At home or caring for family",
+  "Something else",
+] as const;
+
+export const STUDY_AREAS = [
+  "Not studying right now",
+  "School subjects",
+  "Science or maths",
+  "Engineering or technology",
+  "Medicine or health",
+  "Business or commerce",
+  "Arts, design or humanities",
+  "Law",
+  "Languages",
+  "Competitive exams",
+  "Something else",
+] as const;
+
+export const HEARD_FROM = [
+  "Instagram",
+  "YouTube",
+  "WhatsApp",
+  "Facebook",
+  "TikTok",
+  "Snapchat",
+  "Telegram",
+  "X (Twitter)",
+  "LinkedIn",
+  "Reddit",
+  "Google search",
+  "App store",
+  "An AI assistant",
+  "A friend or family",
+  "School or work",
+  "Somewhere else",
+] as const;

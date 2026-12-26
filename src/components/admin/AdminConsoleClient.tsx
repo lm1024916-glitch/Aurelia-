@@ -19,6 +19,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { AdminSupportPanel, SignupAnswers } from "@/components/admin/AdminSupportPanel";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { THEME_PRESETS } from "@/lib/themes";
 import type {
@@ -134,7 +135,12 @@ export function AdminConsoleClient() {
 
   const handleUserMutation = async (
     userId: string,
-    payload: { status?: UserStatus; plan?: PlanTier; role?: UserRole }
+    payload: {
+      status?: UserStatus;
+      plan?: PlanTier;
+      role?: UserRole;
+      reset_age?: true;
+    }
   ) => {
     setBusyUserId(userId);
     try {
@@ -345,6 +351,8 @@ export function AdminConsoleClient() {
         </div>
       </section>
 
+      <AdminSupportPanel />
+
       {/* God Mode Controls: Announcements, Feature Flags & Branding */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Global Announcements & Branding */}
@@ -519,6 +527,8 @@ export function AdminConsoleClient() {
         </div>
       </section>
 
+      <SignupAnswers users={data?.users ?? []} />
+
       {/* Complete User Management Table */}
       <section className="surface-card overflow-hidden p-6">
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -572,13 +582,14 @@ export function AdminConsoleClient() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[960px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-muted)]">
                 <th className="py-3 pr-4">Member</th>
                 <th className="py-3 pr-4">Role</th>
                 <th className="py-3 pr-4">Plan</th>
                 <th className="py-3 pr-4">Status</th>
+                <th className="py-3 pr-4">Age</th>
                 <th className="py-3 pr-4">Tasks</th>
                 <th className="py-3 pr-4">Joined</th>
                 <th className="py-3 pr-4">Last Active</th>
@@ -658,6 +669,20 @@ export function AdminConsoleClient() {
                       >
                         {u.status === "active" ? "Active" : "Suspended"}
                       </span>
+                    </td>
+
+                    <td className="py-3.5 pr-4 text-[var(--text-secondary)]">
+                      {describeAge(u)}
+                      {u.age_group && !isSelf && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleUserMutation(u.id, { reset_age: true })}
+                          className="block font-semibold text-[var(--accent-primary)] hover:underline"
+                        >
+                          Ask again
+                        </button>
+                      )}
                     </td>
 
                     <td className="tabular-time py-3.5 pr-4 font-medium text-[var(--text-primary)]">
@@ -811,6 +836,19 @@ export function AdminConsoleClient() {
       </AnimatePresence>
     </div>
   );
+}
+
+function describeAge(u: AdminUserRow): string {
+  if (!u.age_group) return "Not answered";
+  if (u.age_group === "adult") return "18 or older";
+  if (u.age_group === "under_13") return "Under 13, locked";
+  return {
+    approved: "13 to 17, parent approved",
+    pending: "13 to 17, waiting for parent",
+    declined: "13 to 17, parent declined",
+    withdrawn: "13 to 17, parent withdrew",
+    not_needed: "13 to 17",
+  }[u.parent_consent_status];
 }
 
 function MetricCard({

@@ -467,8 +467,214 @@ export type Database = {
           },
         ];
       };
+      parental_consents: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          last_sent_at: string | null;
+          manage_token_hash: string | null;
+          parent_email: string;
+          parent_name: string | null;
+          policy_version: string | null;
+          relationship: string | null;
+          sent_count: number;
+          token_expires_at: string | null;
+          token_hash: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          last_sent_at?: string | null;
+          manage_token_hash?: string | null;
+          parent_email: string;
+          parent_name?: string | null;
+          policy_version?: string | null;
+          relationship?: string | null;
+          sent_count?: number;
+          token_expires_at?: string | null;
+          token_hash?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          last_sent_at?: string | null;
+          manage_token_hash?: string | null;
+          parent_email?: string;
+          parent_name?: string | null;
+          policy_version?: string | null;
+          relationship?: string | null;
+          sent_count?: number;
+          token_expires_at?: string | null;
+          token_hash?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "parental_consents_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      support_messages: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: number;
+          role: string;
+          thread_id: string;
+          user_id: string;
+        };
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: never;
+          role: string;
+          thread_id: string;
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: never;
+          role?: string;
+          thread_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_thread_id_fkey";
+            columns: ["thread_id"];
+            isOneToOne: false;
+            referencedRelation: "support_threads";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      support_answers: {
+        Row: {
+          answer: string;
+          created_at: string;
+          enabled: boolean;
+          examples: string;
+          id: string;
+          question: string;
+          topic_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          answer: string;
+          created_at?: string;
+          enabled?: boolean;
+          examples?: string;
+          id?: string;
+          question: string;
+          topic_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          answer?: string;
+          created_at?: string;
+          enabled?: boolean;
+          examples?: string;
+          id?: string;
+          question?: string;
+          topic_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      support_assistant: {
+        Row: {
+          enabled: boolean;
+          id: number;
+          name: string;
+          updated_at: string;
+          welcome: string;
+        };
+        Insert: {
+          enabled?: boolean;
+          id?: number;
+          name: string;
+          updated_at?: string;
+          welcome: string;
+        };
+        Update: {
+          enabled?: boolean;
+          id?: number;
+          name?: string;
+          updated_at?: string;
+          welcome?: string;
+        };
+        Relationships: [];
+      };
+      support_threads: {
+        Row: {
+          assistant_state: Json;
+          category: string;
+          created_at: string;
+          id: string;
+          source: string;
+          status: string;
+          subject: string;
+          summary: string;
+          updated_at: string;
+          urgent: boolean;
+          user_id: string;
+        };
+        Insert: {
+          assistant_state?: Json;
+          category?: string;
+          created_at?: string;
+          id?: string;
+          source?: string;
+          status?: string;
+          subject: string;
+          summary?: string;
+          updated_at?: string;
+          urgent?: boolean;
+          user_id: string;
+        };
+        Update: {
+          assistant_state?: Json;
+          category?: string;
+          created_at?: string;
+          id?: string;
+          source?: string;
+          status?: string;
+          subject?: string;
+          summary?: string;
+          updated_at?: string;
+          urgent?: boolean;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_threads_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       users: {
         Row: {
+          age_confirmed_at: string | null;
+          age_group: string | null;
+          heard_from: string | null;
+          occupation: string | null;
+          study_focus: string | null;
+          terms_accepted_at: string | null;
+          terms_version: string | null;
+          parent_consent_status: string;
           avatar_url: string | null;
           created_at: string;
           email: string;
@@ -491,6 +697,14 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          age_confirmed_at?: string | null;
+          age_group?: string | null;
+          heard_from?: string | null;
+          occupation?: string | null;
+          study_focus?: string | null;
+          terms_accepted_at?: string | null;
+          terms_version?: string | null;
+          parent_consent_status?: string;
           avatar_url?: string | null;
           created_at?: string;
           email: string;
@@ -513,6 +727,14 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          age_confirmed_at?: string | null;
+          age_group?: string | null;
+          heard_from?: string | null;
+          occupation?: string | null;
+          study_focus?: string | null;
+          terms_accepted_at?: string | null;
+          terms_version?: string | null;
+          parent_consent_status?: string;
           avatar_url?: string | null;
           created_at?: string;
           email?: string;

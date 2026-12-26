@@ -22,6 +22,7 @@ import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { LandingWellbeing } from "@/components/landing/LandingWellbeing";
 import { LandingHero } from "@/components/landing/LandingHero";
 import { BrandMark } from "@/components/scenery/BrandMark";
+import { TRADEMARK_NOTICE } from "@/components/legal/LegalPage";
 import { LivingScene, type SceneProp } from "@/components/scenery/LivingScene";
 import { formatShortDate, formatTime } from "@/lib/date";
 import { useHydratedToday } from "@/lib/useHydratedDate";
@@ -852,6 +853,9 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               <p className="mt-1 text-xs font-medium text-[var(--accent-primary)]">
                 or $79 / year · Save 27%
               </p>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                Renews automatically until you cancel. Tax may apply.
+              </p>
 
               <ul className="mt-6 space-y-3 text-[15px] text-[var(--text-secondary)]">
                 {[
@@ -859,9 +863,9 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
                   "Digital Wellbeing: block Reels, Shorts and other feeds",
                   "Strict Mode focus timer, app limits and usage insights",
                   "Midnight Obsidian & Botanical Mist themes",
-                  "Unlimited recurring boundaries & streak analytics",
-                  "Full JSON & CSV workspace exports",
-                  "Priority support & early access releases",
+                  "Unlimited recurring boundaries",
+                  "Tasks export for spreadsheets (CSV)",
+                  "Priority support",
                 ].map((f) => (
                   <li key={f} className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
@@ -918,6 +922,9 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
             Delete Account
           </Link>
         </div>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed">
+          {TRADEMARK_NOTICE}
+        </p>
       </footer>
     </div>
   );

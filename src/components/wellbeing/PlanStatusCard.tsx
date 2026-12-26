@@ -98,8 +98,8 @@ export function PlanStatusCard() {
 
           <p className="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
             {isPro
-              ? `Signed in as ${profile.email}. You have full access to Targeted Feed Blocking, Strict Mode focus sessions, App Limits, Usage Insights, Pro Themes, and JSON/CSV exports.${formattedRenewal ? ` Current billing period ends ${formattedRenewal}.` : ""}`
-              : `All core calendar, task, boundary (up to ${FREE_RECURRING_BOUNDARY_LIMIT} recurring), and reminder tools remain free forever. Upgrade to unlock Targeted Feed Blocking, Strict Mode, App Limits, Detailed Usage Insights, Pro Themes, and exports.`}
+              ? `Signed in as ${profile.email}. You have full access to Targeted Feed Blocking, Strict Mode focus sessions, App Limits, Usage Insights, Pro Themes, and Tasks CSV export.${formattedRenewal ? ` Current billing period ends ${formattedRenewal}.` : ""}`
+              : `All core calendar, task, boundary (up to ${FREE_RECURRING_BOUNDARY_LIMIT} recurring), and reminder tools remain free forever. Upgrade to unlock Targeted Feed Blocking, Strict Mode, App Limits, Detailed Usage Insights, Pro Themes, and Tasks CSV export.`}
           </p>
         </div>
 

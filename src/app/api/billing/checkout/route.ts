@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAccessState } from "@/lib/access";
 import { getServerAppContext } from "@/lib/auth";
 import { resolveSafeRequestOrigin } from "@/lib/authRedirect";
 import { isProAccount } from "@/lib/plans";
@@ -27,6 +28,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if (getAccessState(ctx.profile, ctx.isSuperAdmin) !== "ok") {
+      return NextResponse.json(
+        { error: "Finish the age check before upgrading." },
+        { status: 403 }
+      );
+    }
+
     if (isProAccount(ctx.profile)) {
       return NextResponse.json({
         alreadyPro: true,
@@ -48,7 +56,14 @@ export async function POST(request: Request) {
 
     const body = (await request.json().catch(() => null)) as {
       billingCycle?: string;
+      parentAgrees?: boolean;
     } | null;
+    if (ctx.profile.age_group === "teen" && body?.parentAgrees !== true) {
+      return NextResponse.json(
+        { error: "A parent or guardian must agree to this payment first." },
+        { status: 403 }
+      );
+    }
     const cycle: StripeBillingCycle =
       body?.billingCycle === "monthly" ? "monthly" : "annual";
 

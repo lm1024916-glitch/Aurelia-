@@ -1,5 +1,6 @@
 import React from "react";
 import { redirect } from "next/navigation";
+import { getAccessState } from "@/lib/access";
 import { getServerAppContext } from "@/lib/auth";
 import { AureliaProvider } from "@/components/providers/AureliaProvider";
 import { WellbeingProvider } from "@/components/wellbeing/WellbeingProvider";
@@ -18,6 +19,10 @@ export default async function AuthenticatedAppLayout({
 
   if (ctx.profile.status === "suspended") {
     redirect("/suspended");
+  }
+
+  if (getAccessState(ctx.profile, ctx.isSuperAdmin) !== "ok") {
+    redirect("/age-check");
   }
 
   if (!ctx.profile.onboarding_completed) {

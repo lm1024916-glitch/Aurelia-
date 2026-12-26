@@ -14,6 +14,7 @@ import {
   History,
   LayoutGrid,
   Layers,
+  LifeBuoy,
   LogOut,
   Megaphone,
   Plus,
@@ -51,6 +52,7 @@ const SECTION_COLOR: Record<string, string> = {
   "/left-out": "--bloom-4",
   "/boundaries": "--bloom-1",
   "/tasks": "--petal-3",
+  "/support": "--bloom-4",
   "/settings": "--bloom-2",
   "/admin": "--leaf",
 };
@@ -170,6 +172,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         label: "All Tasks Hub",
         shortLabel: "Tasks",
         icon: Layers,
+      },
+      {
+        href: "/support",
+        label: "Support",
+        shortLabel: "Support",
+        icon: LifeBuoy,
       },
       {
         href: "/settings",
@@ -597,7 +605,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Phone: add button, always within reach of the thumb */}
+      {/* Phone: add button, always within reach of the thumb. On Support it would
+          cover the message box. */}
+      {pathname !== "/support" && (
       <button
         type="button"
         onClick={() => openQuickAdd()}
@@ -606,6 +616,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <Plus className="h-7 w-7" />
       </button>
+      )}
 
       {/* Phone: bottom navigation */}
       <nav
