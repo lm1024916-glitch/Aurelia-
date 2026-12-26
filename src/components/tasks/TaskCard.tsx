@@ -115,8 +115,7 @@ export function TaskCard({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={false}
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ type: "spring", stiffness: 360, damping: 32 }}
       className={`surface-interactive group relative overflow-hidden rounded-[26px] border shadow-[var(--shadow-card)] transition-colors ${
@@ -138,6 +137,7 @@ export function TaskCard({
         {/* Completion Toggle Button */}
         <motion.button
           type="button"
+          data-bloom={isCompleted ? undefined : ""}
           whileTap={{ scale: 0.8 }}
           onClick={() => void toggleTaskCompleted(task)}
           aria-label={

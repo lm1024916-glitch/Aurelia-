@@ -17,7 +17,7 @@ const FIREFLIES = [
 export function AmbientGarden() {
   return (
     <div className="ambient" aria-hidden="true">
-      <div className="absolute inset-0" style={{ opacity: "var(--sc-petals)" }}>
+      <div className="show-petals absolute inset-0">
         {PETALS.map((p) => (
           <svg
             key={p.left}
@@ -35,7 +35,7 @@ export function AmbientGarden() {
           </svg>
         ))}
       </div>
-      <div className="absolute inset-0" style={{ opacity: "var(--sc-snow)" }}>
+      <div className="show-snow absolute inset-0">
         {PETALS.map((p) => (
           <svg
             key={p.left}
@@ -58,7 +58,7 @@ export function AmbientGarden() {
           </svg>
         ))}
       </div>
-      <div className="absolute inset-0" style={{ opacity: "var(--sc-fireflies)" }}>
+      <div className="show-fireflies absolute inset-0">
         {FIREFLIES.map(([x, y], i) => (
           <span
             key={x}

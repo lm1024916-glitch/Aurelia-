@@ -9,6 +9,7 @@ import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { FocusTimerProPanel } from "@/components/wellbeing/FocusTimerProPanel";
 import { TargetedBlockingPanel } from "@/components/wellbeing/TargetedBlockingPanel";
 import { AppLimitsPanel } from "@/components/wellbeing/AppLimitsPanel";
+import { WELLBEING_SECTIONS, WellbeingTiles } from "@/components/wellbeing/WellbeingCard";
 import { UsageInsightsDashboard } from "@/components/wellbeing/UsageInsightsDashboard";
 
 function WellbeingHubContent() {
@@ -87,7 +88,7 @@ function WellbeingHubContent() {
     <div className="space-y-8">
       {/* Editorial Header */}
       <SceneHeader
-        label="Digital wellbeing"
+        label="Digital Wellbeing, part of Pro"
         title="A quiet place for your attention"
         description="Block reels and shorts, lock in a focus session, and set daily limits for the apps that pull you away."
         prop="lantern"
@@ -118,7 +119,7 @@ function WellbeingHubContent() {
             >
               Plan settings
             </Link>
-            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
+            <span className="inline-flex sm:ml-auto items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
               {hasProAccess ? (
                 <>
                   <Crown className="h-4 w-4" /> Pro is on
@@ -131,17 +132,27 @@ function WellbeingHubContent() {
             </span>
       </SceneHeader>
 
+      <WellbeingTiles inPage />
+
       {/* Pro Focus Timer + Strict Mode */}
-      <FocusTimerProPanel />
+      <div id={WELLBEING_SECTIONS.timer} className="scroll-mt-20 md:scroll-mt-6">
+        <FocusTimerProPanel />
+      </div>
 
       {/* Targeted Feed Blocking */}
-      <TargetedBlockingPanel />
+      <div id={WELLBEING_SECTIONS.blocking} className="scroll-mt-20 md:scroll-mt-6">
+        <TargetedBlockingPanel />
+      </div>
 
       {/* Daily App Limits */}
-      <AppLimitsPanel />
+      <div id={WELLBEING_SECTIONS.limits} className="scroll-mt-20 md:scroll-mt-6">
+        <AppLimitsPanel />
+      </div>
 
       {/* Detailed Usage Insights Dashboard */}
-      <UsageInsightsDashboard />
+      <div id={WELLBEING_SECTIONS.insights} className="scroll-mt-20 md:scroll-mt-6">
+        <UsageInsightsDashboard />
+      </div>
     </div>
   );
 }
