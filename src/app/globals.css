@@ -54,6 +54,7 @@
   --tree-2: #57a878;
   --sc-stars: 0; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 1; --sc-pines: 0;
   --sc-moon: 0; --sc-petals: 1; --sc-fireflies: 0; --sc-snow: 0;
+  --show-stars: none; --show-aurora: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
 }
 
 [data-theme="midnight-obsidian"] {
@@ -105,6 +106,7 @@
   --sc-stars: 1; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 0; --sc-pines: 1;
   --sc-moon: 1; --sc-petals: 0; --sc-fireflies: 1; --sc-snow: 0;
   --lbl-terracotta: #ffa98f; --lbl-sage: #9ed9b6; --lbl-cobalt: #a5baff; --lbl-amber: #f3cb82; --lbl-plum: #e3b3da; --lbl-slate: #bcc8da;
+  --show-stars: block; --show-aurora: none; --show-birds: none; --show-butterflies: none; --show-fireflies: block; --show-petals: none; --show-snow: none;
 }
 
 [data-theme="botanical-mist"] {
@@ -155,6 +157,7 @@
   --tree-2: #3a8a63;
   --sc-stars: 0; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 1; --sc-pines: 1;
   --sc-moon: 0; --sc-petals: 1; --sc-fireflies: 0; --sc-snow: 0;
+  --show-stars: none; --show-aurora: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
 }
 
 [data-theme="minimalist-snow"] {
@@ -205,6 +208,7 @@
   --tree-2: #6d8ee0;
   --sc-stars: 0; --sc-aurora: 1; --sc-peaks: 1; --sc-hills: 0; --sc-rounds: 0; --sc-pines: 1;
   --sc-moon: 0; --sc-petals: 0; --sc-fireflies: 0; --sc-snow: 1;
+  --show-stars: none; --show-aurora: block; --show-birds: block; --show-butterflies: none; --show-fireflies: none; --show-petals: none; --show-snow: block;
 }
 
 html {
@@ -430,8 +434,27 @@ textarea:focus-visible {
   height: var(--scene-h, 15rem);
 }
 
+/* Each moving thing is its own sheet, so the graphics chip can move it without
+   repainting the picture. Only transform and opacity may be animated here. */
+.scene-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.show-stars { display: var(--show-stars); }
+.show-aurora { display: var(--show-aurora); }
+.show-birds { display: var(--show-birds); }
+.show-butterflies { display: var(--show-butterflies); }
+.show-fireflies { display: var(--show-fireflies); }
+.show-petals { display: var(--show-petals); }
+.show-snow { display: var(--show-snow); }
+
+.scene[data-asleep] *,
+[data-asleep].guardian * {
+  animation-play-state: paused !important;
+}
+
 .sway {
-  transform-box: fill-box;
   transform-origin: 50% 100%;
   animation: sway 5.5s ease-in-out infinite alternate;
 }
@@ -440,11 +463,44 @@ textarea:focus-visible {
   transition: transform 1400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cloud-drift { animation: cloud-drift 46s ease-in-out infinite alternate; }
+.meadow { transform-origin: 50% 100%; animation: meadow 5.2s ease-in-out infinite alternate; }
+.meadow-windy { animation-duration: 2.6s; animation-name: meadow-windy; }
+.cloud-drift { animation: cloud-drift 38s ease-in-out infinite alternate; }
+.cloud-drift-slow { animation-duration: 57s; animation-direction: alternate-reverse; }
 .twinkle { animation: twinkle 3.6s ease-in-out infinite alternate; }
-.bob { animation: bob 7s ease-in-out infinite alternate; }
-.aurora-wave { transform-box: fill-box; transform-origin: 50% 0; animation: aurora 9s ease-in-out infinite alternate; }
+.halo-breathe { animation: halo-breathe 5s ease-in-out infinite alternate; }
+.aurora-wave { transform-origin: 50% 0; animation: aurora 9s ease-in-out infinite alternate; }
 .rain { animation: rain 1.5s linear infinite; }
+.smoke { animation: smoke 5.2s linear infinite; }
+.balloon-drift { animation: balloon-drift 26s ease-in-out infinite; }
+.boat { animation: boat 5.6s ease-in-out infinite alternate; }
+.lantern-float { animation: lantern-float 9s ease-in-out infinite alternate; }
+.kite { transform-origin: 50% 100%; animation: kite 7s ease-in-out infinite alternate; }
+
+.flock {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--scene-h, 15rem) * 0.8);
+  width: 100%;
+  height: 40px;
+  animation: flock 34s linear infinite;
+}
+.bird { position: absolute; left: 0; transform-origin: 50% 40%; animation: bird 0.62s ease-in-out infinite alternate; }
+
+.flutter { position: absolute; animation: flutter 20s ease-in-out infinite; }
+.flap { display: block; animation: flap 0.34s ease-in-out infinite alternate; }
+
+.shooting-star {
+  position: absolute;
+  top: 9%;
+  left: 18%;
+  width: 110px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fff);
+  opacity: 0;
+  animation: shooting-star 13s ease-in infinite 3s;
+}
 
 .ambient {
   position: fixed;
@@ -478,12 +534,121 @@ textarea:focus-visible {
   transition: transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1), fill 300ms ease, fill-opacity 300ms ease;
 }
 
-@keyframes sway { from { transform: rotate(-3.2deg); } to { transform: rotate(3.6deg); } }
-@keyframes cloud-drift { from { transform: translateX(-34px); } to { transform: translateX(46px); } }
+@keyframes sway { from { transform: rotate(-2.4deg); } to { transform: rotate(2.8deg); } }
+@keyframes meadow { from { transform: skewX(-1.6deg); } to { transform: skewX(2deg); } }
+@keyframes meadow-windy { from { transform: skewX(-1deg); } to { transform: skewX(-5.5deg); } }
+@keyframes cloud-drift { from { transform: translateX(-44px); } to { transform: translateX(60px); } }
 @keyframes twinkle { from { opacity: 0.25; } to { opacity: 1; } }
-@keyframes bob { from { transform: translateY(-6px); } to { transform: translateY(8px); } }
+@keyframes halo-breathe { from { opacity: 0.45; } to { opacity: 1; } }
 @keyframes aurora { from { transform: scaleY(0.82) translateX(-14px); } to { transform: scaleY(1.12) translateX(16px); } }
 @keyframes rain { from { transform: translateY(-40px); } to { transform: translateY(40px); } }
+@keyframes smoke {
+  0% { transform: translate(0, 10px); opacity: 0; }
+  25% { opacity: 0.85; }
+  100% { transform: translate(16px, -34px); opacity: 0; }
+}
+@keyframes balloon-drift {
+  0%, 100% { transform: translate(-34px, 6px); }
+  30% { transform: translate(8px, -12px); }
+  55% { transform: translate(40px, 2px); }
+  80% { transform: translate(-4px, 12px); }
+}
+@keyframes boat { from { transform: translate(-7px, 1px); } to { transform: translate(9px, -3px); } }
+@keyframes lantern-float { from { transform: translate(-5px, 12px); } to { transform: translate(6px, -14px); } }
+@keyframes kite { from { transform: rotate(-2.2deg) translateY(6px); } to { transform: rotate(2.6deg) translateY(-9px); } }
+@keyframes flock {
+  0% { transform: translate(-32%, 26px); }
+  35% { transform: translate(38%, 6px); }
+  62%, 100% { transform: translate(118%, -4px); }
+}
+@keyframes bird { from { transform: scaleY(1); } to { transform: scaleY(0.35); } }
+@keyframes flutter {
+  0%, 100% { transform: translate(0, 0) rotate(8deg); }
+  14% { transform: translate(34px, -22px) rotate(22deg); }
+  30% { transform: translate(78px, -8px) rotate(-6deg); }
+  38%, 46% { transform: translate(92px, 6px) rotate(4deg); }
+  62% { transform: translate(52px, -30px) rotate(-24deg); }
+  80% { transform: translate(8px, -14px) rotate(-12deg); }
+}
+@keyframes flap { from { transform: scaleX(1); } to { transform: scaleX(0.34); } }
+@keyframes shooting-star {
+  0% { transform: rotate(24deg) translateX(0) scaleX(0.2); opacity: 0; }
+  2% { opacity: 0.95; }
+  7%, 100% { transform: rotate(24deg) translateX(300px) scaleX(1); opacity: 0; }
+}
+
+/* ---------- Moving between pages ---------- */
+
+/* The new page glides in from the side you are heading to. */
+.page-enter {
+  animation: page-in 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.page-enter > * > *:nth-child(n + 2) {
+  animation: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.page-enter > * > *:nth-child(2) { animation-delay: 40ms; }
+.page-enter > * > *:nth-child(3) { animation-delay: 80ms; }
+.page-enter > * > *:nth-child(n + 4) { animation-delay: 120ms; }
+
+@keyframes page-in {
+  from { transform: translate3d(calc(var(--travel, 0) * 22px), 0, 0); opacity: 0.45; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes rise-in {
+  from { transform: translate3d(0, 18px, 0); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.rise-in { animation: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+/* A vine that grows along the top edge if a page needs a moment. */
+.nav-vine {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 4px;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, var(--leaf), var(--bloom-2), var(--accent-primary));
+  transform-origin: 0 50%;
+  pointer-events: none;
+  animation: nav-vine 7s cubic-bezier(0.1, 0.8, 0.2, 1) 160ms both;
+}
+@keyframes nav-vine { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }
+
+.skeleton { position: relative; overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border-hairline); }
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, var(--bg-subtle) 50%, transparent 70%);
+  animation: skeleton 1.3s ease-in-out infinite;
+}
+@keyframes skeleton { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* Sections float up as they scroll into view, where the browser can do it natively. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+@keyframes reveal { from { transform: translate3d(0, 42px, 0); opacity: 0.2; } to { transform: none; opacity: 1; } }
+
+/* ---------- Digital Wellbeing guardian ---------- */
+
+.guardian { position: relative; display: block; width: 100%; aspect-ratio: 1; }
+.guardian > * { position: absolute; inset: 0; }
+.guardian-ring { animation: guardian-ring 3.6s ease-out infinite; }
+.guardian-orbit { animation: orbit 24s linear infinite; }
+.guardian-orbit > span { position: absolute; }
+.guardian-orbit > span > span { display: flex; animation: orbit 24s linear infinite reverse; }
+.guardian-shield { animation: guardian-shield 4.2s ease-in-out infinite alternate; }
+@keyframes guardian-ring { from { transform: scale(0.46); opacity: 0.75; } to { transform: scale(1); opacity: 0; } }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes guardian-shield { from { transform: translateY(3%) scale(0.98); } to { transform: translateY(-3%) scale(1.03); } }
+
 @keyframes fall {
   0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
   8% { opacity: 0.75; }
@@ -535,9 +700,17 @@ textarea:focus-visible {
     scroll-behavior: auto;
   }
 
+  .shooting-star,
+  .smoke,
+  .flock,
+  .nav-vine {
+    display: none;
+  }
+
   *,
   *::before,
   *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

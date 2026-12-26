@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -18,7 +18,6 @@ import {
   Lock,
   Music2,
   Repeat,
-  Shield,
   ShieldCheck,
   Sun,
   Trees,
@@ -28,6 +27,8 @@ import {
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
+import { WellbeingCard } from "@/components/wellbeing/WellbeingCard";
+import { petalShower } from "@/components/scenery/PetalBurst";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { DayFlower } from "@/components/scenery/DayFlower";
@@ -93,7 +94,6 @@ export default function TodayPage() {
   const {
     hasProAccess,
     blockingRules,
-    strictLock,
     isStrictLocked,
   } = useWellbeing();
 
@@ -176,6 +176,19 @@ export default function TodayPage() {
     todayTasks.length === 0
       ? 0
       : Math.round((completedCount / todayTasks.length) * 100);
+
+  const inProgressCount = todayTasks.filter((t) => t.status === "in_progress").length;
+
+  // The last task of the day brings down a shower of petals.
+  const openTasks = todayTasks.length - completedCount;
+  const lastOpen = useRef<{ day: string; open: number } | null>(null);
+  useEffect(() => {
+    const before = lastOpen.current;
+    if (before?.day === todayKey && before.open > 0 && openTasks === 0 && completedCount > 0) {
+      petalShower();
+    }
+    lastOpen.current = { day: todayKey, open: openTasks };
+  }, [completedCount, openTasks, todayKey]);
 
   const timedTasks = todayTasks.filter((t) => Boolean(t.start_time));
   const anytimeTasks = todayTasks.filter((t) => !t.start_time);
@@ -287,6 +300,38 @@ export default function TodayPage() {
                     : ""
                 }.`}
           </p>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] font-bold text-[var(--text-primary)]">
+            {todayTasks.length > 0 && (
+              <span className="tabular-time inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3">
+                <CheckCircle2 className="h-4 w-4 text-[var(--accent-secondary)]" />
+                {completionPct}% complete
+              </span>
+            )}
+            {inProgressCount > 0 && (
+              <span className="inline-flex min-h-8 items-center gap-2 rounded-full bg-[var(--bg-surface)] px-3">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-primary)]" />
+                {inProgressCount} active right now
+              </span>
+            )}
+            <Link
+              href="/wellbeing"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3 transition hover:-translate-y-0.5"
+            >
+              {isStrictLocked ? (
+                <Lock className="h-4 w-4 text-[var(--accent-primary)]" />
+              ) : (
+                <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" />
+              )}
+              {isStrictLocked
+                ? "Strict lock on"
+                : hasProAccess && activeShieldRules.length === 0
+                ? "Digital Wellbeing"
+                : hasProAccess
+                ? `${activeShieldRules.length} ${activeShieldRules.length === 1 ? "shield" : "shields"} on`
+                : "Digital Wellbeing, Pro"}
+            </Link>
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <button
@@ -420,12 +465,6 @@ export default function TodayPage() {
               </span>
             </Link>
           )}
-          {!hasProAccess && (
-            <Link href="/wellbeing" className={SHORTCUT_CLASS}>
-              <Lock className="h-4 w-4 text-[var(--accent-primary)]" />
-              Wellbeing shields (Pro)
-            </Link>
-          )}
           <Link href="/settings#reminder-song" className={SHORTCUT_CLASS}>
             {resolveReminderSongId(profile.reminder_song) === "off" ? (
               <VolumeX className="h-4 w-4 text-[var(--text-muted)]" />
@@ -440,56 +479,8 @@ export default function TodayPage() {
         </div>
       </section>
 
-      {/* Dedicated Pro Wellbeing Launchpad (auto-surfaced for Pro & Admin) */}
-      {hasProAccess && (
-        <section className="surface-card flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="petal-badge flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-              {isStrictLocked ? (
-                <Lock className="h-5 w-5" />
-              ) : (
-                <Shield className="h-5 w-5" />
-              )}
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Distraction shields
-                </p>
-                <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
-                  {isStrictLocked ? "Strict lock on" : "Pro"}
-                </span>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {isStrictLocked && strictLock
-                  ? `${strictLock.label} locked until ${new Date(
-                      strictLock.endsAtMs
-                    ).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}.`
-                  : activeShieldRules.length > 0
-                  ? `${activeShieldRules.length} feed/app shield${
-                      activeShieldRules.length === 1 ? "" : "s"
-                    } enabled (${activeShieldRules
-                      .slice(0, 2)
-                      .map((r) => r.target_name)
-                      .join(", ")}).`
-                  : "Manage Reels/Shorts blocking, Strict Focus Timers, App Limits, and Insights."}
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/wellbeing"
-            className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Open Wellbeing
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </section>
-      )}
+      {/* Digital Wellbeing, the Pro space */}
+      <WellbeingCard />
 
       {/* Natural Language Quick-Capture Bar */}
       <section className="surface-card p-4 sm:p-5">
@@ -666,11 +657,13 @@ export default function TodayPage() {
                     <button
                       key={habit.id}
                       type="button"
+                      data-bloom={doneToday ? undefined : ""}
                       onClick={() => void toggleHabitDate(habit, todayKey)}
                       className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-left transition hover:border-[var(--accent-secondary)]"
                     >
                       <div className="flex items-center gap-3">
                         <span
+                          data-bloom-from
                           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition ${
                             doneToday
                               ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
@@ -731,6 +724,7 @@ export default function TodayPage() {
                     {nextGoalStep ? (
                       <button
                         type="button"
+                        data-bloom=""
                         onClick={() => void toggleGoalStep(nextGoalStep)}
                         className="inline-flex max-w-full items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-left text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-secondary)] hover:text-[var(--text-primary)]"
                       >

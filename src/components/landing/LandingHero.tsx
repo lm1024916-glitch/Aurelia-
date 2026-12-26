@@ -6,7 +6,9 @@ import { ArrowRight, Check } from "lucide-react";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
 import { DayFlower } from "@/components/scenery/DayFlower";
 import { LivingScene } from "@/components/scenery/LivingScene";
-import type { AppSettings } from "@/types/aurelia";
+import { THEME_PRESETS } from "@/lib/themes";
+import { petalShower } from "@/components/scenery/PetalBurst";
+import type { AppSettings, ThemeId } from "@/types/aurelia";
 
 const FIRST_TASKS = [
   { id: 1, title: "Water the plants", color: "--bloom-1", done: true },
@@ -18,7 +20,15 @@ const FIRST_TASKS = [
 ];
 
 /** The product's one idea, playable: tick a task and the day opens. */
-export function LandingHero({ settings }: { settings: AppSettings }) {
+export function LandingHero({
+  settings,
+  theme,
+  onTheme,
+}: {
+  settings: AppSettings;
+  theme: ThemeId;
+  onTheme: (theme: ThemeId) => void;
+}) {
   const [tasks, setTasks] = useState(FIRST_TASKS);
   const done = tasks.filter((t) => t.done).length;
   const progress = done / tasks.length;
@@ -42,7 +52,7 @@ export function LandingHero({ settings }: { settings: AppSettings }) {
             {settings.app_title} is a calendar, task list and focus timer in one
             living garden. Every task you finish opens a petal.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-8 flex max-w-sm flex-wrap items-center gap-3">
             <Link
               href="/auth?mode=signup"
               className="btn-bloom inline-flex min-h-14 items-center gap-2 bg-[var(--accent-primary)] px-8 text-base font-bold text-[var(--accent-primary-ink)]"
@@ -52,7 +62,37 @@ export function LandingHero({ settings }: { settings: AppSettings }) {
                 : "Start free today"}
               <ArrowRight className="h-5 w-5" />
             </Link>
+            <a
+              href="#preview"
+              className="inline-flex min-h-14 items-center rounded-full bg-[var(--bg-surface)] px-6 text-base font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:-translate-y-0.5"
+            >
+              Try it live
+            </a>
             <PwaInstallButton variant="button" />
+          </div>
+          <div role="group" aria-label="Change the view" className="mt-5 flex w-fit items-center rounded-full bg-[var(--bg-surface)] px-1.5">
+            {THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                aria-label={preset.name}
+                title={preset.name}
+                aria-pressed={theme === preset.id}
+                onClick={() => onTheme(preset.id)}
+                className="flex h-11 w-11 items-center justify-center rounded-full transition active:scale-90"
+              >
+                <span
+                  data-theme={preset.id}
+                  className={`h-8 w-8 rounded-full border-[3px] transition-transform ${
+                    theme === preset.id ? "scale-110 border-[var(--accent-primary)]" : "border-[var(--border-hairline)]"
+                  }`}
+                  style={{
+                    background:
+                      "linear-gradient(180deg, var(--sky-1), var(--sky-3) 55%, var(--hill-3) 56%) border-box",
+                  }}
+                />
+              </button>
+            ))}
           </div>
         </div>
 
@@ -72,16 +112,19 @@ export function LandingHero({ settings }: { settings: AppSettings }) {
                   <button
                     type="button"
                     aria-pressed={t.done}
-                    onClick={() =>
+                    data-bloom={t.done ? undefined : ""}
+                    onClick={() => {
+                      if (!t.done && done === tasks.length - 1) petalShower();
                       setTasks((prev) =>
                         prev.map((x) =>
                           x.id === t.id ? { ...x, done: !x.done } : x
                         )
-                      )
-                    }
+                      );
+                    }}
                     className="flex min-h-11 w-full items-center gap-2.5 rounded-full px-1.5 text-left text-sm font-semibold sm:text-[15px] transition hover:bg-[var(--bg-hover)] active:scale-[0.98]"
                   >
                     <span
+                      data-bloom-from
                       className="petal-badge flex h-7 w-7 shrink-0 items-center justify-center transition-colors"
                       style={{
                         background: t.done

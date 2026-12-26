@@ -30,6 +30,11 @@ const scriptSrc =
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  experimental: {
+    // Pages prefetched by the menu stay ready for 30 minutes, so switching is
+    // instant. They hold no user data: that lives in AureliaProvider.
+    staleTimes: { static: 1800 },
+  },
   allowedDevOrigins: ["*.trycloudflare.com", "10.101.152.105", "192.168.137.1"],
   env: {
     ...(resolvedSupabaseUrl

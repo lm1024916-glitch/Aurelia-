@@ -224,10 +224,12 @@ export function GoalsForestClient() {
               >
                 <button
                   type="button"
+                  data-bloom={step.is_done ? undefined : ""}
                   onClick={() => void toggleGoalStep(step)}
                   className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
                   <span
+                    data-bloom-from
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                       step.is_done
                         ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
@@ -766,6 +768,7 @@ export function GoalsForestClient() {
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
+                        data-bloom={doneToday ? undefined : ""}
                         onClick={() => void toggleHabitDate(habit, todayKey)}
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
                           doneToday
@@ -820,6 +823,7 @@ export function GoalsForestClient() {
                             <button
                               key={dayKey}
                               type="button"
+                              data-bloom={kept ? undefined : ""}
                               onClick={() => void toggleHabitDate(habit, dayKey)}
                               title={`${dayKey} — click to toggle`}
                               className={`flex h-7 w-7 flex-col items-center justify-center rounded-lg border text-[11px] font-semibold transition ${

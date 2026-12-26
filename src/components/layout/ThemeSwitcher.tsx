@@ -86,25 +86,35 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] ${
-          compact ? "px-2.5 py-1.5" : ""
-        }`}
+        aria-label={compact ? "Theme" : undefined}
+        title={compact ? "Theme" : undefined}
+        className={
+          compact
+            ? "flex h-11 w-11 items-center justify-center rounded-full text-[var(--accent-primary)] active:bg-[var(--bg-hover)]"
+            : "flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+        }
       >
-        <span className="flex items-center gap-2">
-          <Palette className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-          <span>Theme</span>
-        </span>
-        <span className="flex items-center gap-1">
-          {THEME_PRESETS.find((t) => t.id === activeTheme)?.swatches.map(
-            (hex, i) => (
-              <span
-                key={i}
-                className="h-2.5 w-2.5 rounded-full border border-black/15"
-                style={{ backgroundColor: hex }}
-              />
-            )
-          )}
-        </span>
+        {compact ? (
+          <Palette className="h-5 w-5" />
+        ) : (
+          <>
+          <span className="flex items-center gap-2">
+            <Palette className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <span>Theme</span>
+          </span>
+          <span className="flex items-center gap-1">
+            {THEME_PRESETS.find((t) => t.id === activeTheme)?.swatches.map(
+              (hex, i) => (
+                <span
+                  key={i}
+                  className="h-2.5 w-2.5 rounded-full border border-black/15"
+                  style={{ backgroundColor: hex }}
+                />
+              )
+            )}
+          </span>
+          </>
+        )}
       </button>
 
       <AnimatePresence>
@@ -122,7 +132,7 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
               transition={{ type: "spring", stiffness: 400, damping: 30 }}
               className={`absolute z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-[28px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 shadow-2xl ${
                 compact
-                  ? "right-0 top-full mt-2"
+                  ? "-right-[5.5rem] top-full mt-2"
                   : "bottom-full left-0 mb-2"
               }`}
             >

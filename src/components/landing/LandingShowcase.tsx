@@ -9,14 +9,17 @@ import {
   CalendarDays,
   Check,
   Clock,
+  CloudSun,
   Compass,
   Flame,
   History,
+  Smartphone,
   Sun,
   Trees,
   Wand2,
 } from "lucide-react";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
+import { LandingWellbeing } from "@/components/landing/LandingWellbeing";
 import { LandingHero } from "@/components/landing/LandingHero";
 import { BrandMark } from "@/components/scenery/BrandMark";
 import { LivingScene, type SceneProp } from "@/components/scenery/LivingScene";
@@ -60,6 +63,18 @@ const FEATURES = [
     title: "A not-to-do list",
     desc: "Set the rules that protect your energy, and build a streak by keeping them.",
     color: "--petal-3",
+  },
+  {
+    icon: CloudSun,
+    title: "A check-in each morning",
+    desc: "Tell it how you feel and set one intention. The weather over your day changes to match.",
+    color: "--leaf",
+  },
+  {
+    icon: Smartphone,
+    title: "Install it like an app",
+    desc: "Add it to your phone or computer and open your garden from the home screen.",
+    color: "--bloom-1",
   },
 ];
 
@@ -169,6 +184,9 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
             <a href="#features" className="py-3 underline-offset-4 hover:underline">
               Features
             </a>
+            <a href="#wellbeing" className="py-3 underline-offset-4 hover:underline">
+              Digital Wellbeing
+            </a>
             <a href="#preview" className="py-3 underline-offset-4 hover:underline">
               Try it
             </a>
@@ -199,7 +217,11 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
         </div>
       </header>
 
-      <LandingHero settings={settings} />
+      <LandingHero
+        settings={settings}
+        theme={previewTheme}
+        onTheme={setPreviewTheme}
+      />
 
       {/* Natural-language entry, live */}
       <section className="mx-auto max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28">
@@ -335,7 +357,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
             return (
               <article
                 key={f.title}
-                className="rounded-[28px] p-6 md:col-span-3 lg:p-7"
+                className="reveal rounded-[28px] p-6 md:col-span-3 lg:col-span-2 lg:p-7"
                 style={{
                   background: `color-mix(in srgb, var(${f.color}) 26%, var(--bg-canvas))`,
                 }}
@@ -357,6 +379,8 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
           })}
         </div>
       </section>
+
+      <LandingWellbeing appTitle={settings.app_title} />
 
       {/* Themes: four landscapes */}
       <section id="themes" className="mx-auto max-w-6xl scroll-mt-6 px-5 pt-20 sm:px-8 sm:pt-28">
@@ -832,6 +856,8 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               <ul className="mt-6 space-y-3 text-[15px] text-[var(--text-secondary)]">
                 {[
                   "Everything in Essential",
+                  "Digital Wellbeing: block Reels, Shorts and other feeds",
+                  "Strict Mode focus timer, app limits and usage insights",
                   "Midnight Obsidian & Botanical Mist themes",
                   "Unlimited recurring boundaries & streak analytics",
                   "Full JSON & CSV workspace exports",

@@ -8,6 +8,7 @@ import {
   Ban,
   CalendarDays,
   Compass,
+  Crown,
   Flame,
   Headphones,
   History,
@@ -98,7 +99,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useAurelia();
 
   const {
-    hasProAccess,
     blockingRules,
     isStrictLocked,
   } = useWellbeing();
@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       },
       {
         href: "/wellbeing",
-        label: "Wellbeing",
+        label: "Digital Wellbeing",
         shortLabel: "Wellbeing",
         icon: Shield,
         badge: isStrictLocked || activeShieldsCount > 0 ? activeShieldsCount || 1 : undefined,
@@ -198,10 +198,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     settings.feature_not_to_do,
   ]);
 
-  // Phone: four places plus the add button. Everything else lives under "More".
+  // The tapped place lights up at once, before its page has finished drawing.
+  const [heading, setHeading] = useState<{ from: string; to: string } | null>(null);
+  const travelling = heading !== null && heading.from === pathname;
+  const current = travelling ? heading.to : pathname;
+  const goTo = (href: string) => {
+    if (href === pathname) return;
+    const order = navItems.map((item) => item.href);
+    document.documentElement.style.setProperty(
+      "--travel",
+      order.indexOf(href) >= order.indexOf(pathname) ? "1" : "-1"
+    );
+    setHeading({ from: pathname, to: href });
+  };
+
+  // Fetch every page of the menu, code included, once the app is idle, so opening
+  // one is instant. The admin page checks its visitor on the server each time, so
+  // it is left out.
+  const placesKey = navItems
+    .map((item) => item.href)
+    .filter((href) => href !== "/admin")
+    .join(" ");
+  useEffect(() => {
+    const timers = placesKey.split(" ").map((href, i) =>
+      window.setTimeout(() => router.prefetch(href, { kind: "full" }), 700 + i * 120)
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [placesKey, router]);
+
+  // Phone: five places in the bar, the add button floats above it, and "More"
+  // holds everything else.
   const mobileTabs = useMemo(() => {
-    const third = settings.feature_goals_habits ? "/goals" : "/tasks";
-    return ["/today", "/calendar", third]
+    const fourth = settings.feature_goals_habits ? "/goals" : "/tasks";
+    return ["/today", "/calendar", "/wellbeing", fourth]
       .map((href) => navItems.find((item) => item.href === href))
       .filter((item): item is NavItem => Boolean(item));
   }, [navItems, settings.feature_goals_habits]);
@@ -209,7 +238,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     () => navItems.filter((item) => !mobileTabs.includes(item)),
     [mobileTabs, navItems]
   );
-  const moreActive = moreItems.some((item) => item.href === pathname);
+  const moreActive = moreItems.some((item) => item.href === current);
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
@@ -246,6 +275,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
+      {travelling && <div className="nav-vine" aria-hidden="true" />}
+
       {/* Desktop Editorial Sidebar Rail */}
       <aside className="hidden md:sticky md:top-0 md:z-30 md:flex md:h-dvh md:w-72 md:shrink-0 md:flex-col md:justify-between md:gap-4 md:overflow-y-auto md:border-r md:border-[var(--border-hairline)] md:bg-[var(--bg-surface-glass)] md:px-4 md:py-5">
         <div className="space-y-5">
@@ -253,8 +284,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between px-2">
             <Link href="/today" className="flex items-center gap-2.5">
               <BrandMark size={42} />
-              <span className="font-editorial text-[26px] leading-none text-[var(--text-primary)]">
-                {settings.app_title}
+              <span>
+                <span className="font-editorial block text-[26px] leading-none text-[var(--text-primary)]">
+                  {settings.app_title}
+                </span>
+                <span className="mt-1 block text-xs font-semibold text-[var(--text-secondary)]">
+                  Intentional OS
+                </span>
               </span>
             </Link>
           </div>
@@ -293,11 +329,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Navigation Links */}
           <nav aria-label="Main" className="space-y-1">
             {navItems.map((item) => {
-              const active = pathname === item.href;
+              const active = current === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={item.href !== "/admin" || null}
+                  onNavigate={() => goTo(item.href)}
                   aria-current={active ? "page" : undefined}
                   className={`relative flex items-center justify-between rounded-full py-1 pl-1.5 pr-3 text-[15px] font-semibold transition ${
                     active
@@ -317,23 +355,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {item.label}
                   </span>
                   {item.href === "/wellbeing" ? (
-                    <span
-                      className={`relative z-10 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        isStrictLocked
-                          ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                          : hasProAccess
-                          ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
-                          : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-                      }`}
-                    >
-                      {isStrictLocked
-                        ? "Locked"
-                        : activeShieldsCount > 0
-                        ? `${activeShieldsCount} on`
-                        : hasProAccess
-                        ? "Pro"
-                        : "Pro"}
-                    </span>
+                    <WellbeingBadge
+                      locked={isStrictLocked}
+                      shields={activeShieldsCount}
+                    />
                   ) : (
                     typeof item.badge === "number" &&
                     item.badge > 0 && (
@@ -353,6 +378,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {settings.feature_goals_habits && (
             <Link
               href="/goals"
+              onNavigate={() => goTo("/goals")}
               className="surface-interactive relative isolate flex h-[104px] items-end justify-between overflow-hidden rounded-[24px] border border-[var(--border-hairline)] p-3"
             >
               <LivingScene simple height="104px" className="-z-10" />
@@ -420,16 +446,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col pb-28 md:pb-8">
+      {/* Clipped sideways: a page gliding in must never widen the screen */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip pb-44 md:pb-8">
         {/* Mobile Top Bar */}
         <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
-          <Link href="/today" className="flex min-h-11 items-center gap-2">
+          <Link href="/today" onNavigate={() => goTo("/today")} className="flex min-h-11 items-center gap-2">
             <BrandMark size={34} />
             <span className="font-editorial text-2xl leading-none text-[var(--text-primary)]">
               {settings.app_title}
             </span>
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center">
+            {isSuperAdmin && (
+              <Link
+                href="/admin"
+                onNavigate={() => goTo("/admin")}
+                aria-label="Admin Console"
+                title="Admin Console"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] active:bg-[var(--bg-hover)]"
+              >
+                <ShieldCheck className="h-5 w-5" />
+              </Link>
+            )}
+            <ThemeSwitcher compact />
             <button
               type="button"
               onClick={() => openFocusStudio(null)}
@@ -441,6 +480,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <Link
               href="/settings"
+              onNavigate={() => goTo("/settings")}
               aria-label="Settings"
               title="Settings"
               className="flex h-11 w-11 items-center justify-center"
@@ -453,7 +493,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="h-9 w-9 rounded-full object-cover"
                 />
               ) : (
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-soft)] text-sm font-bold text-[var(--accent-primary)]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-soft)] text-sm font-bold text-[var(--text-primary)]">
                   {initials}
                 </span>
               )}
@@ -520,12 +560,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 {moreItems.map((item) => {
-                  const active = pathname === item.href;
+                  const active = current === item.href;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      onClick={() => setMoreOpen(false)}
+                      prefetch={item.href !== "/admin" || null}
+                      onNavigate={() => {
+                        goTo(item.href);
+                        setMoreOpen(false);
+                      }}
                       aria-current={active ? "page" : undefined}
                       className={`relative flex min-h-16 items-center gap-2.5 rounded-[22px] border bg-[var(--bg-surface)] px-3 text-sm font-bold text-[var(--text-primary)] transition active:scale-[0.97] ${
                         active
@@ -553,41 +597,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
+      {/* Phone: add button, always within reach of the thumb */}
+      <button
+        type="button"
+        onClick={() => openQuickAdd()}
+        aria-label="Quick Add"
+        className="btn-bloom fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] right-4 z-30 flex h-15 w-15 items-center justify-center bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ring-4 ring-[var(--bg-canvas)] md:hidden"
+      >
+        <Plus className="h-7 w-7" />
+      </button>
+
       {/* Phone: bottom navigation */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 items-center rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-1.5 shadow-[var(--shadow-float)] md:hidden"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 items-center rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1 py-1.5 shadow-[var(--shadow-float)] md:hidden"
       >
-        {mobileTabs.slice(0, 2).map((item) => (
-          <MobileTab key={item.href} item={item} active={pathname === item.href} />
-        ))}
-        <button
-          type="button"
-          onClick={() => openQuickAdd()}
-          aria-label="Quick Add"
-          className="btn-bloom mx-auto -mt-7 flex h-15 w-15 items-center justify-center bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ring-4 ring-[var(--bg-canvas)]"
-        >
-          <Plus className="h-7 w-7" />
-        </button>
-        {mobileTabs.slice(2).map((item) => (
-          <MobileTab key={item.href} item={item} active={pathname === item.href} />
+        {mobileTabs.map((item) => (
+          <MobileTab
+            key={item.href}
+            item={item}
+            active={current === item.href}
+            onGo={() => goTo(item.href)}
+          />
         ))}
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold ${
+          className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition active:scale-95 ${
             moreActive
-              ? "text-[var(--accent-primary)]"
+              ? "text-[var(--text-primary)]"
               : "text-[var(--text-secondary)]"
           }`}
         >
-          <LayoutGrid className="h-5 w-5" />
+          <TabIcon icon={LayoutGrid} color="--bloom-4" active={moreActive} />
           More
-          {leftOutCount > 0 && (
-            <span className="absolute right-[24%] top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)] ring-2 ring-[var(--bg-surface)]" />
-          )}
+          {leftOutCount > 0 && <TabCount count={leftOutCount} label="missed tasks" />}
         </button>
       </nav>
 
@@ -597,22 +643,81 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function MobileTab({ item, active }: { item: NavItem; active: boolean }) {
-  const Icon = item.icon;
+/** Says at a glance that this is the Pro space, and whether it is guarding you. */
+function WellbeingBadge({ locked, shields }: { locked: boolean; shields: number }) {
+  if (locked) {
+    return (
+      <span className="seg-active relative z-10 rounded-full bg-[var(--accent-primary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary-ink)]">
+        Locked
+      </span>
+    );
+  }
+  return (
+    <span className="relative z-10 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+      <Crown className="h-3 w-3" />
+      {shields > 0 ? `${shields} on` : "Pro"}
+    </span>
+  );
+}
+
+function TabIcon({
+  icon: Icon,
+  color,
+  active,
+}: {
+  icon: NavItem["icon"];
+  color: string;
+  active: boolean;
+}) {
+  return (
+    <span className="relative flex h-8 w-8 items-center justify-center">
+      <span
+        aria-hidden="true"
+        className={`petal-badge absolute inset-0 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+          active ? "scale-100 opacity-100" : "rotate-[-60deg] scale-50 opacity-0"
+        }`}
+        style={{ background: `var(${color})` }}
+      />
+      <span className={`relative ${active ? "text-[#241430]" : ""}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+    </span>
+  );
+}
+
+function TabCount({ count, label }: { count: number; label: string }) {
+  return (
+    <span className="tabular-time absolute left-[56%] top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 text-[11px] font-bold text-[var(--accent-primary-ink)] ring-2 ring-[var(--bg-canvas)]">
+      {count}
+      <span className="sr-only"> {label}</span>
+    </span>
+  );
+}
+
+function MobileTab({
+  item,
+  active,
+  onGo,
+}: {
+  item: NavItem;
+  active: boolean;
+  onGo: () => void;
+}) {
   return (
     <Link
       href={item.href}
+      prefetch
+      onNavigate={onGo}
       aria-current={active ? "page" : undefined}
-      className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition active:scale-95 ${
+      className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-xs font-bold transition active:scale-95 max-[350px]:text-[11px] ${
         active ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
       }`}
     >
-      {active ? (
-        <SectionIcon href={item.href} icon={Icon} active size={32} />
-      ) : (
-        <Icon className="h-5 w-5" />
-      )}
+      <TabIcon icon={item.icon} color={SECTION_COLOR[item.href] ?? "--bloom-2"} active={active} />
       {item.shortLabel}
+      {item.href === "/wellbeing" && item.badge ? (
+        <TabCount count={item.badge} label="shields on" />
+      ) : null}
     </Link>
   );
 }

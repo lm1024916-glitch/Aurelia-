@@ -22,7 +22,14 @@ export function DayFlower({
   const open = total === 0 ? 0 : Math.round((done / total) * petals);
   const complete = total > 0 && done >= total;
 
+  // The whole drawing sways as one sheet; nothing inside the svg is animated in a loop.
   return (
+    <div className={`aspect-[3/4] ${className}`}>
+      {complete && (
+        <svg viewBox="0 0 240 320" aria-hidden="true" className="halo-breathe absolute inset-0 h-full w-full">
+          <circle cx="120" cy="112" r="108" fill="var(--orb-halo)" />
+        </svg>
+      )}
     <svg
       viewBox="0 0 240 320"
       role="img"
@@ -31,9 +38,10 @@ export function DayFlower({
           ? "No tasks planned yet"
           : `${done} of ${total} tasks finished today`
       }
-      className={className}
+      className="sway relative h-full w-full"
+      style={{ animationDuration: "7s" }}
     >
-      <g className="sway" style={{ animationDuration: "7s" }}>
+      <g>
         <path d="M120 320C130 270 112 230 120 150" fill="none" stroke="var(--leaf-deep)" strokeWidth="9" strokeLinecap="round" />
         <path d="M121 276C152 272 176 248 182 216 150 220 126 242 121 276Z" fill="var(--leaf)" />
         <path d="M121 276C140 262 160 244 182 216" fill="none" stroke="var(--leaf-deep)" strokeWidth="2.5" />
@@ -41,7 +49,6 @@ export function DayFlower({
         <path d="M118 298C102 282 84 264 62 242" fill="none" stroke="var(--leaf-deep)" strokeWidth="2.5" />
 
         <g transform="translate(120 112)">
-          {complete && <circle r="108" fill="var(--orb-halo)" className="twinkle" />}
           {Array.from({ length: petals }, (_, i) => {
             const isOpen = i < open;
             return (
@@ -80,5 +87,6 @@ export function DayFlower({
         </g>
       </g>
     </svg>
+    </div>
   );
 }

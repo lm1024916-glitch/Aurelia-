@@ -7,6 +7,7 @@ import {
 import { resolveAllowedTheme } from "@/lib/plans";
 import { PwaRegistrar } from "@/components/pwa/PwaInstallControl";
 import { AmbientGarden } from "@/components/scenery/AmbientGarden";
+import { PetalBurst } from "@/components/scenery/PetalBurst";
 import "./globals.css";
 
 const youngSerif = Young_Serif({
@@ -87,11 +88,13 @@ export default async function RootLayout({
     <html
       lang="en"
       data-theme={initialTheme}
+      data-scroll-behavior="smooth"
       className={`${youngSerif.variable} ${plusJakartaSans.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-dvh antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent-primary)]">
         <AmbientGarden />
+        <PetalBurst />
         <PwaRegistrar />
         {children}
       </body>
