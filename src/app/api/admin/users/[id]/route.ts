@@ -9,6 +9,8 @@ interface PatchPayload {
   status?: "active" | "suspended";
   plan?: "free" | "pro";
   role?: "USER" | "SUPER_ADMIN";
+  /** Clears a mistaken answer, so the account is asked its age again. */
+  reset_age?: boolean;
 }
 
 export async function PATCH(
@@ -35,6 +37,12 @@ export async function PATCH(
   }
   if (body.role === "USER" || body.role === "SUPER_ADMIN") {
     updates.role = body.role;
+  }
+
+  if (body.reset_age === true) {
+    updates.age_group = null;
+    updates.age_confirmed_at = null;
+    updates.parent_consent_status = "not_needed";
   }
 
   if (Object.keys(updates).length === 0) {
@@ -84,6 +92,9 @@ export async function PATCH(
 
   // Optional Supabase Auth ban/unban when SUPABASE_SECRET_KEY is configured
   const adminClient = createAdminClient();
+  if (adminClient && body.reset_age === true) {
+    await adminClient.from("parental_consents").delete().eq("user_id", id);
+  }
   if (adminClient && updates.status) {
     await adminClient.auth.admin.updateUserById(id, {
       ban_duration: updates.status === "suspended" ? "876000h" : "none",

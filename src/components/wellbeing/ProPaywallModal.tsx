@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -36,6 +37,8 @@ export function ProPaywallModal({
   );
   const [restoring, setRestoring] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
+  const [parentAgrees, setParentAgrees] = useState(false);
+  const needsParent = profile.age_group === "teen";
   const [showSupportFallback, setShowSupportFallback] = useState(false);
   const [isNativeApp, setIsNativeApp] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export function ProPaywallModal({
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ billingCycle }),
+        body: JSON.stringify({ billingCycle, parentAgrees }),
       });
       const data = (await res.json()) as {
         url?: string;
@@ -254,25 +257,34 @@ export function ProPaywallModal({
               {isNativeApp ? (
                 <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
                   <p className="font-semibold text-[var(--text-primary)]">
-                    Manage Pro Upgrade on the Web
+                    Pro can&apos;t be bought in the Android app
                   </p>
                   <p className="mt-1">
-                    Upgrade securely at{" "}
-                    <span className="font-medium text-[var(--text-primary)]">
-                      aurelia-zeta-six.vercel.app
-                    </span>{" "}
-                    with Stripe, then tap{" "}
+                    If your account already has Pro, tap{" "}
                     <span className="font-medium text-[var(--text-primary)]">
                       Restore Purchases
                     </span>{" "}
-                    below to unlock Pro immediately in the Android app.
+                    below.
                   </p>
                 </div>
               ) : (
                 <>
+                  {needsParent && (
+                    <label className="flex items-start gap-3 rounded-2xl bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={parentAgrees}
+                        onChange={(e) => setParentAgrees(e.target.checked)}
+                        className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--accent-primary)]"
+                      />
+                      My parent or guardian agrees to this payment and is paying
+                      for it.
+                    </label>
+                  )}
+
                   <button
                     type="button"
-                    disabled={checkingOut}
+                    disabled={checkingOut || (needsParent && !parentAgrees)}
                     onClick={() => void handleStripeCheckout()}
                     className="btn-bloom flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] disabled:opacity-70"
                   >
@@ -290,9 +302,19 @@ export function ProPaywallModal({
                     )}
                   </button>
 
-                  <p className="text-center text-xs text-[var(--text-muted)]">
-                    Secured by Stripe · Cards, Link &amp; major methods · Cancel
-                    anytime
+                  <p className="text-center text-sm leading-relaxed text-[var(--text-secondary)]">
+                    Renews automatically at{" "}
+                    {billingCycle === "annual" ? "$79 a year" : "$9 a month"}, plus
+                    any tax, until you cancel in Settings. Paid through Stripe. See
+                    the{" "}
+                    <Link
+                      href="/terms#billing"
+                      target="_blank"
+                      className="font-semibold text-[var(--accent-primary)] underline"
+                    >
+                      Terms
+                    </Link>
+                    .
                   </p>
 
                   {showSupportFallback && (

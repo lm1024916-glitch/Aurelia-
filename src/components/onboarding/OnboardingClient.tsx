@@ -12,6 +12,7 @@ import {
   resolveAllowedTheme,
 } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
+import { HEARD_FROM, OCCUPATIONS, STUDY_AREAS } from "@/lib/signupQuestions";
 import { BrandMark } from "@/components/scenery/BrandMark";
 import { LivingScene } from "@/components/scenery/LivingScene";
 import type { AppSettings, ThemeId, UserProfile } from "@/types/aurelia";
@@ -26,7 +27,10 @@ export function OnboardingClient({
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [occupation, setOccupation] = useState("");
+  const [studyFocus, setStudyFocus] = useState("");
+  const [heardFrom, setHeardFrom] = useState("");
   const userIsPro = isProAccount(profile);
   const [selectedTheme, setSelectedTheme] = useState<ThemeId>(() =>
     resolveAllowedTheme(profile.theme_preference, profile, settings)
@@ -94,6 +98,13 @@ export function OnboardingClient({
       .update({
         theme_preference: allowedTheme,
         onboarding_completed: true,
+        ...(profile.age_check_ready
+          ? {
+              occupation: occupation || null,
+              study_focus: studyFocus || null,
+              heard_from: heardFrom || null,
+            }
+          : {}),
       })
       .eq("id", profile.id);
 
@@ -122,11 +133,56 @@ export function OnboardingClient({
           </div>
 
           <span className="tabular-time rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-            Step {step} of 2
+            Step {step} of 3
           </span>
         </div>
 
         {step === 1 ? (
+          <form
+            className="space-y-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setStep(2);
+            }}
+          >
+            <div>
+              <h1 className="font-editorial text-4xl text-[var(--text-primary)]">
+                Tell us a little about you
+              </h1>
+              <p className="mt-1.5 text-[15px] text-[var(--text-secondary)]">
+                Your answers help us improve {settings.app_title}. You can leave
+                any of them empty.
+              </p>
+            </div>
+            <ChoiceQuestion
+              question="What do you do?"
+              options={OCCUPATIONS}
+              value={occupation}
+              onChange={setOccupation}
+            />
+            <ChoiceQuestion
+              question="What are you studying?"
+              options={STUDY_AREAS}
+              value={studyFocus}
+              onChange={setStudyFocus}
+            />
+            <ChoiceQuestion
+              question={`Where did you hear about ${settings.app_title}?`}
+              options={HEARD_FROM}
+              value={heardFrom}
+              onChange={setHeardFrom}
+            />
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                className="btn-bloom inline-flex min-h-12 items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 text-sm font-semibold text-[var(--accent-primary-ink)]"
+              >
+                {occupation || studyFocus || heardFrom ? "Continue" : "Skip"}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </form>
+        ) : step === 2 ? (
           <div className="space-y-6">
             <div>
               <h1 className="font-editorial text-4xl text-[var(--text-primary)]">
@@ -208,10 +264,17 @@ export function OnboardingClient({
               </p>
             ) : null}
 
-            <div className="flex justify-end pt-2">
+            <div className="flex items-center justify-between pt-2">
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(1)}
+                className="min-h-11 rounded-xl px-4 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(3)}
                 className="btn-bloom inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-[var(--accent-primary-ink)]"
               >
                 <Palette className="h-4 w-4" /> Continue
@@ -311,7 +374,7 @@ export function OnboardingClient({
             <div className="flex items-center justify-between pt-2">
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => setStep(2)}
                 className="rounded-xl px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 Back
@@ -329,5 +392,45 @@ export function OnboardingClient({
         )}
       </motion.div>
     </div>
+  );
+}
+
+function ChoiceQuestion({
+  question,
+  options,
+  value,
+  onChange,
+}: {
+  question: string;
+  options: readonly string[];
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-base font-bold text-[var(--text-primary)]">
+        {question}
+      </legend>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {options.map((option) => {
+          const active = value === option;
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(active ? "" : option)}
+              className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold transition active:scale-[0.97] ${
+                active
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                  : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              }`}
+            >
+              {option}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

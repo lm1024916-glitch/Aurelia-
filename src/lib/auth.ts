@@ -5,8 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveThemeId } from "@/lib/themes";
 import {
   resolveReminderSongId,
+  type AgeGroup,
   type AnnouncementTone,
   type AppSettings,
+  type ParentConsentStatus,
   type PlanTier,
   type TimeFormat,
   type UserProfile,
@@ -53,7 +55,16 @@ function mapSettingsRow(row: Record<string, unknown> | null): AppSettings {
   };
 }
 
-function mapUserRow(row: Record<string, unknown>): UserProfile {
+const AGE_GROUPS: AgeGroup[] = ["adult", "teen", "under_13"];
+const CONSENT_STATUSES: ParentConsentStatus[] = [
+  "not_needed",
+  "pending",
+  "approved",
+  "declined",
+  "withdrawn",
+];
+
+export function mapUserRow(row: Record<string, unknown>): UserProfile {
   return {
     id: String(row.id),
     email: String(row.email),
@@ -69,6 +80,15 @@ function mapUserRow(row: Record<string, unknown>): UserProfile {
       row.reminder_song ? String(row.reminder_song) : null
     ),
     onboarding_completed: Boolean(row.onboarding_completed),
+    age_check_ready: "age_group" in row,
+    age_group: AGE_GROUPS.find((g) => g === row.age_group) ?? null,
+    parent_consent_status:
+      CONSENT_STATUSES.find((s) => s === row.parent_consent_status) ??
+      "not_needed",
+    terms_version: row.terms_version ? String(row.terms_version) : null,
+    occupation: row.occupation ? String(row.occupation) : null,
+    study_focus: row.study_focus ? String(row.study_focus) : null,
+    heard_from: row.heard_from ? String(row.heard_from) : null,
     stripe_customer_id: row.stripe_customer_id ? String(row.stripe_customer_id) : null,
     stripe_subscription_id: row.stripe_subscription_id
       ? String(row.stripe_subscription_id)

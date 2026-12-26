@@ -1837,7 +1837,10 @@ export function AureliaProvider({
         pushToast(error?.message ?? "Failed to update settings", "error");
         return false;
       }
-      const next = data as UserProfile;
+      const next: UserProfile = {
+        ...profileRef.current,
+        ...(data as unknown as UserProfile),
+      };
       profileRef.current = next;
       setProfile(next);
       if (patch.theme_preference) {

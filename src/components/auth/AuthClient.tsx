@@ -8,7 +8,14 @@ import { createClient } from "@/lib/supabase/client";
 import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
 import { BrandMark } from "@/components/scenery/BrandMark";
 import { LivingScene } from "@/components/scenery/LivingScene";
-import type { AppSettings } from "@/types/aurelia";
+import {
+  AgeQuestion,
+  AgreementCheckbox,
+  ParentEmailField,
+  Under13Notice,
+} from "@/components/legal/AgeFields";
+import { MIN_PASSWORD_LENGTH, TERMS_VERSION } from "@/lib/legal";
+import type { AgeGroup, AppSettings } from "@/types/aurelia";
 
 export function AuthClient({
   settings,
@@ -35,6 +42,15 @@ export function AuthClient({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(null);
+  const [parentEmail, setParentEmail] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    age?: string;
+    parent?: string;
+    agree?: string;
+    password?: string;
+  }>({});
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(initialError);
@@ -142,6 +158,28 @@ export function AuthClient({
       );
       return;
     }
+
+    if (mode === "signup") {
+      const parent = parentEmail.trim();
+      const next = {
+        age: ageGroup ? undefined : "Choose your age to continue.",
+        parent:
+          ageGroup !== "teen"
+            ? undefined
+            : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parent)
+            ? "Enter your parent's full email address, like name@example.com."
+            : parent.toLowerCase() === email.trim().toLowerCase()
+            ? "That is your own email. Enter your parent's or guardian's email."
+            : undefined,
+        agree: agreed ? undefined : "Tick the box to continue.",
+        password:
+          password.length >= MIN_PASSWORD_LENGTH
+            ? undefined
+            : `Use at least ${MIN_PASSWORD_LENGTH} characters.`,
+      };
+      setFieldErrors(next);
+      if (ageGroup === "under_13" || Object.values(next).some(Boolean)) return;
+    }
     setLoading(true);
 
     if (mode === "login") {
@@ -166,6 +204,9 @@ export function AuthClient({
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
         data: {
           full_name: fullName.trim(),
+          age_group: ageGroup,
+          terms_version: TERMS_VERSION,
+          ...(ageGroup === "teen" ? { parent_email: parentEmail.trim() } : {}),
         },
       },
     });
@@ -181,7 +222,9 @@ export function AuthClient({
       router.refresh();
     } else {
       setSuccessMsg(
-        "Verification link sent! Check your email inbox to activate your account."
+        ageGroup === "teen"
+          ? "Check your own inbox and open the link to confirm your email. After that, we'll email your parent."
+          : "Verification link sent! Check your email inbox to activate your account."
       );
     }
   };
@@ -314,7 +357,8 @@ export function AuthClient({
             <form onSubmit={handleWaitlistSubmit} className="space-y-4">
               <p className="rounded-2xl bg-[var(--bg-subtle)]/70 p-3 text-xs text-[var(--text-secondary)]">
                 New registrations are currently invite-only. Leave your email to
-                join the waitlist.
+                join the waitlist. We only use it to invite you. You
+                need to be 13 or older.
               </p>
 
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
@@ -423,6 +467,12 @@ export function AuthClient({
                 </div>
               )}
 
+              {mode === "signup" && (
+                <p className="text-center text-sm text-[var(--text-secondary)]">
+                  With Google, we ask your age on the next page.
+                </p>
+              )}
+
               <div className="relative flex items-center justify-center text-sm text-[var(--text-secondary)]">
                 <span className="h-px flex-1 bg-[var(--border-hairline)]" />
                 <span className="px-3">or with email</span>
@@ -490,6 +540,20 @@ export function AuthClient({
               ) : (
               <form onSubmit={handleEmailAuth} className="space-y-4">
                 {mode === "signup" && (
+                  <AgeQuestion
+                    value={ageGroup}
+                    onChange={(next) => {
+                      setAgeGroup(next);
+                      setFieldErrors((prev) => ({ ...prev, age: undefined }));
+                    }}
+                    error={fieldErrors.age}
+                  />
+                )}
+                {mode === "signup" && ageGroup === "under_13" ? (
+                  <Under13Notice />
+                ) : (
+                <>
+                {mode === "signup" && (
                   <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                     Full Name
                     <div className="relative">
@@ -528,14 +592,42 @@ export function AuthClient({
                     <input
                       type="password"
                       required
-                      minLength={6}
+                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                      aria-invalid={Boolean(mode === "signup" && fieldErrors.password)}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                     />
                   </div>
+                  {mode === "signup" && (
+                    <span
+                      role={fieldErrors.password ? "alert" : undefined}
+                      className={
+                        fieldErrors.password
+                          ? "font-semibold text-[var(--danger)]"
+                          : "font-normal text-[var(--text-secondary)]"
+                      }
+                    >
+                      Use at least {MIN_PASSWORD_LENGTH} characters.
+                    </span>
+                  )}
                 </label>
+
+                {mode === "signup" && ageGroup === "teen" && (
+                  <ParentEmailField
+                    value={parentEmail}
+                    onChange={setParentEmail}
+                    error={fieldErrors.parent}
+                  />
+                )}
+                {mode === "signup" && (
+                  <AgreementCheckbox
+                    checked={agreed}
+                    onChange={setAgreed}
+                    error={fieldErrors.agree}
+                  />
+                )}
 
                 <button
                   type="submit"
@@ -548,6 +640,8 @@ export function AuthClient({
                     ? "Sign In"
                     : "Create Workspace"}
                 </button>
+                </>
+                )}
               </form>
               )}
               {!otpMode && mode === "login" && (

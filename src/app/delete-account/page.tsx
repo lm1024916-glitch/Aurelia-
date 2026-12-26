@@ -62,7 +62,8 @@ export default async function DeleteAccountInfoPage() {
             </li>
             <li>
               Your authentication user record, tasks, notes, boundaries, goals,
-              habits, and Digital Wellbeing logs are deleted immediately.
+              habits, support messages and Digital Wellbeing logs are deleted
+              immediately.
             </li>
             <li>
               Any active Aurelia Pro subscription is cancelled right away, so you

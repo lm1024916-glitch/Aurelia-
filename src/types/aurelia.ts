@@ -54,6 +54,14 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+export type AgeGroup = "adult" | "teen" | "under_13";
+export type ParentConsentStatus =
+  | "not_needed"
+  | "pending"
+  | "approved"
+  | "declined"
+  | "withdrawn";
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -67,6 +75,14 @@ export interface UserProfile {
   notifications_enabled: boolean;
   reminder_song: ReminderSongId;
   onboarding_completed: boolean;
+  /** False only while the database update that adds the age question is missing. */
+  age_check_ready: boolean;
+  age_group: AgeGroup | null;
+  parent_consent_status: ParentConsentStatus;
+  terms_version: string | null;
+  occupation: string | null;
+  study_focus: string | null;
+  heard_from: string | null;
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
   stripe_price_id?: string | null;

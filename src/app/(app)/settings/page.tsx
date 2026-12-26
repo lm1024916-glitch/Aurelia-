@@ -41,6 +41,23 @@ import {
   type TimeFormat,
 } from "@/types/aurelia";
 
+const EXPORT_TABLES = [
+  "tasks",
+  "not_to_do_items",
+  "not_to_do_logs",
+  "goals",
+  "goal_steps",
+  "habits",
+  "habit_logs",
+  "daily_checkins",
+  "wellbeing_blocking_rules",
+  "wellbeing_app_limits",
+  "wellbeing_focus_sessions",
+  "wellbeing_usage_logs",
+  "support_threads",
+  "support_messages",
+] as const;
+
 export default function SettingsPage() {
   const {
     profile,
@@ -48,12 +65,6 @@ export default function SettingsPage() {
     isPro,
     isSuperAdmin,
     tasks,
-    boundaries,
-    goals,
-    goalSteps,
-    habits,
-    habitLogs,
-    dailyCheckins,
     updateProfile,
     pushToast,
     notifyTaskEvent,
@@ -79,6 +90,7 @@ export default function SettingsPage() {
     NotificationPermission | "unsupported"
   >("default");
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -135,38 +147,52 @@ export default function SettingsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleExportJson = () => {
-    if (!isPro) {
-      pushToast("Workspace JSON & CSV exports require Aurelia Pro.", "info");
-      return;
+  // Everyone can download everything kept about them, on any plan.
+  const handleExportJson = async () => {
+    setExporting(true);
+    try {
+      const payload: Record<string, unknown> = {
+        exported_at: new Date().toISOString(),
+      };
+      const { data: account, error: accountError } = await supabase
+        .from("users")
+        .select("*")
+        .eq("id", profile.id)
+        .single();
+      if (accountError) throw accountError;
+      payload.account = account;
+      for (const table of EXPORT_TABLES) {
+        const rows: unknown[] = [];
+        // The database returns at most 1,000 rows at a time.
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabase
+            .from(table)
+            .select("*")
+            .eq("user_id", profile.id)
+            .order("id")
+            .range(from, from + 999);
+          if (error) throw error;
+          rows.push(...data);
+          if (data.length < 1000) break;
+        }
+        payload[table] = rows;
+      }
+      downloadFile(
+        JSON.stringify(payload, null, 2),
+        `aurelia-export-${new Date().toISOString().slice(0, 10)}.json`,
+        "application/json"
+      );
+      pushToast("Your data has been downloaded");
+    } catch {
+      pushToast("Your data could not be downloaded. Please try again.", "error");
+    } finally {
+      setExporting(false);
     }
-    const payload = {
-      exported_at: new Date().toISOString(),
-      account: {
-        email: profile.email,
-        full_name: profile.full_name,
-        plan: profile.plan,
-        theme: profile.theme_preference,
-      },
-      tasks,
-      not_to_do_items: boundaries,
-      goals,
-      goal_steps: goalSteps,
-      habits,
-      habit_logs: habitLogs,
-      daily_checkins: dailyCheckins,
-    };
-    downloadFile(
-      JSON.stringify(payload, null, 2),
-      `aurelia-export-${new Date().toISOString().slice(0, 10)}.json`,
-      "application/json"
-    );
-    pushToast("Exported workspace backup (JSON)");
   };
 
   const handleExportCsv = () => {
     if (!isPro) {
-      pushToast("Workspace JSON & CSV exports require Aurelia Pro.", "info");
+      pushToast("The Tasks CSV export is part of Aurelia Pro.", "info");
       return;
     }
     const header = [
@@ -610,39 +636,24 @@ export default function SettingsPage() {
       {/* Data Export */}
       <section className="surface-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-              Data Ownership & Export
-            </h2>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
-              {!isPro && <Lock className="h-2.5 w-2.5" />}
-              Pro
-            </span>
-          </div>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {isPro
-              ? "Download your complete schedule, notes, and Not-To-Do history anytime."
-              : "Full JSON backup & Tasks CSV exports are unlocked with Aurelia Pro."}
+          <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
+            Data Ownership & Export
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Download everything we keep about you, for free. The spreadsheet of
+            your tasks is part of Pro.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
-            aria-disabled={!isPro}
-            onClick={handleExportJson}
-            className={`inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition ${
-              isPro
-                ? "hover:bg-[var(--bg-hover)]"
-                : "cursor-not-allowed opacity-55"
-            }`}
+            disabled={exporting}
+            onClick={() => void handleExportJson()}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60"
           >
-            {isPro ? (
-              <Download className="h-3.5 w-3.5" />
-            ) : (
-              <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-            )}{" "}
-            Export JSON
+            <Download className="h-3.5 w-3.5" />{" "}
+            {exporting ? "Preparing..." : "Download my data"}
           </button>
           <button
             type="button"
@@ -708,6 +719,9 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-secondary)]">
+          <Link href="/support" className="underline hover:text-[var(--text-primary)]">
+            Support
+          </Link>
           <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
             Privacy Policy
           </Link>
