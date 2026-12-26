@@ -68,12 +68,8 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (claims && (pathname === "/auth" || pathname === "/login")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/today";
-    url.search = "";
-    return NextResponse.redirect(url);
-  }
+  // The login page itself sends logged-in people on to /today. Doing it here would
+  // loop forever for a login whose account was deleted: a valid token, no profile.
 
   return supabaseResponse;
 }
