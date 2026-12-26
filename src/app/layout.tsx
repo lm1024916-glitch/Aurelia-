@@ -1,17 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, Young_Serif } from "next/font/google";
 import {
   getPublicSettings,
   getServerAppContext,
 } from "@/lib/auth";
 import { resolveAllowedTheme } from "@/lib/plans";
 import { PwaRegistrar } from "@/components/pwa/PwaInstallControl";
+import { AmbientGarden } from "@/components/scenery/AmbientGarden";
 import "./globals.css";
 
-const instrumentSerif = Instrument_Serif({
+const youngSerif = Young_Serif({
   subsets: ["latin"],
   weight: "400",
-  style: ["normal", "italic"],
   variable: "--font-serif-loaded",
   display: "swap",
 });
@@ -28,8 +28,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf7f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
+    { media: "(prefers-color-scheme: light)", color: "#fff2e8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0f22" },
   ],
 };
 
@@ -87,10 +87,11 @@ export default async function RootLayout({
     <html
       lang="en"
       data-theme={initialTheme}
-      className={`${instrumentSerif.variable} ${plusJakartaSans.variable}`}
+      className={`${youngSerif.variable} ${plusJakartaSans.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-dvh antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent-primary)]">
+        <AmbientGarden />
         <PwaRegistrar />
         {children}
       </body>

@@ -79,12 +79,12 @@ export function PlanStatusCard() {
       <section className="surface-card accent-glow-ring flex flex-col justify-between gap-4 border-[var(--accent-primary)]/40 p-6 sm:flex-row sm:items-center">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
               <Crown className="h-3 w-3" />{" "}
               {isPro ? "Aurelia Pro Active" : "Essential (Free)"}
             </span>
             {isPro && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-secondary)]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-secondary)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-secondary)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-secondary)]">
                 <CheckCircle2 className="h-3 w-3" /> Wellbeing Unlocked
               </span>
             )}
@@ -133,7 +133,7 @@ export function PlanStatusCard() {
           {isPro ? (
             <Link
               href="/wellbeing"
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+              className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               <Shield className="h-3.5 w-3.5" /> Open Wellbeing Hub
             </Link>
@@ -141,7 +141,7 @@ export function PlanStatusCard() {
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+              className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               <Crown className="h-3.5 w-3.5" /> Upgrade to Pro
             </button>

@@ -18,8 +18,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
     orientation: "portrait-primary",
-    background_color: "#FAF7F2",
-    theme_color: "#C46D53",
+    background_color: "#fff2e8",
+    theme_color: "#fff2e8",
     categories: ["productivity", "lifestyle"],
     icons: [
       {

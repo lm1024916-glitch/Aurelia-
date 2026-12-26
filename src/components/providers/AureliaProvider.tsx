@@ -2063,11 +2063,11 @@ export function AureliaProvider({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+                <span className="petal-badge mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
                   <BellRing className="h-4.5 w-4.5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
+                  <p className="text-xs font-semibold text-[var(--accent-primary)]">
                     Task Reminder · {activeReminder.subtitle}
                   </p>
                   <h4 className="mt-0.5 truncate font-editorial text-xl text-[var(--text-primary)]">
@@ -2113,7 +2113,7 @@ export function AureliaProvider({
                       )}
                     </span>
                   </span>
-                  <span className="tabular-time shrink-0 text-[11px] font-semibold text-[var(--text-secondary)]">
+                  <span className="tabular-time shrink-0 text-xs font-semibold text-[var(--text-secondary)]">
                     {reminderPlayback.isPlaying
                       ? `0:${String(reminderPlayback.elapsedSeconds).padStart(2, "0")} / 0:${REMINDER_SONG_DURATION_SEC}`
                       : "0:30 melody finished"}
@@ -2154,7 +2154,7 @@ export function AureliaProvider({
                         dismissActiveReminder();
                         void updateTask(tId, { status: "in_progress" });
                       }}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+                      className="btn-bloom inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
                     >
                       <Play className="h-3 w-3" /> Start Task
                     </button>
@@ -2208,7 +2208,7 @@ export function AureliaProvider({
                       void setReminderSong("off");
                     }}
                     title="Turn off reminder song for future reminders"
-                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[#C44F44]"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--danger)]"
                   >
                     <VolumeX className="h-3.5 w-3.5" /> Turn Off Song
                   </button>
@@ -2253,7 +2253,7 @@ export function AureliaProvider({
                   </span>
                 )}
                 {toast.tone === "error" && (
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#C44F44]/15 text-[#C44F44]">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[var(--danger)]/15 text-[var(--danger)]">
                     <AlertCircle className="h-4 w-4" />
                   </span>
                 )}
@@ -2266,7 +2266,7 @@ export function AureliaProvider({
                 <div className="min-w-0 flex-1">
                   {toast.title && (
                     <div className="flex items-center gap-1.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)]">
+                      <p className="text-xs font-semibold text-[var(--accent-primary)]">
                         {toast.title}
                       </p>
                       {toast.hasSound && (
@@ -2287,7 +2287,7 @@ export function AureliaProvider({
                         toast.onAction?.();
                         dismissToast(toast.id);
                       }}
-                      className="mt-1.5 rounded-lg bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
+                      className="btn-bloom mt-1.5 rounded-lg bg-[var(--accent-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary-ink)]"
                     >
                       {toast.actionLabel}
                     </button>

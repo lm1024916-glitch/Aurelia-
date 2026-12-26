@@ -53,7 +53,7 @@ export function UsageInsightsDashboard() {
     <section className="surface-card space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+          <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
             <BarChart3 className="h-5 w-5" />
           </span>
           <div>
@@ -61,7 +61,7 @@ export function UsageInsightsDashboard() {
               <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
                 Detailed Usage Insights
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                 {!hasProAccess && <Lock className="h-2.5 w-2.5" />} Pro
               </span>
             </div>
@@ -81,7 +81,7 @@ export function UsageInsightsDashboard() {
                 onClick={() => setRange(opt)}
                 className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition ${
                   range === opt
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)]"
                 }`}
               >
@@ -94,7 +94,7 @@ export function UsageInsightsDashboard() {
             <button
               type="button"
               onClick={() => openPaywall("usage_insights")}
-              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
+              className="btn-bloom inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
             >
               <Crown className="h-3.5 w-3.5" /> Unlock
             </button>
@@ -105,49 +105,49 @@ export function UsageInsightsDashboard() {
       {/* KPI Metrics Row */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-xs font-semibold text-[var(--text-muted)]">
             Time Reclaimed
           </p>
           <p className="tabular-time font-editorial mt-1 text-3xl text-[var(--accent-secondary)]">
             {formatDuration(summary.totalSavedMinutes)}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
             {summary.activeShieldCount} feed shield(s) active
           </p>
         </div>
 
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-xs font-semibold text-[var(--text-muted)]">
             Deep Focus Logged
           </p>
           <p className="tabular-time font-editorial mt-1 text-3xl text-[var(--text-primary)]">
             {formatDuration(summary.totalFocusMinutes)}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
             {summary.completedSessions} completed sessions
           </p>
         </div>
 
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-xs font-semibold text-[var(--text-muted)]">
             Screen Time Logged
           </p>
           <p className="tabular-time font-editorial mt-1 text-3xl text-[var(--text-primary)]">
             {formatDuration(summary.totalUsedMinutes)}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
             Across distracting apps
           </p>
         </div>
 
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="text-xs font-semibold text-[var(--text-muted)]">
             Strict Lock Holds
           </p>
           <p className="tabular-time font-editorial mt-1 text-3xl text-[var(--accent-primary)]">
             {summary.strictSessionsCompleted}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
             {summary.bypassAttempts} urges blocked
           </p>
         </div>
@@ -160,13 +160,13 @@ export function UsageInsightsDashboard() {
             <span className="text-xs font-semibold text-[var(--text-primary)]">
               7-Day Focus &amp; Distraction Breakdown
             </span>
-            <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+            <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
               <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" />{" "}
+                <span className="h-2 w-2 rounded-full bg-[var(--leaf)]" />{" "}
                 Focus
               </span>
               <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#C44F44]/75" /> App
+                <span className="h-2 w-2 rounded-full bg-[var(--bloom-4)]" /> App
                 Usage
               </span>
             </div>
@@ -190,16 +190,16 @@ export function UsageInsightsDashboard() {
                   <div className="flex h-28 w-full items-end justify-center gap-1">
                     <div
                       title={`Focus: ${day.focusMinutes}m`}
-                      className="w-2.5 rounded-t-md bg-[var(--accent-primary)] transition-all"
+                      className="w-2.5 rounded-t-md bg-[var(--leaf)] transition-all"
                       style={{ height: `${focusHeight}px` }}
                     />
                     <div
                       title={`App Usage: ${day.distractionMinutes}m`}
-                      className="w-2.5 rounded-t-md bg-[#C44F44]/75 transition-all"
+                      className="w-2.5 rounded-t-md bg-[var(--bloom-4)] transition-all"
                       style={{ height: `${useHeight}px` }}
                     />
                   </div>
-                  <span className="tabular-time text-[10px] text-[var(--text-muted)]">
+                  <span className="tabular-time text-[11px] text-[var(--text-muted)]">
                     {day.label.split(",")[0]}
                   </span>
                 </div>
@@ -224,7 +224,7 @@ export function UsageInsightsDashboard() {
                     minutes_saved: 15,
                   })
                 }
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--accent-primary)]"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-2 py-1 text-xs font-semibold text-[var(--accent-primary)]"
                 title="Log 15m distraction resisted"
               >
                 <Plus className="h-3 w-3" /> Log +15m Saved
@@ -277,7 +277,7 @@ export function UsageInsightsDashboard() {
       {/* Focus Session History */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          <h3 className="text-base font-bold text-[var(--text-primary)]">
             Recent Focus Session History
           </h3>
         </div>
@@ -305,7 +305,7 @@ export function UsageInsightsDashboard() {
                       {session.label}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                     {session.mode === "pomodoro" ? "Pomodoro" : "Deep Timer"} ·{" "}
                     {session.elapsed_minutes || session.target_minutes}m
                     {session.bypass_attempts > 0
@@ -315,7 +315,7 @@ export function UsageInsightsDashboard() {
                 </div>
 
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     session.status === "completed"
                       ? "bg-[var(--accent-secondary)]/15 text-[var(--accent-secondary)]"
                       : session.status === "active"

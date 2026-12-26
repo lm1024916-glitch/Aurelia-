@@ -66,7 +66,7 @@ export function AppLimitsPanel() {
     <section className="surface-card space-y-5 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+          <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
             <Gauge className="h-5 w-5" />
           </span>
           <div>
@@ -74,7 +74,7 @@ export function AppLimitsPanel() {
               <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
                 App Limits &amp; Daily Budgets
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                 {!hasProAccess && <Lock className="h-2.5 w-2.5" />} Pro
               </span>
             </div>
@@ -129,7 +129,7 @@ export function AppLimitsPanel() {
           />
           <button
             type="submit"
-            className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
+            className="btn-bloom rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
           >
             Save Limit
           </button>
@@ -150,7 +150,7 @@ export function AppLimitsPanel() {
               key={limit.app_key}
               className={`space-y-3 rounded-2xl border p-4 transition ${
                 overLimit
-                  ? "border-[#C44F44]/45 bg-[#C44F44]/8"
+                  ? "border-[var(--danger)]/45 bg-[var(--danger)]/8"
                   : limit.is_enabled
                   ? "border-[var(--accent-primary)]/40 bg-[var(--bg-canvas)]"
                   : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/65"
@@ -163,7 +163,7 @@ export function AppLimitsPanel() {
                       {limit.app_name}
                     </p>
                     {overLimit && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#C44F44]/15 px-2 py-0.5 text-[10px] font-semibold text-[#C44F44]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)]">
                         <ShieldAlert className="h-3 w-3" /> Budget Reached
                       </span>
                     )}
@@ -197,7 +197,7 @@ export function AppLimitsPanel() {
                     !hasProAccess
                       ? "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                       : limit.is_enabled
-                      ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                      ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                       : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
                   }`}
                 >
@@ -219,7 +219,7 @@ export function AppLimitsPanel() {
                 <div
                   className={`h-full rounded-full transition-all ${
                     overLimit
-                      ? "bg-[#C44F44]"
+                      ? "bg-[var(--danger)]"
                       : pct >= 80
                       ? "bg-[#C9933B]"
                       : "bg-[var(--accent-secondary)]"
@@ -228,7 +228,7 @@ export function AppLimitsPanel() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <label className="flex items-center gap-2 text-[var(--text-secondary)]">
                   <span>Daily Cap:</span>
                   <select

@@ -19,7 +19,7 @@ const OFFLINE_HTML = `<!doctype html>
         display: grid;
         place-items: center;
         padding: 24px;
-        background: #faf7f2;
+        background: #fff2e8;
         color: #211d1a;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
@@ -55,7 +55,7 @@ const OFFLINE_HTML = `<!doctype html>
         padding: 11px 22px;
         font-size: 13px;
         font-weight: 600;
-        background: #c46d53;
+        background: #bf3420;
         color: #ffffff;
         cursor: pointer;
       }

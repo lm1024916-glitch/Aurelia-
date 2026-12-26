@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
   Ban,
@@ -10,25 +9,32 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  CloudFog,
+  CloudRain,
+  CloudSun,
   Compass,
   Flame,
   Headphones,
-  HeartHandshake,
   Lock,
   Music2,
   Repeat,
   Shield,
   ShieldCheck,
-  Sparkles,
   Sun,
   Trees,
   VolumeX,
   Wand2,
+  Wind,
 } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
+import { DayFlower } from "@/components/scenery/DayFlower";
+import {
+  LivingScene,
+  type SceneWeather,
+} from "@/components/scenery/LivingScene";
 import {
   formatEditorialDate,
   formatShortDate,
@@ -42,12 +48,23 @@ import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import { getReminderSongLabel } from "@/lib/reminderMelody";
 import { resolveReminderSongId, type MoodPulse } from "@/types/aurelia";
 
-const MOOD_OPTIONS: { id: MoodPulse; label: string; hint: string }[] = [
-  { id: "calm", label: "Calm", hint: "Move steadily through what matters." },
-  { id: "focused", label: "Focused", hint: "Protect your deep blocks fiercely." },
-  { id: "energized", label: "Energized", hint: "Great day to tackle a bold milestone." },
-  { id: "tired", label: "Low Energy", hint: "Protect 1 priority block and release the rest." },
-  { id: "overwhelmed", label: "Overwhelmed", hint: "Shrink the day to one small next step." },
+const SHORTCUT_CLASS =
+  "inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]";
+
+/** Checking in with a mood also changes the weather over today's landscape. */
+const MOOD_OPTIONS: {
+  id: MoodPulse;
+  label: string;
+  hint: string;
+  weather: SceneWeather;
+  icon: React.ComponentType<{ className?: string }>;
+  color: string;
+}[] = [
+  { id: "calm", label: "Calm", hint: "Move steadily through what matters.", weather: "calm", icon: CloudSun, color: "--leaf" },
+  { id: "focused", label: "Focused", hint: "Protect your deep blocks fiercely.", weather: "clear", icon: Sun, color: "--bloom-2" },
+  { id: "energized", label: "Energized", hint: "Great day to tackle a bold milestone.", weather: "breeze", icon: Wind, color: "--bloom-1" },
+  { id: "tired", label: "Low energy", hint: "Protect 1 priority block and release the rest.", weather: "mist", icon: CloudFog, color: "--petal-3" },
+  { id: "overwhelmed", label: "Overwhelmed", hint: "Shrink the day to one small next step.", weather: "rain", icon: CloudRain, color: "--bloom-4" },
 ];
 
 export default function TodayPage() {
@@ -122,10 +139,6 @@ export default function TodayPage() {
     () => todayTasks.filter((t) => t.status === "completed").length,
     [todayTasks]
   );
-  const inProgressCount = useMemo(
-    () => todayTasks.filter((t) => t.status === "in_progress").length,
-    [todayTasks]
-  );
   const leftOutCount = useMemo(
     () =>
       tasks.filter(
@@ -163,11 +176,6 @@ export default function TodayPage() {
     todayTasks.length === 0
       ? 0
       : Math.round((completedCount / todayTasks.length) * 100);
-
-  const ringRadius = 42;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset =
-    ringCircumference - (completionPct / 100) * ringCircumference;
 
   const timedTasks = todayTasks.filter((t) => Boolean(t.start_time));
   const anytimeTasks = todayTasks.filter((t) => !t.start_time);
@@ -247,259 +255,196 @@ export default function TodayPage() {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Hero Header & Progress Ring */}
-      <section className="surface-card relative overflow-hidden p-6 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(circle at 88% 12%, var(--accent-soft), transparent 46%)",
-          }}
+    <div className="space-y-5 sm:space-y-7">
+      {/* The day as a landscape: the sun climbs and petals open as tasks finish */}
+      <section className="surface-card relative isolate overflow-hidden">
+        <LivingScene
+          className="-z-10"
+          height="17rem"
+          rise={todayTasks.length === 0 ? 0.35 : 0.1 + (completionPct / 100) * 0.9}
+          bloom={todayTasks.length === 0 ? 0.4 : 0.25 + (completionPct / 100) * 0.75}
+          weather={activeMoodMeta.weather}
+          orbX={775}
         />
 
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
-                <Sun className="h-3 w-3" /> Today&apos;s Focus
-              </span>
-              {activeOrNextTask && (
-                <button
-                  type="button"
-                  onClick={() => openFocusStudio(activeOrNextTask.task)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 px-3 py-1 text-[11px] font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-secondary)]"
-                >
-                  <Headphones className="h-3 w-3 text-[var(--accent-secondary)]" />
-                  {activeOrNextTask.mode === "now" ? "In Flow:" : "Up Next:"}{" "}
-                  <span className="max-w-[180px] truncate">
-                    {activeOrNextTask.task.title}
-                  </span>
-                </button>
-              )}
-              <Link
-                href="/settings#reminder-song"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
-              >
-                {resolveReminderSongId(profile.reminder_song) === "off" ? (
-                  <VolumeX className="h-3 w-3 text-[var(--text-muted)]" />
-                ) : (
-                  <Music2 className="h-3 w-3 text-[var(--accent-primary)]" />
-                )}
-                Reminder Song:{" "}
-                <strong className="text-[var(--text-primary)]">
-                  {getReminderSongLabel(
-                    resolveReminderSongId(profile.reminder_song),
-                    reminderPlayback.customSongName
-                  )}
-                </strong>
-              </Link>
-            </div>
+        <div className="relative px-5 pb-56 pt-6 sm:px-8 sm:pb-20 sm:pt-8 md:min-h-[440px] md:pr-72 lg:pr-80">
+          <p className="text-[15px] font-bold text-[var(--text-primary)]">
+            {formatEditorialDate(todayKey)}
+          </p>
+          <h1 className="font-editorial mt-1.5 text-[42px] leading-[1.04] text-[var(--text-primary)] sm:text-6xl">
+            {greeting}, <span className="swash">{firstName}</span>
+          </h1>
+          <p className="tabular-time mt-6 max-w-md text-base font-medium leading-relaxed text-[var(--text-primary)]">
+            {todayTasks.length === 0
+              ? "Your meadow is open. Plant one thing you want to do today."
+              : completedCount === todayTasks.length
+              ? "Everything is in full bloom. The rest of the day is yours."
+              : `${todayTasks.length - completedCount} of ${todayTasks.length} ${
+                  todayTasks.length === 1 ? "task" : "tasks"
+                } still to bloom${
+                  totalFocusMinutes > 0
+                    ? `, with ${(totalFocusMinutes / 60).toFixed(1)} hours planned`
+                    : ""
+                }.`}
+          </p>
 
-            <h1 className="font-editorial text-4xl leading-tight text-[var(--text-primary)] sm:text-5xl">
-              {greeting}, <span className="editorial-gradient-text italic">{firstName}</span>.
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)] sm:text-base">
-              {formatEditorialDate(todayKey)} ·{" "}
-              <span className="tabular-time font-medium text-[var(--text-primary)]">
-                {todayTasks.length} scheduled
-              </span>{" "}
-              {totalFocusMinutes > 0 && (
-                <>
-                  ·{" "}
-                  <span className="tabular-time">
-                    {(totalFocusMinutes / 60).toFixed(1)}h time-blocked
-                  </span>
-                </>
-              )}
-            </p>
-
-            {/* Quick Contextual Pills */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {inProgressCount > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)]">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent-primary)]" />
-                  {inProgressCount} active right now
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openQuickAdd({ scheduled_date: todayKey })}
+              className="btn-bloom inline-flex min-h-12 items-center gap-2 bg-[var(--accent-primary)] px-5 text-sm font-bold text-[var(--accent-primary-ink)]"
+            >
+              <CalendarPlus className="h-4 w-4" /> Add task
+            </button>
+            <button
+              type="button"
+              onClick={() => openFocusStudio(activeOrNextTask?.task ?? null)}
+              title="Enter Ambient Focus Studio"
+              className="inline-flex min-h-12 max-w-full items-center gap-2 rounded-full bg-[var(--bg-surface)] px-5 text-sm font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 active:scale-[0.97]"
+            >
+              <Headphones className="h-4 w-4 shrink-0 text-[var(--accent-secondary)]" />
+              {activeOrNextTask ? (
+                <span className="truncate sm:max-w-64">
+                  {activeOrNextTask.mode === "now" ? "Now: " : "Next: "}
+                  {activeOrNextTask.task.title}
                 </span>
+              ) : (
+                "Focus"
               )}
-
-              {leftOutCount > 0 && (
-                <Link
-                  href="/left-out"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 px-3 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
-                >
-                  {leftOutCount} rolled over from earlier
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              )}
-
-              {settings.feature_not_to_do && todayBoundaries.length > 0 && (
-                <Link
-                  href="/boundaries"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 px-3 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
-                >
-                  <Ban className="h-3 w-3 text-[var(--accent-secondary)]" />
-                  <span className="tabular-time">
-                    {keptTodayCount}/{todayBoundaries.length} boundaries kept
-                  </span>
-                </Link>
-              )}
-
-              <Link
-                href="/wellbeing"
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  hasProAccess
-                    ? "border-[var(--accent-primary)]/40 bg-[var(--accent-soft)]/70 text-[var(--accent-primary)]"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {hasProAccess ? (
-                  <ShieldCheck className="h-3 w-3" />
-                ) : (
-                  <Lock className="h-3 w-3" />
-                )}
-                <span>
-                  {isStrictLocked
-                    ? "Strict Shield Lock Active"
-                    : hasProAccess
-                    ? `Wellbeing (${activeShieldRules.length} shields)`
-                    : "Wellbeing & Shields · Pro"}
-                </span>
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Luminous Progress Ring + Actions */}
-          <div className="flex items-center gap-5 self-start rounded-[24px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 px-5 py-4 shadow-sm lg:self-auto">
-            <div className="relative h-24 w-24 shrink-0">
-              <svg className="h-24 w-24 -rotate-90" viewBox="0 0 100 100">
-                <circle
-                  cx="50"
-                  cy="50"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="var(--border-hairline)"
-                  strokeWidth="7"
-                />
-                <motion.circle
-                  cx="50"
-                  cy="50"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="var(--accent-primary)"
-                  strokeWidth="7"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  initial={{ strokeDashoffset: ringCircumference }}
-                  animate={{ strokeDashoffset: ringOffset }}
-                  transition={{ type: "spring", stiffness: 120, damping: 20 }}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="tabular-time text-xl font-bold text-[var(--text-primary)]">
-                  {completionPct}%
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-[var(--text-secondary)]">
-                Daily Completion
-              </p>
-              <p className="tabular-time text-sm font-semibold text-[var(--text-primary)]">
-                {completedCount} of {todayTasks.length} complete
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => openQuickAdd({ scheduled_date: todayKey })}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
-                >
-                  <CalendarPlus className="h-3.5 w-3.5" /> Add Task
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    openFocusStudio(activeOrNextTask?.task ?? null)
-                  }
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-secondary)]"
-                  title="Enter Ambient Focus Studio"
-                >
-                  <Headphones className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
-                  Focus
-                </button>
-              </div>
-            </div>
+            </button>
           </div>
         </div>
 
-        {/* Daily Pulse & Morning Intention Bar */}
-        <div className="relative mt-6 grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-5 lg:grid-cols-12 lg:items-center">
-          <div className="space-y-2 lg:col-span-6">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-secondary)]">
-                <HeartHandshake className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                Daily Pulse:
-              </span>
-              <span className="text-[var(--text-muted)]">
-                {activeMoodMeta.hint}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
+        <DayFlower
+          total={todayTasks.length}
+          done={completedCount}
+          className="pointer-events-none absolute -bottom-3 right-6 h-56 w-auto sm:right-8 sm:h-72 md:right-6 md:h-[390px] lg:right-10"
+        />
+      </section>
+
+      {/* Mood, intention and shortcuts */}
+      <section className="surface-card card-sprig p-5 sm:p-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div>
+            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
+              How is your weather today?
+            </h2>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              {activeMoodMeta.hint}
+            </p>
+            <div
+              role="group"
+              aria-label="Mood"
+              className="mt-3 grid grid-cols-5 gap-1"
+            >
               {MOOD_OPTIONS.map((m) => {
                 const selected = activeMood === m.id;
+                const Icon = m.icon;
                 return (
                   <button
                     key={m.id}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() =>
                       void upsertDailyCheckin({
                         checkin_date: todayKey,
                         mood: m.id,
                       })
                     }
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    className={`flex min-w-0 flex-col items-center gap-1.5 rounded-[20px] px-0.5 py-2 text-center text-xs leading-tight transition active:scale-95 ${
                       selected
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        ? "bg-[var(--bg-subtle)] font-bold text-[var(--text-primary)]"
+                        : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                     }`}
                   >
-                    {m.label}
+                    <span
+                      className="petal-badge flex h-12 w-12 items-center justify-center transition"
+                      style={{
+                        background: selected
+                          ? `var(${m.color})`
+                          : `color-mix(in srgb, var(${m.color}) 28%, transparent)`,
+                        color: selected ? "#241430" : "var(--text-primary)",
+                      }}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="max-w-full max-[400px]:text-[11px]">{m.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <form
-            onSubmit={handleSaveIntention}
-            className="flex items-center gap-2 lg:col-span-6"
-          >
-            <input
-              type="text"
-              value={intentionDraft}
-              onChange={(e) => setIntentionDraft(e.target.value)}
-              placeholder="Today's anchor intention (e.g., Protect 2 calm hours before noon)..."
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={savingIntention}
-              className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-primary)] disabled:opacity-50"
+          <form onSubmit={handleSaveIntention}>
+            <label
+              htmlFor="today-intention"
+              className="font-editorial text-2xl text-[var(--text-primary)]"
             >
-              {savingIntention ? "..." : "Set Anchor"}
-            </button>
+              Today&apos;s intention
+            </label>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              One sentence to come back to.
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                id="today-intention"
+                type="text"
+                value={intentionDraft}
+                onChange={(e) => setIntentionDraft(e.target.value)}
+                placeholder="Protect 2 calm hours before noon"
+                className="min-h-12 w-full min-w-0 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={savingIntention}
+                className="min-h-12 shrink-0 rounded-full bg-[var(--bg-subtle)] px-5 text-sm font-bold text-[var(--text-primary)] transition hover:brightness-95 active:scale-[0.97] disabled:opacity-50"
+              >
+                {savingIntention ? "Saving" : "Set"}
+              </button>
+            </div>
           </form>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+          {leftOutCount > 0 && (
+            <Link href="/left-out" className={SHORTCUT_CLASS}>
+              <ArrowRight className="h-4 w-4 text-[var(--accent-primary)]" />
+              {leftOutCount} from earlier days
+            </Link>
+          )}
+          {settings.feature_not_to_do && todayBoundaries.length > 0 && (
+            <Link href="/boundaries" className={SHORTCUT_CLASS}>
+              <Ban className="h-4 w-4 text-[var(--accent-primary)]" />
+              <span className="tabular-time">
+                {keptTodayCount} of {todayBoundaries.length} boundaries kept
+              </span>
+            </Link>
+          )}
+          {!hasProAccess && (
+            <Link href="/wellbeing" className={SHORTCUT_CLASS}>
+              <Lock className="h-4 w-4 text-[var(--accent-primary)]" />
+              Wellbeing shields (Pro)
+            </Link>
+          )}
+          <Link href="/settings#reminder-song" className={SHORTCUT_CLASS}>
+            {resolveReminderSongId(profile.reminder_song) === "off" ? (
+              <VolumeX className="h-4 w-4 text-[var(--text-muted)]" />
+            ) : (
+              <Music2 className="h-4 w-4 text-[var(--accent-primary)]" />
+            )}
+            {getReminderSongLabel(
+              resolveReminderSongId(profile.reminder_song),
+              reminderPlayback.customSongName
+            )}
+          </Link>
         </div>
       </section>
 
       {/* Dedicated Pro Wellbeing Launchpad (auto-surfaced for Pro & Admin) */}
       {hasProAccess && (
-        <section className="surface-card flex flex-wrap items-center justify-between gap-4 border border-[var(--accent-primary)]/30 p-4 sm:px-6">
+        <section className="surface-card flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+            <span className="petal-badge flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
               {isStrictLocked ? (
                 <Lock className="h-5 w-5" />
               ) : (
@@ -509,10 +454,10 @@ export default function TodayPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Wellbeing &amp; Distraction Shield Space
+                  Distraction shields
                 </p>
-                <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
-                  {isStrictLocked ? "Strict Lock Running" : "Pro Active"}
+                <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+                  {isStrictLocked ? "Strict lock on" : "Pro"}
                 </span>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
@@ -537,10 +482,10 @@ export default function TodayPage() {
 
           <Link
             href="/wellbeing"
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95"
+            className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
           >
             <ShieldCheck className="h-3.5 w-3.5" />
-            Open Wellbeing Space
+            Open Wellbeing
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </section>
@@ -548,29 +493,36 @@ export default function TodayPage() {
 
       {/* Natural Language Quick-Capture Bar */}
       <section className="surface-card p-4 sm:p-5">
-        <form onSubmit={handleNaturalSubmit} className="space-y-2.5">
+        <form onSubmit={handleNaturalSubmit} className="space-y-3">
+          <label
+            htmlFor="today-quick-line"
+            className="font-editorial block text-2xl text-[var(--text-primary)]"
+          >
+            Plant something new
+          </label>
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Wand2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--accent-primary)]" />
+              <Wand2 className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--accent-primary)]" />
               <input
+                id="today-quick-line"
                 type="text"
                 value={naturalText}
                 onChange={(e) => setNaturalText(e.target.value)}
-                placeholder="Type naturally: 'Deep focus on 2027 plan tomorrow at 9am for 90m #DeepFocus !high'"
-                className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                placeholder="Water the roses tomorrow at 9am for 30m"
+                className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={!parsedNatural || creatingNatural}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] shadow-xs transition hover:opacity-95 disabled:opacity-50"
+              className="btn-bloom inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] disabled:opacity-50"
             >
-              {creatingNatural ? "Scheduling..." : "Instant Schedule"}
+              {creatingNatural ? "Planting..." : "Schedule it"}
             </button>
           </div>
 
           {parsedNatural && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">
                 &ldquo;{parsedNatural.title}&rdquo;
               </span>
@@ -610,16 +562,14 @@ export default function TodayPage() {
           ))}
         </div>
       ) : todayTasks.length === 0 ? (
-        <div className="surface-card flex flex-col items-center justify-center px-6 py-16 text-center">
-          <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-            <Sparkles className="h-6 w-6" />
-          </span>
-          <h2 className="font-editorial text-3xl text-[var(--text-primary)]">
-            A calm, open canvas
+        <div className="surface-card card-sprig flex flex-col items-center justify-center px-6 py-12 text-center">
+          <ForestTreeArtwork stage={1} size={120} />
+          <h2 className="font-editorial mt-2 text-3xl text-[var(--text-primary)]">
+            Nothing planted yet
           </h2>
-          <p className="mt-2 max-w-md text-sm text-[var(--text-secondary)]">
-            Nothing is scheduled for today yet. Add your primary intention with
-            exact time blocks or press{" "}
+          <p className="mt-2 max-w-md text-[15px] text-[var(--text-secondary)]">
+            Add your first task for today, with a time if you like. You can also
+            press{" "}
             <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-xs font-semibold">
               ⌘K
             </kbd>{" "}
@@ -628,9 +578,9 @@ export default function TodayPage() {
           <button
             type="button"
             onClick={() => openQuickAdd({ scheduled_date: todayKey })}
-            className="mt-6 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] transition hover:opacity-95"
+            className="btn-bloom mt-6 rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)]"
           >
-            Plan Today&apos;s First Block
+            Plant today&apos;s first task
           </button>
         </div>
       ) : (
@@ -638,8 +588,8 @@ export default function TodayPage() {
           {timedTasks.length > 0 && (
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                  <Clock className="h-3.5 w-3.5" /> Chronological Timeline
+                <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
+                  <Clock className="h-5 w-5 text-[var(--accent-primary)]" /> On the clock
                 </h2>
                 <span className="tabular-time text-xs text-[var(--text-muted)]">
                   {timedTasks.length}{" "}
@@ -657,8 +607,8 @@ export default function TodayPage() {
           {anytimeTasks.length > 0 && (
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Flexible & Anytime
+                <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
+                  <CheckCircle2 className="h-5 w-5 text-[var(--accent-primary)]" /> Anytime
                 </h2>
                 <span className="tabular-time text-xs text-[var(--text-muted)]">
                   {anytimeTasks.length}{" "}
@@ -679,11 +629,11 @@ export default function TodayPage() {
       {settings.feature_goals_habits && (
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {/* Daily Habits Check-In */}
-          <div className="surface-card flex flex-col justify-between space-y-4 p-5 sm:p-6">
+          <div className="surface-card card-sprig flex flex-col space-y-4 p-5 sm:p-6">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                <Repeat className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
-                Daily Habits
+              <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
+                <Repeat className="h-5 w-5 text-[var(--accent-secondary)]" />
+                Daily habits
               </h2>
               <Link
                 href="/goals"
@@ -721,9 +671,9 @@ export default function TodayPage() {
                     >
                       <div className="flex items-center gap-3">
                         <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-full border transition ${
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition ${
                             doneToday
-                              ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-white"
+                              ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
                               : "border-[var(--border-strong)]"
                           }`}
                         >
@@ -740,7 +690,7 @@ export default function TodayPage() {
                         </span>
                       </div>
                       {habit.cue && (
-                        <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
+                        <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
                           {habit.cue}
                         </span>
                       )}
@@ -754,23 +704,24 @@ export default function TodayPage() {
           {/* 2027 North Star Goal + Forest Growth */}
           <div className="surface-card flex flex-col justify-between gap-4 p-5 sm:p-6">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                <Trees className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
-                2027 Goal &amp; Forest
+              <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
+                <Trees className="h-5 w-5 text-[var(--accent-secondary)]" />
+                Goal &amp; forest
               </h2>
               <Link
                 href="/goals"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
               >
-                Open Sanctuary <ArrowRight className="h-3 w-3" />
+                Open <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
 
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4">
-              <div className="min-w-0 flex-1 space-y-2">
+            <div className="relative isolate flex items-end justify-between gap-2 overflow-hidden rounded-[22px] p-3 pt-4 sm:p-4">
+              <LivingScene simple height="9rem" className="-z-10" />
+              <div className="mb-1 min-w-0 flex-1 space-y-2 rounded-[18px] bg-[var(--bg-surface)] p-3.5">
                 {primaryGoal ? (
                   <>
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)]">
                       <Compass className="h-3.5 w-3.5" />
                       {primaryGoal.target_year} North Star
                     </div>
@@ -813,7 +764,7 @@ export default function TodayPage() {
                   </>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[var(--text-muted)]">
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[var(--text-muted)]">
                   <span className="tabular-time inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium text-[var(--text-primary)]">
                     {forest.stageLabel}
                   </span>
@@ -824,11 +775,11 @@ export default function TodayPage() {
                 </div>
               </div>
 
-              <div className="shrink-0">
+              <div className="-mr-2 shrink-0">
                 <ForestTreeArtwork
                   stage={forest.todaySummary.stage}
                   species={forest.todaySummary.species}
-                  size={84}
+                  size={118}
                 />
               </div>
             </div>
