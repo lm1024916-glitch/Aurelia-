@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Plus } from "lucide-react";
 import { Lotus } from "@/components/pond/Lotus";
 import { PondFish } from "@/components/pond/PondFish";
+import { usePondWater } from "@/components/pond/usePondWater";
 import { petalShower } from "@/components/scenery/PetalBurst";
 import type { HabitRecord } from "@/types/aurelia";
 
@@ -81,6 +82,12 @@ export function LivingPond({
   const shown = habits.slice(0, MOST_PADS);
   const hidden = habits.length - shown.length;
 
+  const pond = useRef<HTMLDivElement>(null);
+  const water = usePondWater(
+    pond,
+    loading ? [] : shown.map((habit) => ({ id: habit.id, color: habit.color_label, open: isDone(habit) }))
+  );
+
   // The last flower of the day is worth a celebration, but only when it opens.
   const last = useRef<{ day: string; left: number } | null>(null);
   useEffect(() => {
@@ -117,11 +124,16 @@ export function LivingPond({
         </Link>
       </div>
 
-      <div className="pond relative isolate overflow-hidden">
-        <PondBed />
-        <PondFish />
+      <div ref={pond} className="pond relative isolate overflow-hidden" data-water={water}>
+        {/* Browsers that cannot draw real water get the painted pond. */}
+        {water === "off" && (
+          <>
+            <PondBed />
+            <PondFish />
+          </>
+        )}
         {!loading && habits.length === 0 ? (
-          <div className="relative flex min-h-72 items-center justify-center p-6">
+          <div className="relative flex min-h-80 items-center justify-center p-6 sm:min-h-96">
             <Link
               href="/goals"
               className="btn-bloom inline-flex min-h-12 items-center gap-2 bg-[var(--accent-primary)] px-5 text-sm font-bold text-[var(--accent-primary-ink)]"
@@ -131,7 +143,7 @@ export function LivingPond({
           </div>
         ) : (
           <ul
-            className={`relative mx-auto flex min-h-72 flex-wrap content-around items-start justify-around gap-x-2 gap-y-6 px-3 py-8 sm:min-h-80 sm:gap-x-14 sm:px-10 ${
+            className={`relative mx-auto flex min-h-80 flex-wrap content-around items-start justify-around gap-x-2 gap-y-6 px-3 py-9 sm:min-h-96 sm:gap-x-14 sm:px-10 ${
               // Three and three looks calmer than five and one.
               shown.length === 5 || shown.length === 6 ? "max-w-[44rem]" : ""
             }`}
@@ -151,22 +163,24 @@ export function LivingPond({
                     >
                       <span
                         data-bloom-from
-                        className="transition-transform duration-300 group-hover:scale-105 group-active:scale-95"
+                        data-pad={habit.id}
+                        className={`h-[5.5rem] w-[5.5rem] sm:h-28 sm:w-28 ${
+                          water === "off"
+                            ? "transition-transform duration-300 group-hover:scale-105 group-active:scale-95"
+                            : ""
+                        }`}
                       >
-                        <Lotus
-                          open={done}
-                          color={habit.color_label}
-                          turn={i * 67}
-                          className="h-[5.5rem] w-[5.5rem] sm:h-28 sm:w-28"
-                        />
+                        {water === "off" && (
+                          <Lotus open={done} color={habit.color_label} turn={i * 67} className="h-full w-full" />
+                        )}
                       </span>
-                      <span className="relative -mt-1 max-w-full rounded-[14px] bg-[var(--bg-surface)] px-2.5 py-1 text-center text-[13px] font-bold leading-tight text-[var(--text-primary)]">
+                      <span className="relative mt-0.5 max-w-full rounded-[14px] bg-[var(--bg-surface)] px-2.5 py-1 text-center text-[13px] font-bold leading-tight text-[var(--text-primary)]">
                         {done && (
                           <span className="absolute -right-1.5 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--bg-surface)] shadow-sm">
                             <Check className="h-3 w-3 stroke-[4] text-[var(--accent-secondary)]" />
                           </span>
                         )}
-                        <span className="line-clamp-2 break-words">{habit.title}</span>
+                        <span className="line-clamp-3 break-words">{habit.title}</span>
                       </span>
                     </button>
                   </li>
