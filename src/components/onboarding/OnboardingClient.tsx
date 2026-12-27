@@ -301,6 +301,7 @@ export function OnboardingClient({
                   type="text"
                   required
                   value={taskTitle}
+                  maxLength={300}
                   onChange={(e) => setTaskTitle(e.target.value)}
                   className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                 />
@@ -357,6 +358,7 @@ export function OnboardingClient({
                   <input
                     type="text"
                     value={boundaryRule}
+                    maxLength={300}
                     onChange={(e) => setBoundaryRule(e.target.value)}
                     placeholder="What will you refuse to do today?"
                     className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"

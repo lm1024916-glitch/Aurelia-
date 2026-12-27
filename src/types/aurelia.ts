@@ -221,6 +221,10 @@ export interface DailyCheckinRecord {
   water_glasses: number;
   /** Null until the person says how long they slept. */
   sleep_minutes: number | null;
+  /** Missing until the database has been updated for steps and movement. */
+  steps?: number;
+  move_minutes?: number;
+  move_kind?: string | null;
   created_at: string;
   updated_at: string;
 }

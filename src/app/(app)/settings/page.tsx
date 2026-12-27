@@ -50,6 +50,7 @@ const EXPORT_TABLES = [
   "habits",
   "habit_logs",
   "daily_checkins",
+  "year_plans",
   "wellbeing_blocking_rules",
   "wellbeing_app_limits",
   "wellbeing_focus_sessions",
@@ -171,6 +172,8 @@ export default function SettingsPage() {
             .eq("user_id", profile.id)
             .order("id")
             .range(from, from + 999);
+          // A table that does not exist yet holds nothing to download.
+          if (error?.code === "PGRST205") break;
           if (error) throw error;
           rows.push(...data);
           if (data.length < 1000) break;
@@ -267,6 +270,7 @@ export default function SettingsPage() {
             <input
               type="text"
               value={fullName}
+              maxLength={120}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Your full name"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"

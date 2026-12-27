@@ -21,14 +21,19 @@ const remote = <T extends Scene>(stage: Stage) =>
 
 /** A device that could not keep up once is not asked again until the app is next opened. */
 const SLOW = "aurelia-simple-pictures";
+/** Its glass stops blurring too, which costs a slow graphics chip the most. */
+const plainGlass = () => document.documentElement.setAttribute("data-plain", "");
 function isSlow() {
   try {
-    return sessionStorage.getItem(SLOW) !== null;
+    const slow = sessionStorage.getItem(SLOW) !== null;
+    if (slow) plainGlass();
+    return slow;
   } catch {
     return false;
   }
 }
 function rememberSlow() {
+  plainGlass();
   try {
     sessionStorage.setItem(SLOW, "1");
   } catch {

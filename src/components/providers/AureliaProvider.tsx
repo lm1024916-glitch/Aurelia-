@@ -182,6 +182,9 @@ export type DailyCheckinPatch = Partial<
     | "reflection"
     | "water_glasses"
     | "sleep_minutes"
+    | "steps"
+    | "move_minutes"
+    | "move_kind"
   >
 >;
 
@@ -288,6 +291,19 @@ interface AureliaContextValue {
 }
 
 const AureliaContext = createContext<AureliaContextValue | null>(null);
+
+/** The database returns at most 1,000 rows at a time, so ask until none are left. */
+async function everyRow<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null }>
+): Promise<{ data: T[] | null }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await page(from, from + 999);
+    if (!data) return { data: null };
+    rows.push(...data);
+    if (data.length < 1000) return { data: rows };
+  }
+}
 
 function parseChecklist(raw: unknown): ChecklistItem[] {
   if (!Array.isArray(raw)) return [];
@@ -606,12 +622,16 @@ export function AureliaProvider({
         habitLogsRes,
         checkinsRes,
       ] = await Promise.all([
-        supabase
-          .from("tasks")
-          .select("*")
-          .eq("user_id", profile.id)
-          .order("scheduled_date", { ascending: true })
-          .order("start_time", { ascending: true, nullsFirst: false }),
+        everyRow((from, to) =>
+          supabase
+            .from("tasks")
+            .select("*")
+            .eq("user_id", profile.id)
+            .order("scheduled_date", { ascending: true })
+            .order("start_time", { ascending: true, nullsFirst: false })
+            .order("id")
+            .range(from, to)
+        ),
         supabase
           .from("not_to_do_items")
           .select("*")
@@ -629,12 +649,15 @@ export function AureliaProvider({
           .eq("user_id", profile.id)
           .order("is_primary", { ascending: false })
           .order("created_at", { ascending: false }),
-        supabase
-          .from("goal_steps")
-          .select("*")
-          .eq("user_id", profile.id)
-          .order("position", { ascending: true })
-          .order("id", { ascending: true }),
+        everyRow((from, to) =>
+          supabase
+            .from("goal_steps")
+            .select("*")
+            .eq("user_id", profile.id)
+            .order("position", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to)
+        ),
         supabase
           .from("habits")
           .select("*")

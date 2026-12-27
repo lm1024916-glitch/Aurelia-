@@ -120,7 +120,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const childName = cleanText(profile.full_name, 60) || "Your child";
+  // The name goes to an address the account chose, so it must not carry a link.
+  const name = cleanText(profile.full_name, 60);
+  const childName = !name || /[/:@]|\.\S/.test(name) ? "Your child" : name;
   const app = settings.app_title;
   const sent = await sendMail({
     to: parentEmail,

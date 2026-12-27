@@ -297,6 +297,7 @@ export function GoalsForestClient() {
           <input
             type="text"
             value={newStepByGoal[goal.id] ?? ""}
+            maxLength={300}
             onChange={(e) =>
               setNewStepByGoal((prev) => ({
                 ...prev,
@@ -380,6 +381,7 @@ export function GoalsForestClient() {
                   required
                   type="text"
                   value={goalTitle}
+                  maxLength={300}
                   onChange={(e) => setGoalTitle(e.target.value)}
                   placeholder="e.g., Launch Aurelia calmly and reach 1,000 happy members"
                   className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:col-span-2"
@@ -406,6 +408,7 @@ export function GoalsForestClient() {
               <input
                 type="text"
                 value={goalWhy}
+                maxLength={4000}
                 onChange={(e) => setGoalWhy(e.target.value)}
                 placeholder="Why this matters to you (calm personal anchor)..."
                 className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -421,6 +424,7 @@ export function GoalsForestClient() {
                       key={i}
                       type="text"
                       value={draft}
+                      maxLength={300}
                       onChange={(e) =>
                         setStepDrafts((prev) =>
                           prev.map((v, idx) => (idx === i ? e.target.value : v))
@@ -687,6 +691,7 @@ export function GoalsForestClient() {
             <input
               type="text"
               value={habitTitle}
+              maxLength={300}
               onChange={(e) => setHabitTitle(e.target.value)}
               placeholder="New daily habit (e.g., 20m morning walk)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none sm:col-span-5"
@@ -694,6 +699,7 @@ export function GoalsForestClient() {
             <input
               type="text"
               value={habitCue}
+              maxLength={300}
               onChange={(e) => setHabitCue(e.target.value)}
               placeholder="Cue (e.g., After coffee)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none sm:col-span-3"

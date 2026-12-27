@@ -67,8 +67,11 @@ export type Database = {
           id: number;
           intention: string;
           mood: string;
+          move_kind: string | null;
+          move_minutes: number;
           reflection: string;
           sleep_minutes: number | null;
+          steps: number;
           updated_at: string;
           user_id: string;
           water_glasses: number;
@@ -79,8 +82,11 @@ export type Database = {
           id?: never;
           intention?: string;
           mood?: string;
+          move_kind?: string | null;
+          move_minutes?: number;
           reflection?: string;
           sleep_minutes?: number | null;
+          steps?: number;
           updated_at?: string;
           user_id: string;
           water_glasses?: number;
@@ -91,8 +97,11 @@ export type Database = {
           id?: never;
           intention?: string;
           mood?: string;
+          move_kind?: string | null;
+          move_minutes?: number;
           reflection?: string;
           sleep_minutes?: number | null;
+          steps?: number;
           updated_at?: string;
           user_id?: string;
           water_glasses?: number;
@@ -949,6 +958,56 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      year_plans: {
+        Row: {
+          created_at: string;
+          id: number;
+          saving_currency: string;
+          saving_for: string;
+          saving_goal: number;
+          saving_now: number;
+          updated_at: string;
+          user_id: string;
+          vision: Json;
+          word: string;
+          year: number;
+        };
+        Insert: {
+          created_at?: string;
+          id?: never;
+          saving_currency?: string;
+          saving_for?: string;
+          saving_goal?: number;
+          saving_now?: number;
+          updated_at?: string;
+          user_id: string;
+          vision?: Json;
+          word?: string;
+          year: number;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          saving_currency?: string;
+          saving_for?: string;
+          saving_goal?: number;
+          saving_now?: number;
+          updated_at?: string;
+          user_id?: string;
+          vision?: Json;
+          word?: string;
+          year?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "year_plans_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {

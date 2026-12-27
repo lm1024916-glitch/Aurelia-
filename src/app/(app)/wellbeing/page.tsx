@@ -119,7 +119,7 @@ function WellbeingHubContent() {
             >
               Plan settings
             </Link>
-            <span className="inline-flex sm:ml-auto items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
+            <span className="inline-flex sm:ml-auto items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
               {hasProAccess ? (
                 <>
                   <Crown className="h-4 w-4" /> Pro is on

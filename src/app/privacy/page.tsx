@@ -53,9 +53,15 @@ export default async function PrivacyPolicyPage() {
             We store them to show them to you.
           </li>
           <li>
-            <strong>Water and sleep.</strong> How many glasses of water you count and how
-            long you say you slept, only if you choose to record them. We use them only
-            to show you your own day and week.
+            <strong>Water, sleep and movement.</strong> How many glasses of water and
+            steps you count, how long you say you slept, and workouts you log, only if
+            you choose to record them. We use them only to show you your own day and
+            week.
+          </li>
+          <li>
+            <strong>Your year.</strong> The word you choose, your vision board, and the
+            name, goal and amount of your savings jar. The jar only counts. It is never
+            linked to a bank or to real money. Our team cannot open these in the app.
           </li>
           <li>
             <strong>Digital Wellbeing.</strong> Blocking rules, app limits, focus
