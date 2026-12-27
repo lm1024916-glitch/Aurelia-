@@ -17,14 +17,6 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function normalizeEmail(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const email = value.trim().toLowerCase();
-  return email.length <= 254 && /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/.test(email)
-    ? email
-    : null;
-}
-
 /** Treats me+mum@gmail.com and m.e@gmail.com as the same inbox as me@gmail.com. */
 export function sameInbox(a: string, b: string): boolean {
   const key = (email: string) => {

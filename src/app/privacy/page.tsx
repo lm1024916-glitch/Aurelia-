@@ -43,9 +43,16 @@ export default async function PrivacyPolicyPage() {
             when you were last active. We need these to give you an account.
           </li>
           <li>
-            <strong>Your age range and agreement.</strong> Whether you are 18 or older,
-            13 to 17, or under 13, and when you accepted the Terms. We need these to
-            follow the law and protect young people.
+            <strong>Your age and agreement.</strong> Whether you are 18 or older,
+            13 to 17, or under 13, the age you write in your profile, and when you
+            accepted the Terms. We need these to follow the law and protect young people.
+          </li>
+          <li>
+            <strong>Contact details you add to your profile.</strong> An email for
+            updates, a phone number and an address. The phone number is for login codes
+            by text message, which we don&apos;t send yet. The phone number and address
+            are optional, and you can change or remove them at any time. We send news by
+            email only to adults who switch it on.
           </li>
           <li>
             <strong>What you write.</strong> Tasks, notes, goals, habits, not-to-do

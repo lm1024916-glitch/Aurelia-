@@ -27,16 +27,17 @@ import {
   DataPanel,
   DeletePanel,
   InstallPanel,
-  ProfilePanel,
   SignOutPanel,
   SongPanel,
   TimePanel,
 } from "@/components/settings/panels";
+import { ProfilePanel } from "@/components/settings/ProfilePanel";
 import { SettingsWindow } from "@/components/settings/SettingsWindow";
 import { PlanPanel } from "@/components/wellbeing/PlanPanel";
 import { resolveAllowedTheme } from "@/lib/plans";
 import { getReminderSongLabel } from "@/lib/reminderMelody";
 import { THEME_MAP } from "@/lib/themes";
+import { useProfileDetails } from "@/lib/useProfileDetails";
 import { resolveReminderSongId } from "@/types/aurelia";
 
 const WINDOWS = {
@@ -60,6 +61,7 @@ export default function SettingsPage() {
   const { profile, settings, theme, isPro, isSuperAdmin, pushToast, reminderPlayback } = useAurelia();
   const router = useRouter();
   const install = useInstall();
+  const details = useProfileDetails();
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
 
   // The open window is part of the address, so the phone's Back button closes it.
@@ -107,7 +109,7 @@ export default function SettingsPage() {
       <div className="grid items-start gap-5 md:grid-cols-2 md:gap-6">
         <div className="space-y-5 md:space-y-6">
           <Group title="You">
-            {row("profile", User, "--bloom-1", profile.full_name || profile.email)}
+            {row("profile", User, "--bloom-1", details.status === "ready" && !details.details ? "Add your age" : profile.full_name || profile.email)}
             {row("subscription", Crown, "--bloom-2", isPro ? `${settings.app_title} Pro` : "Free plan")}
           </Group>
           <Group title="Look and sound">
@@ -146,7 +148,7 @@ export default function SettingsPage() {
         <AnimatePresence>
           {open && (
             <SettingsWindow key={open} title={WINDOWS[open]} locked={busy} onClose={close}>
-              {open === "profile" && <ProfilePanel onDone={close} />}
+              {open === "profile" && <ProfilePanel state={details} onDone={close} />}
               {open === "subscription" && <PlanPanel onLeave={close} />}
               {open === "theme" && <ThemeGrid large />}
               {open === "time" && <TimePanel />}
