@@ -212,11 +212,13 @@ interface AureliaContextValue {
   focusStudioTask: TaskRecord | null;
   openFocusStudio: (task?: TaskRecord | null) => void;
   closeFocusStudio: () => void;
-  setTheme: (nextTheme: ThemeId) => Promise<void>;
+  /** False when it could not be changed. */
+  setTheme: (nextTheme: ThemeId) => Promise<boolean>;
   refreshAll: (silent?: boolean) => Promise<void>;
-  createTask: (input: CreateTaskInput) => Promise<TaskRecord | null>;
-  updateTask: (id: number, patch: UpdateTaskInput) => Promise<TaskRecord | null>;
-  deleteTask: (id: number) => Promise<boolean>;
+  /** With quiet, whoever called it tells the person that it worked. */
+  createTask: (input: CreateTaskInput, quiet?: boolean) => Promise<TaskRecord | null>;
+  updateTask: (id: number, patch: UpdateTaskInput, quiet?: boolean) => Promise<TaskRecord | null>;
+  deleteTask: (id: number, quiet?: boolean) => Promise<boolean>;
   toggleTaskCompleted: (task: TaskRecord) => Promise<void>;
   createBoundary: (input: {
     rule_text: string;
@@ -254,7 +256,8 @@ interface AureliaContextValue {
   toggleGoalStep: (step: GoalStepRecord) => Promise<void>;
   deleteGoalStep: (id: number) => Promise<boolean>;
   createHabit: (input: CreateHabitInput) => Promise<HabitRecord | null>;
-  toggleHabitDate: (habit: HabitRecord, dateKey?: string) => Promise<void>;
+  /** False when it could not be saved. */
+  toggleHabitDate: (habit: HabitRecord, dateKey?: string) => Promise<boolean>;
   deleteHabit: (id: number) => Promise<boolean>;
   upsertDailyCheckin: (
     input: DailyCheckinPatch,
@@ -1001,7 +1004,7 @@ export function AureliaProvider({
   }, []);
 
   const setTheme = useCallback(
-    async (nextTheme: ThemeId) => {
+    async (nextTheme: ThemeId): Promise<boolean> => {
       const check = canUseTheme(nextTheme, profile, settings, isSuperAdmin);
       if (!check.allowed) {
         pushToast(
@@ -1010,7 +1013,7 @@ export function AureliaProvider({
             : "Midnight Obsidian & Botanical Mist require Aurelia Pro.",
           "info"
         );
-        return;
+        return false;
       }
       setThemeState(nextTheme);
       document.documentElement.setAttribute("data-theme", nextTheme);
@@ -1030,17 +1033,18 @@ export function AureliaProvider({
         setThemeState(reverted);
         document.documentElement.setAttribute("data-theme", reverted);
         pushToast(error.message, "error");
-        return;
+        return false;
       }
 
       setProfile((prev) => ({ ...prev, theme_preference: nextTheme }));
       pushToast(`Theme switched to ${THEME_MAP[nextTheme].name}`, "info");
+      return true;
     },
     [isSuperAdmin, profile, pushToast, settings, supabase]
   );
 
   const createTask = useCallback(
-    async (input: CreateTaskInput): Promise<TaskRecord | null> => {
+    async (input: CreateTaskInput, quiet = false): Promise<TaskRecord | null> => {
       const payload: Database["public"]["Tables"]["tasks"]["Insert"] = {
         user_id: profile.id,
         title: input.title.trim(),
@@ -1078,14 +1082,14 @@ export function AureliaProvider({
 
       const mapped = mapTaskRow(data as unknown as Record<string, unknown>);
       setTasks((prev) => upsertById(prev, mapped));
-      pushToast(`Scheduled "${mapped.title}"`);
+      if (!quiet) pushToast(`Scheduled "${mapped.title}"`);
       return mapped;
     },
     [profile.id, pushToast, supabase]
   );
 
   const updateTask = useCallback(
-    async (id: number, patch: UpdateTaskInput): Promise<TaskRecord | null> => {
+    async (id: number, patch: UpdateTaskInput, quiet = false): Promise<TaskRecord | null> => {
       const prevTask = tasksRef.current.find((t) => t.id === id);
       const { checklist, ...restPatch } = patch;
       const dbPatch: Database["public"]["Tables"]["tasks"]["Update"] = {
@@ -1142,12 +1146,14 @@ export function AureliaProvider({
           reminderMelodyEngine.stop();
           setActiveReminder(null);
         }
-        notifyTaskEvent({
-          kind: "complete",
-          title: "Task Completed",
-          message: mapped.title,
-          tag: `task-complete-${mapped.id}`,
-        });
+        if (!quiet) {
+          notifyTaskEvent({
+            kind: "complete",
+            title: "Task Completed",
+            message: mapped.title,
+            tag: `task-complete-${mapped.id}`,
+          });
+        }
       }
 
       return mapped;
@@ -1156,7 +1162,7 @@ export function AureliaProvider({
   );
 
   const deleteTask = useCallback(
-    async (id: number): Promise<boolean> => {
+    async (id: number, quiet = false): Promise<boolean> => {
       const { error } = await supabase
         .from("tasks")
         .delete()
@@ -1168,7 +1174,7 @@ export function AureliaProvider({
         return false;
       }
       setTasks((prev) => prev.filter((t) => t.id !== id));
-      pushToast("Task removed", "info");
+      if (!quiet) pushToast("Task removed", "info");
       return true;
     },
     [profile.id, pushToast, supabase]
@@ -1707,7 +1713,7 @@ export function AureliaProvider({
   );
 
   const toggleHabitDate = useCallback(
-    async (habit: HabitRecord, dateKey = getTodayKey()) => {
+    async (habit: HabitRecord, dateKey = getTodayKey()): Promise<boolean> => {
       const existing = habitLogs.find(
         (l) => l.habit_id === habit.id && l.log_date === dateKey
       );
@@ -1729,7 +1735,7 @@ export function AureliaProvider({
 
       if (error || !data) {
         pushToast(error?.message ?? "Could not log habit", "error");
-        return;
+        return false;
       }
       const saved = data as HabitLogRecord;
       setHabitLogs((prev) => [
@@ -1744,6 +1750,7 @@ export function AureliaProvider({
           : `"${habit.title}" unchecked`,
         nextCompleted ? "success" : "info"
       );
+      return true;
     },
     [habitLogs, profile.id, pushToast, supabase]
   );

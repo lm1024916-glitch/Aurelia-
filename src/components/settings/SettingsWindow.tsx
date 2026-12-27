@@ -34,7 +34,11 @@ export function SettingsWindow({
   // The keyboard moves into the window, and back to the same row afterwards.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    box.current?.focus();
+    // A window for writing starts in its text box, except where that opens a keyboard.
+    const start = matchMedia("(pointer: fine)").matches
+      ? box.current?.querySelector<HTMLElement>("[data-start]")
+      : null;
+    (start ?? box.current)?.focus();
     return () => before?.focus({ preventScroll: true });
   }, []);
 

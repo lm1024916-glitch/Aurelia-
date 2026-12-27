@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Ban,
+  Bot,
   CalendarDays,
   Compass,
   Crown,
@@ -17,6 +18,7 @@ import {
   LifeBuoy,
   LogOut,
   Megaphone,
+  Mic,
   Plus,
   Settings,
   Shield,
@@ -38,6 +40,10 @@ import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 const QuickAddModal = onDemand(async () => (await import("@/components/tasks/QuickAddModal")).QuickAddModal);
 const FocusStudioModal = onDemand(
   async () => (await import("@/components/focus/FocusStudioModal")).FocusStudioModal
+);
+
+const AssistantWindow = onDemand(
+  async () => (await import("@/components/assistant/AssistantWindow")).AssistantWindow
 );
 
 interface NavItem {
@@ -264,6 +270,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
   const moreActive = moreItems.some((item) => item.href === current);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
 
   useEffect(() => {
     setMoreOpen(false);
@@ -347,6 +355,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="rounded-full bg-[var(--accent-secondary)]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-secondary)]">
                 Audio
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAssistantOpen(true)}
+              aria-haspopup="dialog"
+              className="flex w-full items-center justify-between rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              <span className="flex items-center gap-2">
+                <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
+                Ask or talk
+              </span>
+              <Mic className="h-4 w-4 text-[var(--accent-primary)]" />
             </button>
           </div>
 
@@ -624,6 +645,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Phone: add button, always within reach of the thumb. On Support it would
           cover the message box. */}
       {pathname !== "/support" && (
+      <>
+      <button
+        type="button"
+        onClick={() => setAssistantOpen(true)}
+        aria-label="Ask or talk to the assistant"
+        aria-haspopup="dialog"
+        className="frost fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+9.75rem)] right-[1.4rem] z-30 flex h-12 w-12 items-center justify-center rounded-full text-[var(--accent-primary)] transition active:scale-95 md:hidden"
+      >
+        <Bot className="h-6 w-6" />
+      </button>
       <button
         type="button"
         onClick={() => openQuickAdd()}
@@ -632,6 +663,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <Plus className="h-7 w-7" />
       </button>
+      </>
       )}
 
       {/* Phone: bottom navigation */}
@@ -663,6 +695,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <QuickAddModal when={quickAddOpen} />
       <FocusStudioModal when={focusStudioOpen} />
+      <AssistantWindow
+        when={assistantOpen}
+        open={assistantOpen}
+        onClose={closeAssistant}
+      />
     </div>
   );
 }

@@ -169,11 +169,8 @@ export const getServerAppContext = cache(async (): Promise<ServerAppContext> => 
   }
   try {
     const supabase = await createClient();
-    const [{ data: claimsData }, settings] = await Promise.all([
-      supabase.auth.getClaims(),
-      getPublicSettings(),
-    ]);
-
+    // The login is checked here on the server, so the two database reads can go together.
+    const { data: claimsData } = await supabase.auth.getClaims();
     const claims = claimsData?.claims;
 
     if (!claims?.sub) {
@@ -181,16 +178,15 @@ export const getServerAppContext = cache(async (): Promise<ServerAppContext> => 
         userId: null,
         email: null,
         profile: null,
-        settings,
+        settings: await getPublicSettings(),
         isSuperAdmin: false,
       };
     }
 
-    const { data: userRow } = await supabase
-      .from("users")
-      .select("*")
-      .eq("id", claims.sub)
-      .maybeSingle();
+    const [settings, { data: userRow }] = await Promise.all([
+      getPublicSettings(),
+      supabase.from("users").select("*").eq("id", claims.sub).maybeSingle(),
+    ]);
 
     if (!userRow) {
       return {

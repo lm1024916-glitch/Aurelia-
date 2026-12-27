@@ -6,7 +6,8 @@ import { useAurelia } from "@/components/providers/AureliaProvider";
 import { Matcher } from "@/lib/assistant/engine";
 import { TOPICS } from "@/lib/assistant/knowledge";
 import { mergeTopics } from "@/lib/assistant/merge";
-import type { AssistantSettings, TaughtAnswer } from "@/lib/assistant/merge";
+import type { TaughtAnswer } from "@/lib/assistant/merge";
+import type { AssistantSettings } from "@/lib/assistant/settings";
 
 export interface TeachDraft {
   question: string;

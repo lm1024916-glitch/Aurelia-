@@ -1,11 +1,5 @@
 import { TOPICS, type Topic } from "@/lib/assistant/knowledge";
 
-export interface AssistantSettings {
-  enabled: boolean;
-  name: string;
-  welcome: string;
-}
-
 /** An answer written by the admin. With a topic_id it replaces a built-in one. */
 export interface TaughtAnswer {
   id: string;
@@ -15,13 +9,6 @@ export interface TaughtAnswer {
   answer: string;
   enabled: boolean;
 }
-
-export const DEFAULT_ASSISTANT: AssistantSettings = {
-  enabled: true,
-  name: "Aurelia Assistant",
-  welcome:
-    "Hi! What do you need help with? Tell me your question or problem. If I can't solve it, I'll send it to the team for you.",
-};
 
 /** The built-in topics with the admin's changes on top. */
 export function mergeTopics(taught: TaughtAnswer[]): Topic[] {
