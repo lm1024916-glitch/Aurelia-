@@ -39,7 +39,7 @@ import {
   type World,
 } from "@/lib/assistant/basics";
 import { everyday, simpler } from "@/lib/assistant/everyday";
-import { adjust, asksForPlan, bareList, BUT, event, planThings, planWish, wholePlan } from "@/lib/assistant/dayplan";
+import { adjust, asksForPlan, bareList, bareSubjects, BUT, event, planThings, planWish, SUBJECTS, wholePlan } from "@/lib/assistant/dayplan";
 import { lengthIn, think, towards } from "@/lib/assistant/planner";
 import { retime, studyTalk } from "@/lib/assistant/study";
 import { inDanger } from "@/lib/assistant/safety";
@@ -1206,9 +1206,69 @@ const YES_SAID = /^(?:yes|yeah|yep|yup|ya|sure|try again|ok(?:ay)?|do it|go ahea
 const NO_SAID = /^(?:no|nope|nah|don'?t|do not|never ?mind|forget (?:it|about it)|cancel|stop|leave it|keep it|keep them|not now|nothing)\b.{0,20}$/i;
 const COUNTED = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
+type Open = Extract<Waiting, { for: "yes" }>;
+const adjustOne = (said: string, { plan, offer }: Open, world: World) => (plan ? adjust(said, plan, world) : offer ? retime(said, offer, world) : null);
+
+/** Where one change ends and the next one begins: "physics and chemistry | start at 10 | only 2 hours". */
+const CHANGES = new RegExp(
+  "(\\s*[,;.]\\s+|\\s+(?:and|but|then|also)\\s+" +
+    "|\\s+(?=(?:start(?:ing)?|begin|only|just|from|after|before|until|till|at|for|tomorrow|today|in the|on|without|with|make|add)\\b)" +
+    // "Only 2 hours physics", "start at 5 maths".
+    `|(?<=\\b(?:hours?|hrs?|minutes?|mins?|am|pm|instead|tomorrow|today|dinner|lunch|breakfast|school|college|morning|evening|afternoon|night|at \\d{1,2}(?::\\d\\d)?))\\s+(?=(?:${SUBJECTS})\\b))`,
+  "i",
+);
+
+const ONE_DAY = /^(?:on |for |do it )?(?:today|tomorrow|(?:next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?: instead)?$/i;
+const A_TIME = /^(?:(?:start(?:ing)?|begin|only|just) )*(?:(?:at|from|after|before|around) |in the )/i;
+
+const HOW_LONG = /^(?:only |just |for |make it )*(?:\d{1,3}(?:\.5)?|an?|one|two|three|four|half an) ?(?:hours?|hrs?|minutes?|mins?)\b/i;
+
+/**
+ * Changes to the plan that waits for a yes. Each part is used, and each has to be about
+ * the plan. When one is not, the sentence is something new, or one change in many words.
+ */
+function adjustAll(text: string, waiting: Open, world: World): Turn | null {
+  if (!waiting.plan && !waiting.offer) return null;
+  const cut = text.split(CHANGES);
+  if (cut.length > 1 && cut.length <= 15 && text.split(" ").length <= 20) {
+    const [pieces, joints] = [cut.filter((_, i) => i % 2 === 0).map((p) => p.trim()), cut.filter((_, i) => i % 2 === 1)];
+    // "Start at 5 tomorrow": the day comes first, because the time belongs to it.
+    const day = pieces.findIndex((p, i) => ONE_DAY.test(p) && !/\b(?:is|to|by|exams?|tests?)$/i.test(pieces[i - 1] ?? ""));
+    if (day >= 0 && pieces.some((p) => A_TIME.test(p) || HOW_LONG.test(p))) {
+      const [said] = pieces.splice(day, 1);
+      joints.splice(Math.max(0, day - 1), 1);
+      pieces.unshift(`${said.replace(/ instead$/i, "")} instead`);
+      joints.unshift(", ");
+    }
+    const onlySubjects = (p: string) => words(p).length > 0 && bareSubjects(p);
+    const from = (at: number, open: Open): Turn | null => {
+      let said = pieces[at];
+      for (let end = at; end < pieces.length; said += joints[end] + (pieces[end + 1] ?? ""), end++) {
+        if (!at && end === pieces.length - 1) return null;
+        // "Physics and chemistry" stays together.
+        if (end + 1 < pieces.length && onlySubjects(pieces[end]) && onlySubjects(pieces[end + 1])) continue;
+        // "The exam is on Friday at 10" says when the exam is, and not when to study.
+        if (/^at\b/i.test(pieces[end + 1] ?? "") && /\b(?:exams?|tests?)\b/i.test(said)) continue;
+        const turn = adjustOne(said, open, world);
+        const next = turn?.memory.waiting;
+        // "It is late, and your exam is tomorrow": an answer to all of it, with nothing left to change.
+        if (turn && !next && !turn.actions?.length && pieces.slice(end + 1).every(onlySubjects)) return turn;
+        if (!turn || next?.for !== "yes" || !(next.plan || next.offer)) continue;
+        const all = end + 1 === pieces.length ? turn : from(end + 1, next);
+        if (all) return all;
+      }
+      return null;
+    };
+    const all = from(0, waiting);
+    if (all) return all;
+    if (day >= 0) return null;
+  }
+  return adjustOne(text, waiting, world);
+}
+
 function answer(text: string, waiting: Waiting, world: World, memory: Memory): Turn | null {
   if (waiting.for === "yes") {
-    const changed = waiting.plan ? adjust(text, waiting.plan, world) : waiting.offer ? retime(text, waiting.offer, world) : null;
+    const changed = adjustAll(text, waiting, world);
     if (changed) return changed;
     const other = Object.entries(waiting.or ?? {}).find(([label]) => label.toLowerCase() === text.toLowerCase());
     if (other) return { ...other[1], choices: [UNDO], memory: {} };

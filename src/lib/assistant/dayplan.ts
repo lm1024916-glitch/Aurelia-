@@ -73,7 +73,7 @@ const OTHER =
   /^(?:remind|delete|remove|erase|cancel|move|shift|push|show|open|list|mark|tick|rename|undo|change|reschedule|postpone|find|when|where|why|who|which|is|are|does|did|do i|do you|will|tell me|explain|how (?:do|can|to|does) (?:i )?(?!best|properly|quickly|study|prepare|revise|get ready)|what(?:'s| is| are| do i have| does| did)|call|email|text|buy|pay|book)\b|\bremind me\b|\b(?:don'?t|do not|no need to|never|stop) (?:plan|make|create|study)|\b(?:app|aurelia|premium|subscription|subscribe|upgrade|price|pay for|free plan|pro plan|plan b|habits?|goals?|vision board|not[ -]to[ -]do|feature|settings?|website)\b/i;
 const PAST = /\bi(?:'ve| have)? (?:just |already )?(?:studied|finished|completed|did|done|made|passed|failed|revised|gave|wrote)\b/i;
 
-const SUBJECTS =
+export const SUBJECTS =
   "computer science|political science|social science|social studies|environmental science|environmental studies|general knowledge|current affairs|business studies|data structures|machine learning|organic chemistry|english literature|english grammar|physical education|maths?|mathematics|physics|chemistry|biology|science|english|hindi|sanskrit|assamese|bengali|tamil|telugu|marathi|urdu|punjabi|gujarati|kannada|malayalam|odia|history|geography|civics|economics|accounts|accountancy|accounting|commerce|computers?|coding|programming|python|javascript|java|sociology|psychology|philosophy|statistics|algebra|geometry|calculus|trigonometry|literature|grammar|vocabulary|french|spanish|german|japanese|arabic|art|gk|evs|sst|reasoning|aptitude|polity|law|anatomy|physiology|pharmacology|electronics|mechanics|thermodynamics|botany|zoology|finance|marketing|astronomy|geology|ecology|microbiology|biochemistry|engineering drawing";
 const FAMOUS = "neet|jee|upsc|ssc|gate|ielts|toefl|sat|gre|gmat|cat|cuet|clat|nda|cds|ctet|net|gcse|icse|cbse|bank po|class (?:10|12)|10th|12th";
 /** Names that are written with a capital letter in the middle of a title. */
@@ -678,6 +678,9 @@ function sessions(plan: DayPlan, many: number): PlanItem[] {
   const lengths: number[] = [];
   if (plan.minutes !== null && plan.many === null) {
     for (let left = plan.minutes; left >= 15; left -= plan.length) lengths.push(Math.min(left, plan.length));
+    // Three subjects in two hours: every subject gets its share of the time.
+    const share = Math.floor(plan.minutes / Math.max(1, plan.subjects.length) / 5) * 5;
+    if (plan.kind === "study" && lengths.length < plan.subjects.length && share >= 15) lengths.splice(0, lengths.length, ...plan.subjects.map(() => share));
   }
   const n = lengths.length || many;
   const long = (i: number) => lengths[i] ?? plan.length;
@@ -979,7 +982,9 @@ function adjustDays(text: string, plan: DayPlan, world: World): Turn | null {
   if (/^(?:start )?(?:a (?:bit|little) )?later\b|^start (?:it |them )?later$/.test(text)) return again({ from: (plan.from ?? 17 * 60) + 60 });
   if (/\bearlier\b/.test(text) && text.split(" ").length <= 5) return again({ from: (plan.from ?? 17 * 60) - 60 });
   const hours = hoursIn(text.replace(/^(\d{1,2}(?::\d\d)?(?: ?[ap]m)?)$/, "at $1").replace(/^(?:every )?(morning|evening|afternoon|night)s?\b/, "in the $1").replace(/^in the (\w+?)s$/, "in the $1"), addDays(world.today, 1), world);
-  if (hours.from !== null && onlyTime(text)) return again({ from: hours.from });
+  // "At 7" for a plan in the evening is 7 in the evening.
+  const evening = hours.from !== null && hours.from <= 8 * 60 && (plan.from ?? 17 * 60) >= 12 * 60 && !/\bam\b|morning/.test(text);
+  if (hours.from !== null && onlyTime(text)) return again({ from: hours.from + (evening ? 720 : 0) });
   const subjects = subjectsIn(text);
   const spare = text.replace(new RegExp(`\\b(?:${SUBJECTS})\\b`, "gi"), "").replace(/\b(?:and|also|too|as well|add|the|my|subjects?|are|it's|it|is|for|exams?|tests?|of|study|in|to|have|i|only|with)\b|[,&']/g, "").trim();
   if (!subjects.length || spare) return null;
@@ -1000,6 +1005,9 @@ export function bareList(message: string, world: World): Turn | null {
   return planThings(when.rest, when.day ?? world.today, world);
 }
 const EVERY_DAY = /\b(?:every|each|daily|weekly|habit)\b/i;
+
+/** "Physics and chemistry" and nothing else. */
+export const bareSubjects = (text: string) => !text.replace(new RegExp(`\\b(?:${SUBJECTS})\\b`, "gi"), "").replace(/\b(?:and|also|my|the|only|just)\b|[,&]/gi, "").trim();
 
 /** "Exam" becomes "maths exam" once the subject is known. */
 const named = (name: string, subjects: string[]) =>
