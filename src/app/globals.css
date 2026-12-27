@@ -39,22 +39,15 @@
   --petal-3: #a07fe6;
   --leaf: #3f9a73;
   --leaf-deep: #1f6b4c;
-  --sky-1: #ffb98a;
-  --sky-2: #ffd6b0;
-  --sky-3: #ffeedd;
-  --orb: #ffd257;
+  --sky-1: #f8b4b0;
+  --sky-2: #ffcaa0;
+  --sky-3: #fff0cf;
+  --sun: #fff3c4;
+  --sun-glow: #ff9d54;
+  --land: url("/land/1/warm-linen.webp");
+  --land-soft: url("data:image/webp;base64,UklGRgYDAABXRUJQVlA4WAoAAAAQAAAAWQAAGgAAQUxQSIUAAAART6CgbRsWl8bbjYhA8kxZDbe1tq3JG10g0OsAOoBb51I7lM4/QWSA/0/eeWM1VBH9nwD8akuanqWcR8vS2TpASV1vaVo9Emam+22hx/SuqEkGm4EiaafsFDltAigdTWD/jMhdDZgFEbMGWkEDNDDxOmpLBu1mxMRiOWTOayDcrSuS/kIBAFZQOCBaAgAAkAwAnQEqWgAbAD7dYKxPqKUkIi1TOSEQG4lqAMOkMALPyFNFdvefK0wDeef93QJmxlUc+aJZrYcu/Z9IT6oyaQjz+sWRn1omKjjxxcKnpfSO//qbp8YaeMex4Jl/IPYOHz9jEXr8nO2xCelXwAD+/dlWf00nyiIm2HrsGl9hfet+IY3ReHRamm/jb928cJ0H/V9JNND3iGfT50BvqKKv6isY2euPafYBCei8esLlK/edGQ8qPm1FFi+DpdJhnw9BlYm/rWO9J+zzKlygIIgqWeDVBu/TaUUq8YRLEIMbj2SMnLV6tmO3YCpLWRTsoWKF77IgqmCFEQLspIPvyaQNgJO9Hoc6iH5tutrbjXCHSm+lgd3aOAnsa83G5p7klI1qiOOp2CEoknNyEPvH/825akNNzX3Bf+zxqUDRFen1xrCxfbIScZlzEKB8lH1Wt92JdLakR77I9A3Lqp/1pYqkv/0plOeddEVIspx3PdbPUDIWordeiDxxtbCeuXHH4IMxps8zgSbuq4W6P9Nd1wimFvI1Y76JT3JtLaGRAio+i+CnPdflV+6iZ+JCzXCQ67AA1u9bIgPg7+Xlrs8lYRds0UzeHlOtDP+knzS+D0Zi8QJWkS6+lnDTG7Hmzg0CfIQc7vv5MFR14OtctNT0eQ/E2aVhTBHoaah5gh8vWf0TpRD1pVEOhob0BiI5IZSDjH+T8lhqsmFVvTB1ke/1sTT3YPcBvJOkH0ZHuHUIpPVhdy2Zc0AqFdtPPRT7Ybljr7DsjK8FpGNBCd3jIgQ5ru2pbda9CFdmGYygAAA=");
   --orb-halo: rgba(255, 224, 130, 0.55);
-  --cloud: #fff8f2;
-  --hill-1: #f5b3ae;
-  --hill-2: #d995bd;
-  --hill-3: #86b98f;
-  --hill-4: #3f8f6a;
-  --hill-line: rgba(255, 255, 255, 0.28);
-  --tree-1: #2f7d5b;
-  --tree-2: #57a878;
-  --sc-stars: 0; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 1; --sc-pines: 0;
-  --sc-moon: 0; --sc-petals: 1; --sc-fireflies: 0; --sc-snow: 0;
-  --show-stars: none; --show-aurora: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
+  --show-stars: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
   --pond-shine: 0.2; --pond-1: #a9dcd2; --pond-2: #3f9ea2; --pond-glow: #ffe1b8; --pond-stone: #cdb7ad; --pad: #5fae7c; --pad-vein: #3f8f63;
   --water: #5bb3d6; --glass: rgba(150,190,220,.2); --glass-edge: rgba(70,90,130,.42);
 }
@@ -92,23 +85,16 @@
   --petal-3: #b69cff;
   --leaf: #4fa58e;
   --leaf-deep: #2b6f66;
-  --sky-1: #15173a;
-  --sky-2: #2c2a63;
-  --sky-3: #594a92;
-  --orb: #fff1c9;
+  --sky-1: #0f1232;
+  --sky-2: #232660;
+  --sky-3: #54488f;
+  --sun: #f3e6c4;
+  --sun-glow: #8f86e8;
+  --land: url("/land/1/midnight-obsidian.webp");
+  --land-soft: url("data:image/webp;base64,UklGRj4DAABXRUJQVlA4WAoAAAAQAAAAWQAAGgAAQUxQSMsAAAART6AmABI2SAROcF9GRID3G6MawI0kW7Wz+0oBnBXZ7GMATB6DzZLJuhF8CODBiffeB9eVFdH/CUB3dYYRmfuImQBYWwwwEzoQYj7AOkiABDAHmJBkkkWZDSkozoYWSZDEXJQg0ZQ0ZpIEE6FZaXN2TjKlltmjiGJi926N2KzCu2IA3GjCTKeP98siKvbCWunTl8PK3RdlkoD7yv1si8DS0zzw8NW4368B59PGu06LtVnjLD35drxT+nRnq/Hk+krtPd+mYXQ/Dql/oQBWUDggTAIAAPALAJ0BKloAGwA+yVadTCelIqI1Wf348BkJSYALMZ1U3+eKMxUGyZ30lUYGth++tHrbZ8q4v57agzge6KUorouEVFXwd39EnUmoel1s/3al402ErOnpy8AR9TER7retMVfqlSN556IsAP73AUmM+iC/yYqaIeqdbtTNsfpAt1gAdggB5vOnr5K/EOJyC3qAFM7Wvkgt8LozxEQqO45C/Pij0JOFfmPtUtd90i8iSAWwwQHLjp/o3HGNJ2Xx6xBDe0clL24tmXXobziWTgqCdTbQ3V8qPtDdF7YSPDM4Xy5c7ApvHu8ZYs5m07dhkqKXT5go7zX0HI7/qHCuFuD7vDeXtn+sveVbxXMWqhuine/btV3D/3afeSOj+4dYcmXf2xt2A6RrAZcOlg5634Mpn+8pjzG/LphOWcYBYn9rBjl/R2KOOy2hnty1coAUCjuYblOZEoFjd2naR/z/xEjL0/S9QSpyeBGwvL1+oRZS0IVUAybex3vSJRTyWfEXdnsZR3LdmAuoSlwD87R1Z4R1UkzgR0Lqbwj/Fe33o4B3jO8F7k3i2XYKp8+RxzJiAPMrfz2UYDeo3VEzlj0Lamqg2O+f/XocROh/qI6dj1V6E/Ro4/YXCUIfy1DY1+Gq8YJiwJ4o/6qzbntmN3as7IGZyMRNxkyarT/ULAElLFylkK6BPEIKQeb29swXFsTLsj5CeEd4OKwnWPaiyHxvX595H85vF9bvn9oAry8iDNXw9Jhsdlz4VvksD7KNx9d2YC6wJuWqeXxsNjpNVc8AAA==");
   --orb-halo: rgba(255, 236, 180, 0.2);
-  --cloud: #4d4a8c;
-  --hill-1: #40407f;
-  --hill-2: #30336b;
-  --hill-3: #212a57;
-  --hill-4: #152245;
-  --hill-line: rgba(190, 180, 255, 0.13);
-  --tree-1: #14234a;
-  --tree-2: #24396a;
-  --sc-stars: 1; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 0; --sc-pines: 1;
-  --sc-moon: 1; --sc-petals: 0; --sc-fireflies: 1; --sc-snow: 0;
   --lbl-terracotta: #ffa98f; --lbl-sage: #9ed9b6; --lbl-cobalt: #a5baff; --lbl-amber: #f3cb82; --lbl-plum: #e3b3da; --lbl-slate: #bcc8da;
-  --show-stars: block; --show-aurora: none; --show-birds: none; --show-butterflies: none; --show-fireflies: block; --show-petals: none; --show-snow: none;
+  --show-stars: block; --show-birds: none; --show-butterflies: none; --show-fireflies: block; --show-petals: none; --show-snow: none;
   --pond-shine: 0.1; --pond-1: #2c3f86; --pond-2: #111c46; --pond-glow: #5c6ed0; --pond-stone: #39406f; --pad: #3d8f78; --pad-vein: #2a6a5c;
   --water: #6db4e8; --glass: rgba(255,255,255,.1); --glass-edge: rgba(225,220,255,.55);
 }
@@ -146,22 +132,15 @@
   --petal-3: #a985dc;
   --leaf: #2f8a5f;
   --leaf-deep: #17573b;
-  --sky-1: #a5dcc3;
-  --sky-2: #cdeed9;
-  --sky-3: #f3f8dc;
-  --orb: #fff0a3;
+  --sky-1: #9fdac6;
+  --sky-2: #c9eed8;
+  --sky-3: #fbf6cf;
+  --sun: #fffbd6;
+  --sun-glow: #ffe27a;
+  --land: url("/land/1/botanical-mist.webp");
+  --land-soft: url("data:image/webp;base64,UklGRgIDAABXRUJQVlA4WAoAAAAQAAAAWQAAGgAAQUxQSIMAAAART6CgbRsWl8bfIiKwPFNrcFpr29q8QV30OAAOwOQYNLeS+08QGOBP8s4b0q2K6P8E4FdbUtQk2TRKks42D5S86y1OqQdCT3S/LdSQ2hU1SXcz8EiaMTuPnDYBZI46sH8G5K4GzNyASV2loAAKGHkdtSXddjNgZLHsM+XVFdbWElF/oQBWUDggWAIAADANAJ0BKloAGwA+3WCsTyilJKIqtAsBEBuJQBkoBllM//8QN6rz2+mV7zfPuscstvhNpjGlC19YS8DvXYaFlFNLvPJ+CzOTDuzMPYMDtkFvGXbZm4aXNiJwn0zD8v/aodzNdjg38FiWT49Iwfo/FYSOAAD++bzz+tTwJA9MY2ZCi8MufVxGAt5MLvFJTN/DNOHnbvxjNjs1IZKpD3SFSIZBvA1Tq4rHrQDbgx3aII4KoQOKjY1vd2YecPqELaBdqKncsf/9O0X3/87Ev43tONokmFN7q8ieRaqiCnP+cEXRFGC2+EeTya2cBDPE2R95MipTP9KzdnSCK2+VfKQz7ODITfekVDwAEbSSisP95U9jFskIeJe4nRBuFMZ/wP50daBnOImuI3tfJ2NDbKYLKUUjYo/+3/r+mSigVaW6KLv0MPnXvoGDbRhJL3z/rS1R+SirAM2zkOeIJ2xz/dtzTfQtiDMPCoLZylhl/8N3Piwfxr05xS8XvDN7AVtqd5YYAb1Xav4mYOALbF6/TMW/ORanSNcQXQ7DjsHd0DXPxatEvXBVJlqCj/+hGgymmsVLFRpGZUP+vuWY3fdlpoExUcpHbu+nRzzx9INc5+R0WoVewBnf/ZkW2ZQT/z4TnC2hQOyUmMCIcJwdOtc2vbKwonp8D7cowUUJ0N9CuxXmJP6xPwOYVV1vVTO5Umd5OcNFhJMxkrBBfatyBf5GFAGQG7efWgOT3B1s4oCxbP44ddebfsswmH0cYszkZWPBrxwSAqutyQZH9tXhbOnY+QVPvtj0A/v7ObAAAA==");
   --orb-halo: rgba(255, 248, 200, 0.7);
-  --cloud: #f7fdf6;
-  --hill-1: #a9d8bf;
-  --hill-2: #7cbc99;
-  --hill-3: #4b9a75;
-  --hill-4: #246d4d;
-  --hill-line: rgba(255, 255, 255, 0.24);
-  --tree-1: #1c5e41;
-  --tree-2: #3a8a63;
-  --sc-stars: 0; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 1; --sc-pines: 1;
-  --sc-moon: 0; --sc-petals: 1; --sc-fireflies: 0; --sc-snow: 0;
-  --show-stars: none; --show-aurora: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
+  --show-stars: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
   --pond-shine: 0.2; --pond-1: #a8dfc4; --pond-2: #2f8c79; --pond-glow: #fbf3bd; --pond-stone: #a9b9a6; --pad: #56a86f; --pad-vein: #357f51;
   --water: #4fb0c4; --glass: rgba(150,190,220,.2); --glass-edge: rgba(70,90,130,.42);
 }
@@ -199,22 +178,15 @@
   --petal-3: #37c2ba;
   --leaf: #2f9a92;
   --leaf-deep: #17636b;
-  --sky-1: #96b8ff;
-  --sky-2: #c3d6ff;
-  --sky-3: #f0f0ff;
-  --orb: #fff6d6;
+  --sky-1: #93b2fb;
+  --sky-2: #c0d2ff;
+  --sky-3: #ffeaf0;
+  --sun: #fffaf0;
+  --sun-glow: #ffc3d4;
+  --land: url("/land/1/minimalist-snow.webp");
+  --land-soft: url("data:image/webp;base64,UklGRq4CAABXRUJQVlA4WAoAAAAQAAAAWQAAGgAAQUxQSKAAAAART6CgjSQ1dSKY7yEiAjB/1yl1OLFta1nurxkbgEOHCTjUP7HWa7hEl+qQ9bvj/TWySBH9nwD8rHVXzyhGF9OCOKIDsfdMglQ0LUi6WvKJdbQnRcOCpO5jprm3PRYmsFyc5v0kgLTV44HkfqxI2j7yIucjA1r6K8BLKapdEXDkw6CSaecTgEbP+Xa2IlNQdB+AI8M/ZvW7l/djTO9umf+uVlA4IOgBAADQCwCdASpaABsAPt1YpU4opKMiKrv8+RAbiWUAytWL+B3+QP2hcLXK8XMttaxDGdEA06f4y1jKu1/h4ozeMzZC9/vNB6N+lqv7U5a3z1zZiKl4aMiXSefxLV2ALiNnFivG4b6TSG2AAP6dLR5FGExw2HNs0YLjxr7MjIbA/5/22Pvt8xR5mnltyBqyda6P4rV80LjTNEBvOqIfJDfHoPqIgl8IsrhSwqScnXoRnsKrVKInWGGZch/1xj3rcdlI1Hdr+QGbYsbQMlo+RXP1DiKYSEedzI3+q3R00mf3D5usQublecnSo8J3wNpQxvJolZI+aGKJ3vsQky3dvOzgSwmYt9rxPc+dBLI/sM7gdrwp/u7OEOXpWxXnvgdVmUWgp5yP2Mt++DcnSpMGz9PzNaKHJMyLmoQJuw1xksEjW0/bMw76v+/fNBNryjca2unNURB7wqmAX943LNcaIjazyyaKfux78KcLTGx4LmoT7mXfc0DyEQ/JkLIlsVtv6eA7h2I74ndiADp5flJtIdBogZmA9qjymgOBbAdtMCc/ufGxRPsIVSpEIe7iF8Hy9yRGS7NhJbQrOJUdcmggncAy13Cb+CR9VEIu1urJXUNxRas96rdnRN9IuAI9zRutt4VZvCK+vfD1CAAAAA==");
   --orb-halo: rgba(255, 255, 255, 0.6);
-  --cloud: #ffffff;
-  --hill-1: #9db8f2;
-  --hill-2: #b5caf7;
-  --hill-3: #d5e2fd;
-  --hill-4: #f5f9ff;
-  --hill-line: rgba(90, 120, 220, 0.16);
-  --tree-1: #3a5bb0;
-  --tree-2: #6d8ee0;
-  --sc-stars: 0; --sc-aurora: 1; --sc-peaks: 1; --sc-hills: 0; --sc-rounds: 0; --sc-pines: 1;
-  --sc-moon: 0; --sc-petals: 0; --sc-fireflies: 0; --sc-snow: 1;
-  --show-stars: none; --show-aurora: block; --show-birds: block; --show-butterflies: none; --show-fireflies: none; --show-petals: none; --show-snow: block;
+  --show-stars: none; --show-birds: block; --show-butterflies: none; --show-fireflies: none; --show-petals: none; --show-snow: block;
   --pond-shine: 0.24; --pond-1: #c4e0ff; --pond-2: #5792dd; --pond-glow: #ffffff; --pond-stone: #c2cbe2; --pad: #57b3a2; --pad-vein: #35897f;
   --water: #5a9cf0; --glass: rgba(150,190,220,.2); --glass-edge: rgba(70,90,130,.42);
 }
@@ -331,10 +303,22 @@ textarea:focus-visible {
 
 .surface-glass {
   background: var(--bg-surface-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-hairline);
   box-shadow: var(--shadow-card), var(--inner-rim);
+}
+
+/* Blurring what lies behind is slow on phones, so only computers do it. */
+@media (hover: hover) and (min-width: 768px) {
+  .surface-glass {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+@media (hover: none) {
+  [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }
 
 /* A leafy branch growing out of a card's lower corner. */
@@ -434,30 +418,57 @@ textarea:focus-visible {
   transition: background 400ms ease;
 }
 
-.scene-land {
+/* The painted land, 1200 by 360, always wide enough to fill the scene. */
+.scene-strip {
   position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 100%;
+  left: 50%;
+  bottom: 0;
   height: var(--scene-h, 15rem);
+  min-width: 100%;
+  aspect-ratio: 1200 / 360;
+  transform: translateX(-50%);
 }
-
-/* Each moving thing is its own sheet, so the graphics chip can move it without
-   repainting the picture. Only transform and opacity may be animated here. */
-.scene-layer {
+/* Shows at once, and fades when the living picture is ready behind it. */
+.scene-still {
   position: absolute;
   inset: 0;
+  transition: opacity 900ms ease;
+}
+.scene-still[data-leaving] { opacity: 0; }
+.scene-photo {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1200 / 360;
+  /* The soft one is part of this file, so there is land before the picture arrives. */
+  background: var(--land) 50% 100% / 100% 100% no-repeat, var(--land-soft) 50% 100% / 100% 100% no-repeat;
+}
+.scene-sun {
+  position: absolute;
+  width: 5%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--sun);
+  transform: translate(-50%, -50%);
+  transition: top 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.scene-sun::after {
+  content: "";
+  position: absolute;
+  inset: -260%;
+  border-radius: inherit;
+  background: radial-gradient(circle, var(--sun-glow), transparent 68%);
+  opacity: 0.55;
 }
 
 .show-stars { display: var(--show-stars); }
-.show-aurora { display: var(--show-aurora); }
 .show-birds { display: var(--show-birds); }
 .show-butterflies { display: var(--show-butterflies); }
 .show-fireflies { display: var(--show-fireflies); }
 .show-petals { display: var(--show-petals); }
 .show-snow { display: var(--show-snow); }
 
-.scene[data-asleep] *,
 [data-asleep].guardian * {
   animation-play-state: paused !important;
 }
@@ -467,24 +478,7 @@ textarea:focus-visible {
   animation: sway 5.5s ease-in-out infinite alternate;
 }
 
-.scene-orb {
-  transition: transform 1400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.meadow { transform-origin: 50% 100%; animation: meadow 5.2s ease-in-out infinite alternate; }
-.meadow-windy { animation-duration: 2.6s; animation-name: meadow-windy; }
-.cloud-drift { animation: cloud-drift 38s ease-in-out infinite alternate; }
-.cloud-drift-slow { animation-duration: 57s; animation-direction: alternate-reverse; }
-.twinkle { animation: twinkle 3.6s ease-in-out infinite alternate; }
 .halo-breathe { animation: halo-breathe 5s ease-in-out infinite alternate; }
-.aurora-wave { transform-origin: 50% 0; animation: aurora 9s ease-in-out infinite alternate; }
-.rain { animation: rain 1.5s linear infinite; }
-.smoke { animation: smoke 5.2s linear infinite; }
-.balloon-drift { animation: balloon-drift 26s ease-in-out infinite; }
-.boat { animation: boat 5.6s ease-in-out infinite alternate; }
-.lantern-float { animation: lantern-float 9s ease-in-out infinite alternate; }
-.kite { transform-origin: 50% 100%; animation: kite 7s ease-in-out infinite alternate; }
-
 .flock {
   position: absolute;
   left: 0;
@@ -526,6 +520,34 @@ textarea:focus-visible {
   animation: fall linear infinite;
 }
 
+.tumble { display: block; animation: tumble 5.5s ease-in-out infinite alternate; }
+@keyframes tumble {
+  from { transform: rotate(-30deg) scaleY(1); }
+  50% { transform: rotate(35deg) scaleY(0.35); }
+  to { transform: rotate(120deg) scaleY(0.9); }
+}
+/* Light over the page, so the background is never quite the same. */
+.glow-drift { display: none; }
+@media (hover: hover) and (min-width: 1024px) {
+  .glow-drift {
+    display: block;
+    position: absolute;
+    inset: -18%;
+    opacity: 0.75;
+    background-image: var(--bg-canvas-glow);
+    animation: glow-drift 34s ease-in-out infinite alternate;
+  }
+}
+@keyframes glow-drift {
+  from { transform: translate3d(-5%, -3%, 0) rotate(-3deg); }
+  to { transform: translate3d(6%, 5%, 0) rotate(4deg) scale(1.08); }
+}
+.flake {
+  display: block;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fff 30%, rgba(170, 196, 255, 0.55) 62%, transparent 74%);
+}
+
 .firefly {
   position: absolute;
   width: 6px;
@@ -543,27 +565,8 @@ textarea:focus-visible {
 }
 
 @keyframes sway { from { transform: rotate(-2.4deg); } to { transform: rotate(2.8deg); } }
-@keyframes meadow { from { transform: skewX(-1.6deg); } to { transform: skewX(2deg); } }
-@keyframes meadow-windy { from { transform: skewX(-1deg); } to { transform: skewX(-5.5deg); } }
-@keyframes cloud-drift { from { transform: translateX(-44px); } to { transform: translateX(60px); } }
-@keyframes twinkle { from { opacity: 0.25; } to { opacity: 1; } }
 @keyframes halo-breathe { from { opacity: 0.45; } to { opacity: 1; } }
-@keyframes aurora { from { transform: scaleY(0.82) translateX(-14px); } to { transform: scaleY(1.12) translateX(16px); } }
-@keyframes rain { from { transform: translateY(-40px); } to { transform: translateY(40px); } }
-@keyframes smoke {
-  0% { transform: translate(0, 10px); opacity: 0; }
-  25% { opacity: 0.85; }
-  100% { transform: translate(16px, -34px); opacity: 0; }
-}
-@keyframes balloon-drift {
-  0%, 100% { transform: translate(-34px, 6px); }
-  30% { transform: translate(8px, -12px); }
-  55% { transform: translate(40px, 2px); }
-  80% { transform: translate(-4px, 12px); }
-}
-@keyframes boat { from { transform: translate(-7px, 1px); } to { transform: translate(9px, -3px); } }
 @keyframes lantern-float { from { transform: translate(-5px, 12px); } to { transform: translate(6px, -14px); } }
-@keyframes kite { from { transform: rotate(-2.2deg) translateY(6px); } to { transform: rotate(2.6deg) translateY(-9px); } }
 @keyframes flock {
   0% { transform: translate(-32%, 26px); }
   35% { transform: translate(38%, 6px); }
@@ -604,6 +607,7 @@ textarea:focus-visible {
   pointer-events: none;
   animation: scene-in 700ms ease-out backwards;
 }
+.scene > .scene-canvas { animation: none; }
 @keyframes scene-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* Light rippling over the bottom. One sheet, slid by the graphics chip. */
@@ -777,7 +781,6 @@ textarea:focus-visible {
   }
 
   .shooting-star,
-  .smoke,
   .flock,
   .water-can,
   .nav-vine {

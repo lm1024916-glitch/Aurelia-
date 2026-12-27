@@ -35,7 +35,7 @@ import {
   readStrictLockState,
   writeStrictLockState,
 } from "@/lib/wellbeing/storage";
-import { ProPaywallModal } from "@/components/wellbeing/ProPaywallModal";
+import { onDemand } from "@/lib/onDemand";
 import type {
   StrictTimerLockState,
   WellbeingAppLimit,
@@ -45,6 +45,10 @@ import type {
   WellbeingProFeatureKey,
   WellbeingUsageLog,
 } from "@/types/wellbeing";
+
+const ProPaywallModal = onDemand(
+  async () => (await import("@/components/wellbeing/ProPaywallModal")).ProPaywallModal
+);
 
 export type ShieldEnforcementMode =
   | "android_native_ready"
@@ -1160,6 +1164,7 @@ export function WellbeingProvider({
     <WellbeingContext.Provider value={value}>
       {children}
       <ProPaywallModal
+        when={paywallOpen}
         open={paywallOpen}
         onClose={() => setPaywallOpen(false)}
         highlightedFeature={paywallFeature}

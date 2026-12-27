@@ -6,7 +6,11 @@ import { CheckCircle2, CreditCard, Crown, RefreshCw, Shield } from "lucide-react
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
 import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
-import { ProPaywallModal } from "@/components/wellbeing/ProPaywallModal";
+import { onDemand } from "@/lib/onDemand";
+
+const ProPaywallModal = onDemand(
+  async () => (await import("@/components/wellbeing/ProPaywallModal")).ProPaywallModal
+);
 
 export function PlanStatusCard() {
   const { profile, settings, isPro, refreshProfile, pushToast } = useAurelia();
@@ -150,6 +154,7 @@ export function PlanStatusCard() {
       </section>
 
       <ProPaywallModal
+        when={paywallOpen}
         open={paywallOpen}
         onClose={() => setPaywallOpen(false)}
       />

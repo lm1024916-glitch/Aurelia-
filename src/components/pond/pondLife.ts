@@ -31,23 +31,9 @@ export class PondLife {
   private lure: { x: number; y: number } | null = null;
   private letGo = 0;
   private clock = 0;
-  private lastRipple = 0;
 
   /** `onTouch` hears about everything that disturbs the water. */
-  constructor(
-    private pond: HTMLElement,
-    private onTouch: (x: number, y: number, size: number) => void
-  ) {
-    pond.addEventListener("pointermove", this.onMove);
-    pond.addEventListener("pointerleave", this.onLeave);
-    pond.addEventListener("click", this.onTap);
-  }
-
-  dispose() {
-    this.pond.removeEventListener("pointermove", this.onMove);
-    this.pond.removeEventListener("pointerleave", this.onLeave);
-    this.pond.removeEventListener("click", this.onTap);
-  }
+  constructor(private onTouch: (x: number, y: number, size: number) => void) {}
 
   resize(w: number, h: number) {
     if (w < 2 || h < 2) return;
@@ -175,35 +161,22 @@ export class PondLife {
     });
   }
 
-  private place(e: MouseEvent) {
-    const box = this.pond.getBoundingClientRect();
-    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  /** A mouse or finger above the water. A finger is soon forgotten. */
+  follow(x: number, y: number, mouse: boolean) {
+    this.lure = { x, y };
+    this.letGo = mouse ? 0 : this.clock + 2.6;
+    this.onTouch(x, y, 0.22);
   }
 
-  private onMove = (e: PointerEvent) => {
-    this.lure = this.place(e);
-    this.letGo = e.pointerType === "mouse" ? 0 : this.clock + 2.6;
-    if (e.timeStamp - this.lastRipple > 45) {
-      this.lastRipple = e.timeStamp;
-      this.onTouch(this.lure.x, this.lure.y, 0.22);
-    }
-  };
+  leave() {
+    this.lure = null;
+  }
 
-  private onLeave = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") this.lure = null;
-  };
-
-  private onTap = (e: MouseEvent) => {
-    if ((e.target as Element).closest("button, a")) return;
-    const spot = this.place(e);
-    this.onTouch(spot.x, spot.y, 1.6);
+  feed(x: number, y: number) {
+    this.onTouch(x, y, 1.6);
     for (let i = 0; i < 7; i++) {
-      this.food.push({
-        x: spot.x + Math.cos(i * 2.4) * i * 5,
-        y: spot.y + Math.sin(i * 2.4) * i * 5,
-        age: 0,
-      });
+      this.food.push({ x: x + Math.cos(i * 2.4) * i * 5, y: y + Math.sin(i * 2.4) * i * 5, age: 0 });
     }
     this.food = this.food.slice(-28);
-  };
+  }
 }

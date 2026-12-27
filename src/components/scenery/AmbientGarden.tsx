@@ -17,45 +17,27 @@ const FIREFLIES = [
 export function AmbientGarden() {
   return (
     <div className="ambient" aria-hidden="true">
+      <div className="glow-drift" />
       <div className="show-petals absolute inset-0">
-        {PETALS.map((p) => (
-          <svg
-            key={p.left}
-            className="floaty"
-            viewBox="0 0 20 20"
-            width={p.size}
-            height={p.size}
-            style={{
-              left: `${p.left}%`,
-              animationDuration: `${p.time}s`,
-              animationDelay: `${p.delay}s`,
-            }}
-          >
-            <path d="M10 1C18 6 18 15 10 19 2 15 2 6 10 1Z" fill={`var(--bloom-${p.c})`} />
-          </svg>
+        {PETALS.map((p, i) => (
+          <span key={p.left} className="floaty" style={drift(p)}>
+            <svg className="tumble" viewBox="0 0 24 20" width={p.size * 1.3} height={p.size} style={{ animationDelay: `${i * -1.3}s` }}>
+              <path d="M1 10C5 1 16 0 23 8 20 18 7 20 1 10Z" fill={`var(--bloom-${p.c})`} />
+              <path d="M1 10C5 1 16 0 23 8 16 5 8 6 1 10Z" fill="#fff" fillOpacity="0.38" />
+              <path d="M2 10C9 8 15 8 21 9" fill="none" stroke="#5b1f33" strokeOpacity="0.18" strokeWidth="0.8" />
+            </svg>
+          </span>
         ))}
       </div>
       <div className="show-snow absolute inset-0">
-        {PETALS.map((p) => (
-          <svg
-            key={p.left}
+        {[...PETALS, ...PETALS].map((p, i) => (
+          <span
+            key={i}
             className="floaty"
-            viewBox="0 0 20 20"
-            width={p.size}
-            height={p.size}
-            style={{
-              left: `${(p.left + 9) % 100}%`,
-              animationDuration: `${p.time + 6}s`,
-              animationDelay: `${p.delay - 4}s`,
-            }}
+            style={drift({ ...p, left: (p.left * (i > 5 ? 0.83 : 1) + 9 + i * 2) % 100, time: p.time + 6, delay: p.delay - i * 3 })}
           >
-            <path
-              d="M10 1V19M2 5.5 18 14.5M18 5.5 2 14.5"
-              stroke="var(--tree-2)"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
+            <span className="flake" style={{ width: p.size * (i % 3 ? 0.42 : 0.8), height: p.size * (i % 3 ? 0.42 : 0.8) }} />
+          </span>
         ))}
       </div>
       <div className="show-fireflies absolute inset-0">
@@ -70,3 +52,9 @@ export function AmbientGarden() {
     </div>
   );
 }
+
+const drift = (p: { left: number; time: number; delay: number }) => ({
+  left: `${p.left}%`,
+  animationDuration: `${p.time}s`,
+  animationDelay: `${p.delay}s`,
+});

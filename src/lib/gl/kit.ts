@@ -1,6 +1,6 @@
 /**
- * The few WebGL pieces every living picture shares: programs, off-screen
- * pictures, and a loop that rests when nobody is looking.
+ * The few WebGL pieces every living picture shares: programs and off-screen
+ * pictures. Nothing here may touch the page: it usually runs in a worker.
  */
 
 export type GL = WebGL2RenderingContext;
@@ -16,7 +16,7 @@ export interface Program {
 const preparing = new WeakMap<GL, WebGLProgram[]>();
 
 /** True once every program is ready. Throws if one cannot be used. */
-function prepared(gl: GL) {
+export function prepared(gl: GL) {
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const list = preparing.get(gl) ?? [];
   if (parallel && list.some((id) => !gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) return false;
@@ -171,124 +171,4 @@ export interface Scene {
   /** Moves on by dt seconds, then draws. */
   frame(dt: number): void;
   dispose(): void;
-}
-
-/**
- * Runs a scene while it can be seen. People who asked for less motion get a
- * still picture, redrawn by `refresh`. If frames come slowly, it draws a little
- * less sharply instead of stuttering.
- */
-export async function runScene(
-  canvas: HTMLCanvasElement,
-  make: (gl: GL) => Scene,
-  options: { alpha?: boolean; onLost: () => void }
-): Promise<{ refresh: () => void; stop: () => void } | null> {
-  const gl = canvas.getContext("webgl2", {
-    alpha: options.alpha ?? false,
-    antialias: true,
-    depth: true,
-    premultipliedAlpha: true,
-    powerPreference: "low-power",
-  });
-  if (!gl) return null;
-  let scene: Scene;
-  try {
-    if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) {
-      return null;
-    }
-    scene = make(gl);
-    while (!prepared(gl)) await new Promise((next) => setTimeout(next, 30));
-  } catch {
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return null;
-  }
-
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-  // Phones have tiny dots and small graphics chips: a little softer looks the same.
-  const most = window.matchMedia("(pointer: coarse)").matches ? 1.5 : 2;
-  let sharp = Math.min(most, Math.max(1, window.devicePixelRatio || 1));
-  let w = 0;
-  let h = 0;
-  let id = 0;
-  let last = 0;
-  let onScreen = false;
-  let slow = 0;
-  let stopped = false;
-
-  const fit = () => {
-    const nw = canvas.clientWidth;
-    const nh = canvas.clientHeight;
-    if (!nw || !nh) return;
-    w = nw;
-    h = nh;
-    canvas.width = Math.round(w * sharp);
-    canvas.height = Math.round(h * sharp);
-    scene.resize(w, h, sharp);
-  };
-
-  const tick = (now: number) => {
-    const gap = now - last;
-    last = now;
-    // Forty slow frames in a row means this device wants an easier picture.
-    slow = gap > 26 && gap < 200 ? slow + 1 : Math.max(0, slow - 2);
-    if (slow > 40 && sharp > 0.75) {
-      sharp = Math.max(0.75, sharp * 0.75);
-      slow = 0;
-      fit();
-    }
-    scene.frame(Math.min(0.05, gap / 1000));
-    id = requestAnimationFrame(tick);
-  };
-
-  const wake = () => {
-    cancelAnimationFrame(id);
-    if (stopped || !w) return;
-    if (still.matches) {
-      for (let i = 0; i < 50; i++) scene.frame(0.05);
-    } else if (onScreen && !document.hidden) {
-      last = performance.now();
-      id = requestAnimationFrame(tick);
-    }
-  };
-
-  const sizes = new ResizeObserver(() => {
-    if (canvas.clientWidth === w && canvas.clientHeight === h) return;
-    fit();
-    if (still.matches) wake();
-    else scene.frame(0);
-  });
-  const views = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
-    wake();
-  });
-  const onLost = (e: Event) => {
-    e.preventDefault();
-    stop();
-    options.onLost();
-  };
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    cancelAnimationFrame(id);
-    sizes.disconnect();
-    views.disconnect();
-    canvas.removeEventListener("webglcontextlost", onLost);
-    document.removeEventListener("visibilitychange", wake);
-    still.removeEventListener("change", wake);
-    scene.dispose();
-  };
-
-  fit();
-  scene.frame(0);
-  sizes.observe(canvas);
-  views.observe(canvas);
-  canvas.addEventListener("webglcontextlost", onLost);
-  document.addEventListener("visibilitychange", wake);
-  still.addEventListener("change", wake);
-  return {
-    refresh: () => {
-      if (still.matches) wake();
-    },
-    stop,
-  };
 }

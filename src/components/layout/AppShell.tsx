@@ -31,9 +31,13 @@ import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { ThemeGrid, ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { BrandMark } from "@/components/scenery/BrandMark";
 import { LivingScene } from "@/components/scenery/LivingScene";
-import { QuickAddModal } from "@/components/tasks/QuickAddModal";
-import { FocusStudioModal } from "@/components/focus/FocusStudioModal";
+import { onDemand } from "@/lib/onDemand";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
+
+const QuickAddModal = onDemand(async () => (await import("@/components/tasks/QuickAddModal")).QuickAddModal);
+const FocusStudioModal = onDemand(
+  async () => (await import("@/components/focus/FocusStudioModal")).FocusStudioModal
+);
 
 interface NavItem {
   href: string;
@@ -98,6 +102,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     forest,
     openQuickAdd,
     openFocusStudio,
+    quickAddOpen,
+    focusStudioOpen,
   } = useAurelia();
 
   const {
@@ -648,8 +654,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </nav>
 
-      <QuickAddModal />
-      <FocusStudioModal />
+      <QuickAddModal when={quickAddOpen} />
+      <FocusStudioModal when={focusStudioOpen} />
     </div>
   );
 }

@@ -89,6 +89,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Landscape pictures never change: a new one gets a new folder number.
+        source: "/land/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         source: "/sw.js",
         headers: [
           {

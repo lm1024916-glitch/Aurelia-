@@ -5,6 +5,7 @@ import {
   getServerAppContext,
 } from "@/lib/auth";
 import { resolveAllowedTheme } from "@/lib/plans";
+import { THEME_PRESETS } from "@/lib/themes";
 import { PwaRegistrar } from "@/components/pwa/PwaInstallControl";
 import { AmbientGarden } from "@/components/scenery/AmbientGarden";
 import { PetalBurst } from "@/components/scenery/PetalBurst";
@@ -93,6 +94,10 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-dvh antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent-primary)]">
+        {/* Every page opens on its landscape, so that picture is asked for first. */}
+        {THEME_PRESETS.some((theme) => theme.id === initialTheme) && (
+          <link rel="preload" as="image" href={`/land/1/${initialTheme}.webp`} fetchPriority="high" />
+        )}
         <AmbientGarden />
         <PetalBurst />
         <PwaRegistrar />

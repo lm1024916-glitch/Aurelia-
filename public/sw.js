@@ -120,7 +120,8 @@ self.addEventListener("fetch", (event) => {
   // Immutable Next static chunks and app icons: cache-first when valid 200 basic response
   if (
     url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/")
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/land/")
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {

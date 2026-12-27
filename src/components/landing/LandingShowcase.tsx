@@ -173,10 +173,10 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
   return (
     <div className="min-h-dvh">
       <header className="absolute inset-x-0 top-0 z-30">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 max-[389px]:px-3 sm:px-8">
           <Link href="/" className="flex min-h-11 items-center gap-2.5">
             <BrandMark size={40} />
-            <span className="font-editorial text-[26px] leading-none text-[var(--text-primary)]">
+            <span className="font-editorial text-[26px] leading-none text-[var(--text-primary)] max-[389px]:text-[21px]">
               {settings.app_title}
             </span>
           </Link>
@@ -202,13 +202,13 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
           <div className="flex items-center gap-2 sm:gap-2.5">
             <Link
               href="/auth"
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[15px] font-semibold text-[var(--text-primary)] underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[15px] font-semibold text-[var(--text-primary)] underline-offset-4 hover:underline max-[389px]:px-1.5"
             >
               Log in
             </Link>
             <Link
               href="/auth?mode=signup"
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-5 text-[15px] font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:-translate-y-0.5"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-5 text-[15px] font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 max-[389px]:px-3.5"
             >
               {settings.waitlist_mode || !settings.feature_signups_enabled
                 ? "Join waitlist"

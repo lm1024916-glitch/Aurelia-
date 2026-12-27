@@ -66,39 +66,38 @@ export function SleepCard({
   const start = spot(0);
 
   const card = useRef<HTMLElement>(null);
-  const { state, scene, refresh } = useScene<SkyScene>(
-    card,
-    async () => (await import("@/components/care/skyScene")).makeSky
-  );
-
-  useEffect(() => {
-    if (state !== "on") return;
-    scene.current?.setSlept(value / MOST);
-    refresh();
-  }, [refresh, scene, state, value]);
-
-  useEffect(() => {
-    const night = card.current;
-    const path = sky.current;
-    if (state !== "on" || !night || !path) return;
-    const measure = () => {
-      const from = night.getBoundingClientRect();
-      const to = path.getBoundingClientRect();
-      const scale = to.width / WIDTH;
-      scene.current?.setPath({
-        x: to.left - from.left + CENTRE.x * scale,
-        y: to.top - from.top + CENTRE.y * scale,
-        ring: RADIUS * scale,
-        moon: 21 * scale,
-      });
-      refresh();
+  /** Where the moon's path lies inside the card. */
+  const measure = () => {
+    const from = card.current!.getBoundingClientRect();
+    const to = sky.current!.getBoundingClientRect();
+    const scale = to.width / WIDTH;
+    return {
+      x: to.left - from.left + CENTRE.x * scale,
+      y: to.top - from.top + CENTRE.y * scale,
+      ring: RADIUS * scale,
+      moon: 21 * scale,
     };
-    measure();
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(night);
-    sizes.observe(path);
+  };
+  const { state, scene } = useScene<SkyScene>(card, "sky", {
+    onOpen: (night) => {
+      night.setPath(measure());
+      night.setSlept(value / MOST);
+    },
+  });
+
+  useEffect(() => {
+    scene.current?.setSlept(value / MOST);
+  }, [scene, value]);
+
+  useEffect(() => {
+    if (state !== "on" || !card.current || !sky.current) return;
+    const sizes = new ResizeObserver(() => {
+      if (card.current && sky.current) scene.current?.setPath(measure());
+    });
+    sizes.observe(card.current);
+    sizes.observe(sky.current);
     return () => sizes.disconnect();
-  }, [refresh, scene, state]);
+  }, [scene, state]);
 
   const set = (next: number) => {
     if (disabled) return;
