@@ -92,12 +92,18 @@ const quality = (v: SpeechSynthesisVoice) =>
   : /^microsoft\b/i.test(v.name) ? 20
   : 50;
 
+export const langOf = (voice: SpeechSynthesisVoice) => voice.lang.replace("_", "-");
+
 export function describeVoices(voices: SpeechSynthesisVoice[]): VoiceChoice[] {
   const seen = new Set<string>();
+  const home = homeAccent().toLowerCase();
+  /** Voices without a name differ only by accent, so the one from here comes first. */
+  const near = (c: VoiceChoice) => Number(c.woman === null && langOf(c.voice).toLowerCase() === home);
   return voices
-    .filter((v) => /^en\b/i.test(v.lang) && !ODD.test(v.name))
+    // Android writes "en_IN", everyone else "en-IN".
+    .filter((v) => /^en(?:[-_]|$)/i.test(v.lang) && !ODD.test(v.name))
     .map((voice): VoiceChoice => {
-      const place = PLACES[voice.lang.replace("_", "-").split("-")[1]?.toUpperCase() ?? ""] ?? "English";
+      const place = PLACES[langOf(voice).split("-")[1]?.toUpperCase() ?? ""] ?? "English";
       const woman = /google us english/i.test(voice.name) || WOMEN.test(voice.name) ? true : MEN.test(voice.name) ? false : null;
       const own = voice.name
         .replace(/^(?:microsoft|google|apple|samsung)\s+/i, "")
@@ -117,7 +123,7 @@ export function describeVoices(voices: SpeechSynthesisVoice[]): VoiceChoice[] {
         quality: quality(voice),
       };
     })
-    .sort((a, b) => b.quality - a.quality)
+    .sort((a, b) => b.quality - a.quality || near(b) - near(a))
     .filter((choice) => {
       const same = `${choice.name}|${choice.about}`;
       return seen.has(same) ? false : Boolean(seen.add(same));

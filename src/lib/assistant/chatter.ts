@@ -1,9 +1,11 @@
 import {
+  atTime,
   clean,
   COMMON,
   count,
   dayName,
   describe,
+  DOING,
   inOrder,
   isOpen,
   near,
@@ -15,7 +17,7 @@ import {
 } from "@/lib/assistant/basics";
 import { brief } from "@/lib/assistant/planner";
 import { OPEN_MAIN, START_CHOICES } from "@/lib/assistant/settings";
-import { addDays, getTimeGreeting } from "@/lib/date";
+import { addDays, formatTime, getTimeGreeting, timeToMinutes } from "@/lib/date";
 
 /**
  * Everyday talk, and what to say when a sentence isn't clear. The assistant never
@@ -29,16 +31,20 @@ export const VOICE_CHOICE = "Change the voice";
 const DO_SOMETHING = ["What do I have today?", "Plan my day", "What can you do?"];
 const HELP_WITH = START_CHOICES.slice(0, 3);
 
-const HELLO =
-  /^(?:(?:hi+|hey+|hello+|hola|namaste|namaskar|yo|hiya|greetings|good (?:morning|afternoon|evening|day))(?: (?:there|aurelia|assistant|buddy|friend|again|everyone))?[\s,.!]*)+$/i;
+const GREETINGS = /\b(?:good ?(?:morning|afternoon|evening|night|day)|hi+|hey+|hello+|hola|namaste|namaskar|yo|hiya|greetings)\b/gi;
+const TO_WHOM = /\b(?:a|an|and|or|very|to|you|too|all|there|it'?s me|its me|this is me|aurelia|assistant|my|dear|friend|buddy|bro|brother|man|dude|sir|ma'?am|madam|boss|mate|yaar|everyone|again)\b/gi;
+/** Greetings and nothing else, in any mix: "good morning, good evening my friend". */
+const isHello = (text: string) => /^(?:morning|evening|afternoon)$/i.test(text) || (text.match(GREETINGS) ?? []).length > 0 && !/\p{L}/u.test(text.replace(GREETINGS, "").replace(TO_WHOM, ""));
+const onlyNight = (text: string) => /night/i.test(text) && (text.match(GREETINGS) ?? []).every((word) => /night/i.test(word));
+const PAL = "(?: (?:today|now|right now|then|man|bro|buddy|dude|dear|friend|my friend|aurelia|sir|mate|yaar))*";
 const LEAD = /^(?:(?:hi+|hey+|hello+|ok(?:ay)?|so|well|aurelia|assistant|please|umm?|uhh?)[\s,.!]+)+(?=\S)/i;
 const HOW_ARE_YOU =
-  /^(?:how(?:'s| is| are|re|'re) (?:you|u|things|it|it going|everything|life|your day)(?: doing| going| today)*|what'?s up|what is up|wass?up|sup|how do you do|how have you been|you (?:good|okay|ok))$/i;
-const FINE = /^(?:i(?:'m| am) |we(?:'re| are) |all |pretty |very |doing )*(?:good|fine|great|okay|ok|well|happy|amazing|not bad|excited)(?: (?:today|too|thanks|thank you|and you|what about you|how about you))*$/i;
+  new RegExp(`^(?:how(?:'s| is| are| r|re|'re) (?:you|u|things|it|it going|everything|life|your day)(?: doing| going| feeling| all)*|what'?s up|what is up|wass?up|sup|how do you (?:do|feel)|how have you been|how was your (?:day|night|sleep|morning|weekend)|what are you (?:doing|up to)|(?:what|how) about you|and you|(?:are )?you (?:good|okay|ok|fine|alright|all right)|(?:did|have) you (?:sleep|slept)(?: well)?|how did you sleep|what(?:'s| is) happening)${PAL}$`, "i");
+const FINE = /^(?:i(?:'m| am) |we(?:'re| are) |it(?:'s| is| was) |all |pretty |very |also |doing |quite |just )*(?:good|fine|great|okay|ok|well|happy|amazing|not bad|excited)(?:[ ,]+(?:today|too|as well|thanks|thank you|and|you|what about you|how about you|and you|how are you|man|bro))*$/i;
 const THANKS =
-  /^(?:ok(?:ay)?[ ,.!]*)?(?:thanks?(?: you)?|thank u|thx|ty|great|perfect|awesome|cool|nice|good|wonderful|excellent|well done|good job|nice work|you(?:'re| are) (?:the best|great|amazing|awesome|so (?:good|helpful|smart|kind)|very (?:good|helpful|smart))|i (?:love|like) (?:you|this|it|this app|aurelia|your voice))(?: so much| a lot| very much| aurelia)?$/i;
+  /^(?:ok(?:ay)?[ ,.!]*)?(?:thanks?(?: you)?|thank u|thx|ty|great|perfect|awesome|cool|nice|good|wonderful|excellent|well done|good job|nice work|you(?:'re| are) (?:the best|(?:doing )?(?:really )?(?:great|well|good)|amazing|awesome|my (?:best )?friend|so (?:good|helpful|smart|kind)|very (?:good|helpful|smart))|i (?:love|like) (?:you|this|it|this app|aurelia|your voice))(?: so much| a lot| very much| for (?:that|this|everything|your help|the help|helping(?: me)?)| aurelia| man| bro| buddy| dude| dear| my friend| sir| mate| yaar)*$/i;
 const BYE =
-  /^(?:bye+(?: bye)?|goodbye|see you(?: later| soon| tomorrow)?|no thanks?(?: you)?|that'?s (?:all|it)(?: for now| thanks?)?|that is all|stop(?: listening| talking| it)?|be quiet|ok(?:ay)?|nothing(?: else)?|i'?m done|that will be all)$/i;
+  /^(?:bye+(?: bye)?|goodbye|see you(?: later| soon| tomorrow)?|no thanks?(?: you)?|that'?s (?:all|it)(?: for now| thanks?)?|that is all|stop(?: listening| talking| it)?|be quiet|ok(?:ay)?|nothing(?: else)?|never ?mind(?: that| it)?|forget (?:it|that|about it)|leave it|i'?m done|that will be all)$/i;
 const OKAY = /^ok(?:ay)?$/i;
 
 const plain = (message: string) => clean(message).replace(/[\s.!?]+$/, "");
@@ -173,27 +179,67 @@ export function heart(message: string, who: Who, world: World): Turn | null {
 /** Everyday talk. Returns null when the sentence is about something else. */
 export function chatter(message: string, who: Who, world: World, isPro: boolean): Turn | null {
   const whole = plain(message);
-  const text = HELLO.test(whole) ? whole : whole.replace(LEAD, "");
+  const text = isHello(whole) ? whole : whole.replace(LEAD, "");
   const main = who === "main";
   const name = world.name ? `, ${world.name}` : "";
   const next = main ? DO_SOMETHING : HELP_WITH;
   const say = (reply: string, choices: string[] = [], more: Partial<Turn> = {}): Turn => ({ reply, choices, memory: {}, ...more });
-  const today = (lead: string) => {
-    const now = brief(world);
-    return say(`${lead} ${now.reply}`, now.choices, { show: now.show, memory: now.memory });
-  };
 
-  if (HELLO.test(text)) {
-    const greeting = /^good (?:morning|afternoon|evening)/i.test(text) ? getTimeGreeting(Math.floor(world.now / 60)) : "Hi";
-    return main ? today(`${greeting}${name}!`) : say(`${greeting}${name}! What can I help you with?`, START_CHOICES);
+  if (isHello(text) && !onlyNight(text)) {
+    const greeting = /\bgood ?(?:morning|afternoon|evening)/i.test(text) ? getTimeGreeting(Math.floor(world.now / 60)) : "Hi";
+    return main ? whatNow(world, `${greeting}${name}!`) : say(`${greeting}${name}! What can I help you with?`, START_CHOICES);
   }
-  if (/^(?:good ?night|sleep well|i(?:'m| am) going to (?:bed|sleep))$/i.test(text)) {
+  if (isHello(text) || /^(?:sleep well|i(?:'m| am) going to (?:bed|sleep))$/i.test(text)) {
     return main ? say(`Good night${name}! ${brief(world, addDays(world.today, 1)).reply} Sleep well.`) : say(`Good night${name}! Sleep well.`);
   }
   if (HOW_ARE_YOU.test(text)) {
-    return main ? today("I'm doing well, thank you!") : say("I'm doing well, thank you! What can I help you with?", START_CHOICES);
+    const fine = /\bhow was\b|\bsle(?:ep|pt)\b/i.test(text) ? "All good here, thank you for asking!" : /\bup\b|\bsup\b|what are you/i.test(text) ? "All good, I'm here for you!" : "I'm doing well, thank you!";
+    return main ? whatNow(world, fine) : say(`${fine} What can I help you with?`, START_CHOICES);
   }
-  if (FINE.test(text) && !/^(?:good|great|okay|ok|well)$/i.test(text)) return say("I'm glad to hear that! What shall we do?", next);
+  if (FINE.test(text) && !/^(?:good|great|okay|ok|well)$/i.test(text)) {
+    const back = /\b(?:about|and|how are) you\b/i.test(text) ? "I'm glad to hear that! I'm doing well too." : "I'm glad to hear that!";
+    return main ? whatNow(world, back) : say(`${back} What can I help you with?`, next);
+  }
+  if (/^(?:(?:it(?:'s| is) )?(?:very |so )?(?:nice|good|great|pleased|glad|happy)|pleasure) to (?:meet|see|talk to|hear) (?:you|from you)(?: too| again)?$/i.test(text)) {
+    return main ? whatNow(world, `Nice to meet you too${name}!`) : say(`Nice to meet you too${name}! What can I help you with?`, START_CHOICES);
+  }
+  if (/^(?:i(?:'m| am| was)?(?: just| only)* (?:testing|checking|trying|playing with)(?: you| this| it| out| the app| your voice| something)*|(?:this is|it's) (?:just |only )?a test|test(?:ing)?(?: test(?:ing)?| one| two| three| 1| 2| 3)+|just (?:testing|checking))$/i.test(text)) {
+    return say("Go ahead, I'm ready! Tell me something you have to do and when, or ask what is planned for today.", next);
+  }
+  if (/^(?:(?:can you |please |just )*(?:talk|speak)(?: (?:to|with) me)?(?: please| now)?|(?:say|tell me|tell) something(?: else| new)?|let'?s (?:talk|chat)|(?:can|could) (?:we|i) (?:talk|chat)(?: (?:to|with) you)?|i (?:want|need|would like) to (?:talk|chat)(?: (?:to|with) you)?)$/i.test(text)) {
+    return main ? whatNow(world, `Sure${name}, I'm listening!`) : say(`Sure${name}, I'm listening! What is it about?`, START_CHOICES);
+  }
+  if (/^(?:no[, ]+)*(?:(?:that|this|it)(?:'s| is| was) )?(?:totally |completely |all )?(?:wrong|not right|not correct|incorrect|not that|not like that|not it)$/i.test(text)) {
+    return main ? say("Sorry about that. What should I do instead?", ["Add a task", "What do I have today?", ASK_TEAM]) : say("Sorry about that. What do you need?", [...HELP_WITH, ASK_TEAM]);
+  }
+  if (main && /^why (?:did|have|do) (?:you )?(?:you )?(?:add|put|plan|move|change|delete|write|save|schedule|do|make|create|added|done|made|saved)(?: (?:that|this|it|them|a task|the task|so))*$/i.test(text)) {
+    return say("Because I understood that you wanted it. If that was wrong, I take it back at once.", ["Undo", "What do I have today?"]);
+  }
+  if (/^(?:(?:i(?:'m| am) )?not (?:so )?sure|i (?:do(?:n'?t| not)|have no) (?:know|idea)|no idea|dunno|idk)(?: (?:yet|now|today|really|man|bro))*$/i.test(text)) {
+    return main
+      ? say("No problem! Shall I plan your day for you, or tell you what to start with?", ["Plan my day", "What should I do now?", "What do I have today?"])
+      : say("No problem! Choose one of these, or tell me in your own words.", START_CHOICES);
+  }
+  const called = text.match(/^(?:my name is|you can call me|call me) (\p{L}[\p{L}'-]{1,20})$/iu);
+  if (/^(?:(?:i(?:'m| am) )?(?:so )?sorry(?: about that| for that)?|(?:my|that was my) (?:mistake|fault|bad)|sorry,? my (?:mistake|fault|bad)|oops)$/i.test(text)) return say("No problem at all! What would you like to do?", next);
+  if (/^(?:long time no see|i missed you|i hope you(?:'re| are) (?:well|good|fine|okay|doing (?:well|good|fine|okay))|have a (?:nice|good|great|lovely) day)(?: too)?$/i.test(text)) {
+    return main ? whatNow(world, /hope|have a/i.test(text) ? "Thank you, the same to you!" : `Good to see you again${name}!`) : say("Thank you! What can I help you with?", START_CHOICES);
+  }
+  if (called) {
+    const hi = `Nice to meet you, ${upper(called[1])}!`;
+    return main ? whatNow(world, hi) : say(`${hi} What can I help you with?`, START_CHOICES);
+  }
+  // "I said task, not text."
+  if (main && text.split(" ").length < 11 && /\btasks?\b.*\bnot\b.*\b(?:te[xs]t|tax|desk|task)s?\b|\bnot\b.*\b(?:te[xs]t|tax|desk|task)s?\b.*\btasks?\b/i.test(text)) {
+    return say("Got it, a task! What is it, and when?", [], { memory: { waiting: { for: "title", date: null, start: null, end: null } } });
+  }
+  if (/^(?:not much|nothing (?:much|special|really|yet)|not really|no plans?|i(?:'ve| have)? (?:got )?(?:no plans?|nothing(?: to do| planned)?))(?: today| yet| really| now)*$/i.test(text)) {
+    return say("A quiet day is nice too! Tell me when something comes up.", main ? ["Plan my day", "Add a task", "Tell me a joke"] : []);
+  }
+  if (/^(?:i(?:'m| am) (?:back|here|home|ready|awake|up)|i (?:just )?(?:woke|got) up|i(?:'ve| have)? (?:just )?(?:come|came|got) (?:back|home))(?: again| now)*$/i.test(text)) {
+    return main ? whatNow(world, `${/\b(?:back|home|here)\b/i.test(text) ? "Welcome back" : "Good to hear"}${name}!`) : say(`Hi${name}! What can I help you with?`, START_CHOICES);
+  }
+  if (/\b(?:thanks|thank (?:you|u)|thx)\b/i.test(text) && text.split(" ").length < 9 && !/\b(?:but|add|remind|delete|move|send|write|card|note|letter|say|call|email|how|what|why|when|where|can|could|not)\b/i.test(text) && !read(text, world).hasDate) return say("You're welcome!");
   if (THANKS.test(text)) return say(/\b(?:you|voice|app|aurelia)\b/i.test(text) && !/thank/i.test(text) ? "Thank you, that is kind! What else can I do for you?" : "You're welcome!");
   if (BYE.test(text)) return say(OKAY.test(text) ? "Okay. What shall we do next?" : "Okay. I'm here when you need me.", OKAY.test(text) ? next : []);
   if (/^(?:yes|yeah|yep|sure|no|nope|nah)$/i.test(text)) {
@@ -215,11 +261,18 @@ export function chatter(message: string, who: Who, world: World, isPro: boolean)
   if (/^i(?:'m| am| feel)(?: so| very| really| a bit| feeling| just)* (?:bored|free)(?: today| now)?$/i.test(text)) {
     return main ? say("Then this is a good moment for something you like, or for one small task.", ["What should I do first?", "Tell me a joke"]) : say("Have a look around the app! My Year and Goals & Forest are the prettiest places.", HELP_WITH);
   }
-  if (/\b(?:you(?:'re| are)(?: so| very| really)? (?:stupid|dumb|useless|bad|slow|wrong|terrible|annoying|not (?:good|smart|helpful))|you (?:don'?t|do not|didn'?t|did not|never|can'?t) (?:understand|get|listen|help)|that(?:'s| is) not what i (?:said|asked|meant|want(?:ed)?)|this is (?:useless|not working|so bad)|you got it wrong|wrong answer|i hate (?:you|this))\b/i.test(text)) {
-    return say("I'm sorry about that. Tell me in a few short words what you want, and I'll try again. A person can help you too.", main ? ["Undo", ...DO_SOMETHING.slice(0, 2), ASK_TEAM] : [...HELP_WITH, ASK_TEAM]);
+  if (/\b(?:you(?:'re| are)(?: so| very| really)? (?:stupid|dumb|useless|bad|slow|wrong|terrible|annoying|not (?:good|smart|helpful))|you (?:don'?t|do not|didn'?t|did not|never|can'?t) (?:understand|get|listen|help)|that(?:'s| is) not what i (?:said|asked|meant|want(?:ed)?)|you(?:'re| are) (?:not |never )(?:understanding|getting|listening|hearing|helping)|i (?:didn'?t|did not|never) (?:say|said|ask|mean|want) (?:that|this|it)|this is (?:useless|not working|so bad)|why (?:do(?:n'?t| not)|can(?:'?t|not)|are(?:n'?t| not)) you (?:listen\w*|understand\w*|get\w*|hear\w*|help\w*|answer\w*)|(?:that|it) was (?:wrong|not right)|you got (?:it|me) wrong|you (?:heard|understood)(?: me| it| that)? wrong|you mis(?:heard|understood)|wrong answer|i hate (?:you|this))\b/i.test(text)) {
+    return main
+      ? say("I'm sorry, I got that wrong. Let's try again: what would you like me to do?", ["Add a task", "What do I have today?", "Undo", ASK_TEAM])
+      : say("I'm sorry about that. Tell me in a few short words what you need, and I'll try again. A person can help you too.", [...HELP_WITH, ASK_TEAM]);
+  }
+  if (/^(?:(?:but |so |sorry )?what (?:do|did|does) (?:you|that|this|it) (?:mean|say)(?: by (?:that|this|it))?|what(?:'s| is| was) (?:this|that|the meaning|the meaning of (?:this|that)|it)(?: supposed to mean| about| thing)?|what are you (?:saying|talking about|telling)(?: me)?|i (?:do(?:n'?t| not)|did(?:n'?t| not)|can(?:'?t|not)) (?:understand|get|follow)(?: (?:you|that|what you (?:say|said|mean|are saying)))?|why (?:are|do|did) you (?:say(?:ing)?|ask(?:ing)?|tell(?:ing)?)(?: me)?(?: that| this| it| like that)?|(?:that|this|it)(?: does| do)?(?:n'?t| not) make(?:s)? (?:any )?sense|(?:that|this) makes no sense)$/i.test(text)) {
+    return main
+      ? say("Sorry, that was confusing. It's simple: you tell me what you have to do and when, and I put it in your plan. What would you like to do?", ["Add a task", "What do I have today?", "What can you do?"])
+      : say("Sorry, that was confusing. Tell me what you want to do in the app, or what went wrong, and I explain it step by step.", [...HELP_WITH, ASK_TEAM]);
   }
 
-  if (/^i(?:'m| am| feel)(?: so| very| really| a bit| just| completely| totally)* (?:confused|lost|stuck)$|^i (?:don'?t|do not|can'?t|cannot) (?:understand|get)(?: (?:it|this|that|anything|this app|the app|how (?:this|it|the app) works))?$|^i (?:don'?t|do not) know (?:what to do|where to (?:start|begin)|how (?:this app|this|it|the app) works|how to use (?:this app|this|it|the app))(?: now| here| next)?$|^(?:this|it) is (?:confusing|(?:too |so |very )?(?:hard|difficult|complicated))$/i.test(text)) {
+  if (/^i(?:'m| am| feel)(?: so| very| really| a bit| just| completely| totally)* (?:confused|lost|stuck)$|^i (?:don'?t|do not|can'?t|cannot) (?:understand|get)(?: (?:it|this|that|anything|this app|the app|how (?:this|it|the app) works))?$|^i (?:don'?t|do not) know (?:what to do|where to (?:start|begin)|how (?:this app|this|it|the app) works|how to use (?:this app|this|it|the app))(?: now| here| next)?$|^(?:this|it|that|everything|the app|this app)(?:'s| is)(?: too| so| very| really| a bit| all)* (?:confusing|hard|difficult|complicated)(?: to (?:use|understand))?(?: for me)?$/i.test(text)) {
     return main
       ? say("No problem, we go step by step. Shall we look at your day, or do you want to know how something works?", ["What do I have today?", "Plan my day", "How do I use something?", ASK_TEAM])
       : say("No problem, we go step by step. Which part is unclear?", ["How do I add a task?", "What is the forest?", "What is the Not-To-Do List?", "What does this app do?", ASK_TEAM]);
@@ -253,11 +306,30 @@ export function chatter(message: string, who: Who, world: World, isPro: boolean)
   return null;
 }
 
-/** The first words of the main assistant: how the day stands. */
-export function greeting(world: World): Turn {
-  const now = brief(world);
-  return { ...now, reply: `${getTimeGreeting(Math.floor(world.now / 60))}${world.name ? `, ${world.name}` : ""}! ${now.reply} What shall I do for you?` };
+/** How the day stands, in a sentence or two, and the question a friend would ask. */
+function whatNow(world: World, lead: string): Turn {
+  const late = world.now >= 21 * 60;
+  const open = world.tasks.filter((t) => isOpen(t) && t.scheduled_date === world.today).sort(inOrder(world));
+  const next = open.find((t) => (timeToMinutes(t.start_time) ?? -1) >= world.now);
+  const stands = open.length
+    ? `You have ${count(open.length, "task")} left today.${next ? ` Next is "${next.title}" at ${formatTime(next.start_time, world.timeFormat)}.` : ""}`
+    : late
+      ? "Nothing is left for today."
+      : "Your day is still free.";
+  const day = late ? addDays(world.today, 1) : world.today;
+  return {
+    reply: `${lead} ${stands} ${late ? "Shall we plan tomorrow?" : "What shall we do today?"}`,
+    // A few, starting with the next one. A long list would push the question off a phone.
+    show: open.slice(next ? open.indexOf(next) : 0).slice(0, 3).map((t) => t.id),
+    choices: late ? ["Plan my day for tomorrow", "Add a task", "What do I have tomorrow?"] : ["Plan my day", "Add a task", "What do I have today?"],
+    memory: { about: open.length === 1 ? [open[0].id] : [], listed: true, waiting: { for: "things", date: day, soft: true } },
+  };
 }
+
+/** The first words of the main assistant. */
+export const greeting = (world: World): Turn => whatNow(world, `${getTimeGreeting(Math.floor(world.now / 60))}${world.name ? `, ${world.name}` : ""}!`);
+
+const TO_DO = new RegExp(`^(?:${DOING})\\b`, "i");
 
 /** The main assistant isn't sure what is meant: it offers the likely wishes. */
 export function guess(message: string, world: World, tidy: (title: string) => string): Turn {
@@ -309,7 +381,7 @@ export function guess(message: string, world: World, tidy: (title: string) => st
     const named = `"${title}"`;
     return {
       unsure: true,
-      reply: `I'm not sure what to do with ${named}. Shall I add it to your plan${date === world.today ? " for today" : ` for ${dayName(date, world.today)}`}?`,
+      reply: `${parsed.hasDate || parsed.startTime || TO_DO.test(title) ? "" : `I heard ${named}. `}Shall I add ${parsed.hasDate || parsed.startTime || TO_DO.test(title) ? named : "it"} to your plan for ${dayName(date, world.today)}${atTime(parsed.startTime, world)}?${parsed.hasDate || parsed.startTime ? "" : " Or did you mean something else?"}`,
       choices: ["Yes, add it", ...(date === world.today ? ["Add it tomorrow"] : []), "What can you do?", ASK_TEAM],
       memory: {
         waiting: {
@@ -322,12 +394,12 @@ export function guess(message: string, world: World, tidy: (title: string) => st
       },
     };
   }
-  const open = world.tasks.filter((t) => isOpen(t) && t.scheduled_date === world.today).length;
   return {
     unsure: true,
-    reply: `${asks ? "I don't know the answer to that one." : "I didn't quite get that."} You can press one of these, or say it in a few short words, like "Dentist on Friday at 4".`,
-    speech: `${asks ? "I don't know the answer to that one." : "I didn't quite get that."} Try a few short words. For example: dentist on Friday at 4. Or ask: what do I have today?`,
-    choices: [open ? `Show my ${count(open, "task")} for today` : "Plan my day", "What can you do?", ASK_TEAM],
+    reply: asks
+      ? "Sorry, I don't know that one. I know your plans, your habits and this app. Do you want to add a task, or hear what is planned today?"
+      : "Sorry, I didn't catch that. Do you want to add a task, or hear what is planned today?",
+    choices: ["Add a task", "What do I have today?", "What can you do?", ASK_TEAM],
     memory: {},
   };
 }

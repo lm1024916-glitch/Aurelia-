@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -34,7 +34,7 @@ import type { TaskRecord } from "@/types/aurelia";
 
 const ROUND = "flex shrink-0 items-center justify-center rounded-full transition disabled:opacity-60";
 
-export function Bubble({
+export const Bubble = memo(function Bubble({
   message,
   name = "Assistant",
   icon,
@@ -62,7 +62,7 @@ export function Bubble({
       </p>
     </div>
   );
-}
+});
 
 /** A task as it is now, so it can be ticked or corrected by hand right in the chat. */
 function TaskRow({ task, onEdit }: { task: TaskRecord; onEdit: () => void }) {
@@ -116,6 +116,49 @@ function TaskRow({ task, onEdit }: { task: TaskRecord; onEdit: () => void }) {
     </li>
   );
 }
+
+const ICONS: Record<Who, React.ReactNode> = {
+  main: <AssistantOrb size={16} still />,
+  support: <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />,
+};
+
+/** All that was said. Kept apart, so typing or talking doesn't draw it all again. */
+const Said = memo(function Said({
+  who,
+  name,
+  welcome,
+  entries,
+  tasks,
+  onEdit,
+}: {
+  who: Who;
+  name: string;
+  welcome: string;
+  entries: ReturnType<typeof useAssistant>["state"]["entries"];
+  tasks: TaskRecord[];
+  onEdit: (task: TaskRecord) => void;
+}) {
+  return (
+    <>
+      {welcome && <Bubble name={name} icon={ICONS[who]} message={{ role: "assistant", body: welcome }} />}
+      {entries.map((entry) => {
+        const shown = (entry.tasks ?? []).flatMap((id) => tasks.find((t) => t.id === id) ?? []);
+        return (
+          <div key={entry.id} data-said className="space-y-2">
+            <Bubble message={entry} name={name} icon={ICONS[who]} />
+            {shown.length > 0 && (
+              <ul className="chat-in space-y-1.5 sm:max-w-[88%]">
+                {shown.map((task) => (
+                  <TaskRow key={task.id} task={task} onEdit={() => onEdit(task)} />
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+});
 
 const VOICE_LABEL = {
   off: "",
@@ -176,7 +219,12 @@ export function AssistantChat({
 
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    // A long answer is read from its beginning.
+    const last = [...log.querySelectorAll("[data-said]")].at(-1);
+    const above = last ? log.getBoundingClientRect().top - last.getBoundingClientRect().top : 0;
+    if (above > 0) log.scrollTop -= above;
   }, [entries, busy, talking, panel, choices.length]);
 
   const told = useRef(reports);
@@ -189,8 +237,15 @@ export function AssistantChat({
     voice.setError("");
     void ask(text);
   };
-  const icon =
-    who === "main" ? <AssistantOrb size={16} /> : <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />;
+  const leave = useRef({ voice, onLeave, openQuickAdd });
+  useEffect(() => {
+    leave.current = { voice, onLeave, openQuickAdd };
+  });
+  const edit = useCallback((task: TaskRecord) => {
+    leave.current.voice.stop();
+    leave.current.onLeave?.();
+    leave.current.openQuickAdd({ editingTask: task });
+  }, []);
 
   if (panel) return <VoicePanel voice={voice} onBack={() => setPanel(false)} />;
 
@@ -215,30 +270,7 @@ export function AssistantChat({
             </button>
           </div>
         )}
-        {welcome && <Bubble name={name} icon={icon} message={{ role: "assistant", body: welcome }} />}
-        {entries.map((entry) => {
-          const shown = (entry.tasks ?? []).flatMap((id) => tasks.find((t) => t.id === id) ?? []);
-          return (
-            <div key={entry.id} className="space-y-2">
-              <Bubble message={entry} name={name} icon={icon} />
-              {shown.length > 0 && (
-                <ul className="chat-in space-y-1.5 sm:max-w-[88%]">
-                  {shown.map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      onEdit={() => {
-                        voice.stop();
-                        onLeave?.();
-                        openQuickAdd({ editingTask: task });
-                      }}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          );
-        })}
+        <Said who={who} name={name} welcome={welcome} entries={entries} tasks={tasks} onEdit={edit} />
         {link && !busy && (
           <Link
             href={link.href}
@@ -378,7 +410,7 @@ export function AssistantChat({
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]"
         >
           <SlidersHorizontal className="h-4 w-4" />
-          Voice{voice.settings.aloud ? (voice.current ? `: ${voice.current.name}` : "") : ": off"}
+          Voice{voice.settings.aloud ? `: ${voice.current?.name ?? "on"}` : ": off"}
         </button>
         {entries.length > 0 && (
           <button

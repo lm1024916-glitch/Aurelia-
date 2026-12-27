@@ -372,7 +372,7 @@ export function useAssistant(who: Who, { onLeave }: { onLeave?: () => void } = {
       await until(() => !latest.current.app.loadingData, 5000);
       // The admin's own answers count too, but nobody waits long for them.
       if (talk.chat.info === undefined) {
-        await Promise.race([loadInfo(owner), new Promise((go) => setTimeout(go, 700))]);
+        await Promise.race([loadInfo(owner), new Promise((go) => setTimeout(go, who === "main" ? 150 : 700))]);
       }
       const before = latest.current.app;
       const world = worldOf(before);

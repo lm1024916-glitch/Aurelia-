@@ -546,7 +546,7 @@ const BIG_DAYS: [RegExp, string][] = [
 
 function dates(text: string, world: World): Turn | null {
   const bare = text.replace(/\?+$/, "");
-  if (/^(?:(?:do you know |tell me )?what(?:'s| is)? (?:the )?(?:current )?time(?: is it)?(?: now| right now)?|what time is it(?: now)?)$/i.test(bare)) {
+  if (/^(?:(?:do you know |tell me )?what(?:'s| is)? (?:the )?(?:current )?time(?: is it)?(?: now| right now)?|what time is it(?: now)?|(?:tell|give) me (?:the |current )*time(?: now| please)*)$/i.test(bare)) {
     return { reply: `It is ${hour(world.now, world)}.`, memory: {} };
   }
   if (/^(?:(?:tell me )?what(?:'s| is)? (?:the |today'?s )?(?:date|day)(?: is it)?(?: today| now)?|what day (?:is it|is today)(?: today)?|which day is (?:it|today))$/i.test(bare)) {

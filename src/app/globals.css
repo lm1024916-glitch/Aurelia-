@@ -723,6 +723,7 @@ main .surface-card:not(:where(.fixed *)) {
 .orb[data-state="thinking"] .orb-swirl { animation-duration: 1.6s; }
 .orb[data-state="speaking"] .orb-glow { animation: orb-hear 0.42s ease-in-out infinite alternate; }
 .orb[data-state="speaking"] .orb-ball { animation: orb-speak 0.42s ease-in-out infinite alternate; }
+.orb[data-still] * { animation: none; }
 @keyframes orb-turn { to { transform: rotate(360deg); } }
 @keyframes orb-breathe { from { transform: scale(0.94); opacity: 0.22; } to { transform: scale(1.06); opacity: 0.4; } }
 @keyframes orb-hear { from { transform: scale(0.96); opacity: 0.35; } to { transform: scale(1.32); opacity: 0.65; } }

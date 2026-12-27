@@ -1,4 +1,4 @@
-import type { Memory, Turn, World } from "@/lib/assistant/basics";
+import { NO, YES, type Memory, type Turn, type World } from "@/lib/assistant/basics";
 import { chatter, guess, heart, howInstead, voiceWish, type Who } from "@/lib/assistant/chatter";
 import { readCommand, tidyTitle } from "@/lib/assistant/commands";
 import {
@@ -9,8 +9,10 @@ import {
   type AssistantState,
   type AssistantTurn,
 } from "@/lib/assistant/engine";
+import { hear } from "@/lib/assistant/hearing";
 import { mergeTopics } from "@/lib/assistant/merge";
 import { inDanger } from "@/lib/assistant/safety";
+import { getTimeGreeting } from "@/lib/date";
 
 /**
  * Decides what to answer. It runs on the person's own device, so the answer is there
@@ -35,7 +37,34 @@ export type Thought = { turn: Turn } | { support: AssistantTurn };
 const ABOUT_APP =
   /\?\s*$|^(?:how|why|what|where|when|who|which|can|could|is|are|does|do|did|will|should)\b|n't\b|\b(?:not|cannot|cant|wont|doesnt|didnt|isnt|never|problem|issue|error|bug|broken|crash\w*|stuck|wrong|missing|disappear\w*|gone|app|aurelia|account|password|email|log ?in|sign ?in|login|plan|pro|pay\w*|paid|money|refund|charged?|subscription|parent|team|support|person|human)\b/i;
 
+const ASKS = /\?\s*$|^(?:how|why|what|where|when|which|can i|could i|is it|is there|are there|does|do i|will|should|explain)\b/i;
+/** Something to do, and not a question: "I plan to visit the museum on Saturday". */
+const TELLING = /^(?:(?:i|we)(?:'m| am| are|'re|'ll| will)? (?:have|need|must|should|got|gotta|plan|planning|going|go|meet|meeting|visit|visiting|attend|attending|leave|leaving)|let'?s|add|put|schedule|create|make|note|write|book)\b/i;
+const FAULT = /n't\b|\b(?:cannot|cant|wont|doesnt|didnt|isnt|not|unable|problem|issue|error|bug|broken|crash\w*|stuck|slow|lag\w*|wrong|missing|disappear\w*|lost|help|password|email|account|refund|money|paid|pro|question|idea|feedback|suggestion|feature|human|person|team)\b/i;
+/** Something of the app is named, or something went wrong with it. */
+const IN_APP =
+  /n't\b|\b(?:cannot|cant|wont|doesnt|didnt|isnt|not (?:working|showing|saving|opening|loading|ringing|able)|unable|problem|issue|error|bug|broken|crash\w*|stuck|frozen|slow|lag\w*|wrong|missing|disappear\w*|gone|lost|app|aurelia|website|account|passwords?|e-?mail|log ?in|log ?out|sign ?(?:in|out|up)|pro|premium|pay\w*|paid|card|money|refund|charged?|price|cost|subscri\w+|cancel|parents?|age|team|support|person|human|privacy|data|export|backup|download|install|offline|sync\w*|settings?|notifications?|reminders?|alarms?|sounds?|music|calendar|habits?|goals?|forest|trees?|vision|themes?|colou?rs?|dark mode|focus|timer|widgets?|reels|shorts|tiktok|instagram|youtube|block\w*|limits?|screen time|wellbeing|streaks?|not[ -]to[ -]do|boundar\w+|photos?|voice|microphone|language|friends?|share|update|version|feature|button|page|tasks?|report|feedback|idea|suggestion|complain\w*)\b/i;
+
+/** Reads what was said. What people say around it, and what the phone heard wrong, goes first. */
 export function decide(message: string, who: Who, memory: Memory, world: World, known: Knowledge): Thought {
+  if (inDanger(message)) return think(message, who, memory, world, known);
+  const { text, hello } = hear(message, memory.waiting);
+  const thought = think(text, who, memory, world, known);
+  const lost = ({ turn, support }: { turn?: Turn; support?: AssistantTurn }) => (turn ? turn.unsure : support?.unsure);
+  if (text !== message && lost(thought)) {
+    const other = think(message, who, memory, world, known);
+    if (!lost(other)) return other;
+  }
+  // "Good morning, I have a meeting at 3": the greeting deserves one back.
+  if (!hello || !("turn" in thought)) return thought;
+  const { turn } = thought;
+  const lead = `${getTimeGreeting(Math.floor(world.now / 60))}${world.name ? `, ${world.name}` : ""}!`;
+  return /^(?:good (?:morning|afternoon|evening)|hi|hello)\b/i.test(turn.reply)
+    ? thought
+    : { turn: { ...turn, reply: `${lead} ${turn.reply}`, ...(turn.speech ? { speech: `${lead} ${turn.speech}` } : {}) } };
+}
+
+function think(message: string, who: Who, memory: Memory, world: World, known: Knowledge): Thought {
   const { matcher, state, ctx } = known;
   const talk = (): Thought => ({ support: respond({ message, state, matcher, ctx }) });
   if (inDanger(message)) return talk();
@@ -76,11 +105,19 @@ export function decide(message: string, who: Who, memory: Memory, world: World, 
   if (turn) return { turn };
   if (mine) return talk();
   const small = chatter(message, who, world, ctx.isPro);
+  // "Thank you" to a question is not a yes yet, so the question stays open.
+  if (small && memory.waiting?.for === "yes" && /^You're welcome/.test(small.reply)) {
+    return { turn: { reply: "You're welcome! Shall I do it?", choices: [YES, NO], memory: { waiting: memory.waiting } } };
+  }
   if (small) return { turn: small };
-  if (matcher.sure(message)) return talk();
-  if (ABOUT_APP.test(message)) {
+  // Help articles are for questions about the app. "Hi, I am back" is not one of them.
+  const named = IN_APP.test(message);
+  const telling = TELLING.test(message) && !FAULT.test(message);
+  if ((named || ASKS.test(message)) && !telling && matcher.sure(message)) return talk();
+  if (ABOUT_APP.test(message) && !telling) {
     const reply = respond({ message, state, matcher, ctx });
-    if (reply.unsure !== "no") return { support: reply };
+    // "Is it one of these?" only helps someone who asks about the app.
+    if (reply.unsure !== "no" && (named || !reply.unsure)) return { support: reply };
   }
   return { turn: guess(message, world, tidyTitle) };
 }

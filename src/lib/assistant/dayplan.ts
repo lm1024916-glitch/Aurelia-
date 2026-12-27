@@ -93,7 +93,7 @@ const DAY = new RegExp(
 
 export const ACTIVITY =
   "gym|homework|yoga|workout|exercise|exercising|meditation|walk|walking|run|running|jog|jogging|swimming|cycling|football|cricket|badminton|basketball|tennis|volleyball|dance|dancing|music|guitar|piano|singing|painting|drawing|reading|school|college|tuition|tuitions|coaching|class|classes|lecture|lectures|lab|office|meeting|meetings|shopping|groceries|laundry|cooking|cleaning|dishes|breakfast|lunch|dinner|nap|sleep|rest|bath|shower|assignment|project|coding|writing|prayer|prayers|puja|church|temple|mosque|movie|gaming|games|tv|dentist|doctor|haircut|errands|chores|journaling|skincare|gardening|office work|house work|housework";
-const IS_ACTIVITY = new RegExp(`\\b(?:${ACTIVITY})\\b`, "i");
+export const IS_ACTIVITY = new RegExp(`\\b(?:${ACTIVITY})\\b`, "i");
 const DOES = new RegExp(`^(?:${DOING})\\b(?=\\s\\S|$)`, "i");
 /** One activity right after another, with nothing between them: "gym homework and reading". */
 const TOUCHING = new RegExp(`\\b(gym|homework|yoga|workout|exercise|meditation|football|cricket|badminton|reading|tuition|school|college|laundry|shopping|breakfast|lunch|dinner|cooking|cleaning|nap|groceries)\\s+(?=(?:(?:${ACTIVITY})\\b(?! (?:class|practice))|(?:call|buy|pay|clean|cook|watch|play|study|finish|go|do|visit|meet|read|write|take|wash|send)\\s))(?!class|practice|work|project|assignment)`, "gi");
