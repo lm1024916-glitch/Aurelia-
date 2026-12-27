@@ -14,7 +14,7 @@ const YES = "Yes, add it";
 
 /** Another way to say something the assistant knows already. */
 const SAME: [RegExp, string][] = [
-  [/^(?:what (?:should|do|can|must) i (?:do|start with|begin with) (?:first|now|next)|where (?:should|do) i (?:start|begin))(?: today)?\?*$/i, "what's next"],
+  [/^(?:what (?:should|do|can|must) i (?:(?:need|have) to )?(?:do|start with|begin with) (?:first|now|next)|where (?:should|do) i (?:start|begin))(?: today)?\?*$/i, "what's next"],
   [/^(?:let'?s|let us|i want to|i'm going to|time to) (?:start |begin )(?:to study|studying|my stud(?:y|ies)|revising|revision)(?: now)?$/i, "start a focus session"],
   [/^(?:please )?(?:give|make|create|suggest)(?: me)? (?:a |my |some )?(?:plan for my )?(diet|meals?|food)(?: plan| chart)?$/i, "plan my $1"],
   [/^(?:i (?:want|need|have) to |help me(?: to)? )(?:sleep|go to (?:bed|sleep)) (?:on time|early|earlier)(?: today| tonight)?$/i, "make my evening routine"],

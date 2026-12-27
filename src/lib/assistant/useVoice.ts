@@ -6,6 +6,7 @@ import {
   chosenVoice,
   describeVoices,
   homeAccent,
+  langOf,
   loadVoice,
   saveVoice,
   type VoiceChoice,
@@ -63,6 +64,12 @@ export const NO_VOICE =
 /** After the last word it waits this long. A sentence that isn't finished gets longer. */
 const PAUSE = 1100;
 const LONG_PAUSE = 2300;
+/** Phones send the words in bursts, so they get a little more time. */
+const PHONE_EXTRA = 350;
+/** Some browsers are slow to say that they stopped listening. Nobody waits for that. */
+const STOPPING = 800;
+/** A voice that makes no sound by then doesn't work. */
+const SILENT = 2500;
 const UNFINISHED =
   /\b(?:a|an|the|my|to|at|on|in|for|from|with|and|or|but|of|by|about|until|till|next|this|then|every|i|is|are|add|move|delete|remind|remind me|schedule|umm?|uhh?|like|maybe|because|so)$/i;
 
@@ -104,6 +111,8 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
   const worked = useRef(false);
   /** Kept, because browsers forget a speech nobody holds and then never say it ended. */
   const saying = useRef<SpeechSynthesisUtterance[]>([]);
+  /** This device made no sound, so this talk goes on with words on the screen. */
+  const mute = useRef(false);
   const latest = useRef({ onHeard, settings, voices });
   useEffect(() => {
     latest.current = { onHeard, settings, voices };
@@ -157,21 +166,38 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     setState("off");
   }, [quiet]);
 
-  const listen = useCallback(() => {
+  /** `before`: the first half of a sentence the phone cut off. `again`: it heard nothing a moment ago. */
+  const listen = useCallback((before = "", again = false) => {
     const Maker = getMaker();
     if (!Maker || !on.current) return;
     listening.current?.abort();
+    const phone = matchMedia("(pointer: coarse)").matches;
     const mic = new Maker();
     listening.current = mic;
     mic.lang = latest.current.settings.accent ?? homeAccent();
     mic.interimResults = true;
     mic.maxAlternatives = 4;
     // Phones notice the end of a sentence themselves, and repeat words in this mode.
-    mic.continuous = !matchMedia("(pointer: coarse)").matches;
+    mic.continuous = !phone;
     if (local.current) mic.processLocally = true;
     let guesses: string[] = [];
     let problem = "";
     let pause: ReturnType<typeof setTimeout> | undefined;
+    let stopping = false;
+    const use = (words: string[]) => {
+      listening.current = null;
+      setState("thinking");
+      latest.current.onHeard(words);
+    };
+    const enough = () => {
+      stopping = true;
+      mic.stop();
+      pause = setTimeout(() => {
+        if (listening.current !== mic) return;
+        use(guesses);
+        mic.abort();
+      }, STOPPING);
+    };
     mic.onresult = (event) => {
       if (listening.current !== mic) return;
       worked.current = true;
@@ -181,14 +207,15 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
       guesses = [
         ...new Set(
           Array.from({ length: most }, (_, i) =>
-            results.map((r) => (r[i] ?? r[0]).transcript).join(" ").replace(/\s+/g, " ").trim()
+            [before, ...results.map((r) => (r[i] ?? r[0]).transcript)].join(" ").replace(/\s+/g, " ").trim()
           )
         ),
       ].filter(Boolean);
       const words = guesses[0] ?? "";
       setHeard(words);
+      if (stopping) return;
       clearTimeout(pause);
-      if (mic.continuous && words) pause = setTimeout(() => mic.stop(), UNFINISHED.test(words) ? LONG_PAUSE : PAUSE);
+      if (words) pause = setTimeout(enough, (UNFINISHED.test(words) ? LONG_PAUSE : PAUSE) + (phone ? PHONE_EXTRA : 0));
     };
     mic.onerror = (event) => {
       problem = event.error;
@@ -197,12 +224,17 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
       clearTimeout(pause);
       if (listening.current !== mic) return;
       listening.current = null;
-      if (guesses.length && (!problem || problem === "no-speech")) {
-        setState("thinking");
-        latest.current.onHeard(guesses);
+      const fine = !problem || problem === "no-speech";
+      if (guesses.length && fine) {
+        // "Remind me to", and the phone stopped by itself: the rest is still coming.
+        if (phone && !stopping && !before && UNFINISHED.test(guesses[0])) listen(guesses[0]);
+        else use(guesses);
         return;
       }
+      if (before) return use([before]);
       setHeard("");
+      // People think for a moment before they talk. It listens once more, and then no longer.
+      if (fine && !again && worked.current) return listen("", true);
       // Nothing was said, so it stops listening instead of staying on by itself.
       on.current = false;
       setState("off");
@@ -210,15 +242,16 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
         // Some phones listen again only after a tap.
         setError("Tap the microphone when you want to talk again.");
       } else if (problem !== "aborted") {
-        setError(ERRORS[problem] ?? (problem && problem !== "no-speech" ? "I couldn't listen just now. Please try again." : "I didn't hear anything. Tap the microphone when you want to talk."));
+        setError(ERRORS[problem] ?? (problem && problem !== "no-speech" ? "I couldn't listen just now. Please try again." : "I'm here when you need me. Tap the microphone and talk."));
       }
     };
     try {
       mic.start();
-      setHeard("");
+      setHeard(before);
       setState("listening");
     } catch {
       listening.current = null;
+      if (before) return use([before]);
       on.current = false;
       setState("off");
       setError("I couldn't listen just now. Please try again.");
@@ -230,11 +263,16 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     (text: string, then: () => void, as?: VoiceChoice) => {
       const turn = ++talking.current;
       const mine = () => talking.current === turn;
-      const { settings: wish, voices: all } = latest.current;
+      const { settings: wish } = latest.current;
+      // Phones often name their voices only after the first one was needed.
+      const all = latest.current.voices.length ? latest.current.voices : describeVoices(speechSynthesis.getVoices());
       const { choice, pitch } = as ? { choice: as, pitch: 1 } : chosenVoice(who, wish, all);
       const parts = toSpeak(text);
       let voice = choice;
+      /** Without a list of voices, the device picks one for this kind of English. */
+      let lang = homeAccent();
       let next = 0;
+      let sound = false;
       let watch: ReturnType<typeof setTimeout> | undefined;
       const finished = () => {
         clearTimeout(watch);
@@ -249,11 +287,12 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
         const part = parts[next];
         if (!part) return finished();
         const speech = new SpeechSynthesisUtterance(part);
-        speech.lang = voice?.voice.lang ?? homeAccent();
+        speech.lang = voice ? langOf(voice.voice) : lang;
         speech.voice = voice?.voice ?? null;
         speech.rate = wish.speed;
         speech.pitch = pitch;
         let over = false;
+        let late = false;
         const once = (go: () => void) => () => {
           if (over) return;
           over = true;
@@ -267,12 +306,18 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
         const failed = once(() => {
           const spare = voice?.online ? all.find((v) => !v.online && v.woman === voice?.woman) ?? all.find((v) => !v.online) : null;
           if (!mine()) return;
-          if (!spare) return after();
-          voice = spare;
+          // Then the device's own choice, here and in plain American. After that it stays quiet.
+          if (!spare && !voice && (late || lang === "en-US")) {
+            mute.current = !sound;
+            return finished();
+          }
+          if (!spare && !voice) lang = "en-US";
+          voice = spare ?? null;
           speechSynthesis.cancel();
           sayNext();
         });
         speech.onstart = () => {
+          sound = true;
           clearTimeout(watch);
           // Some browsers never say that they finished.
           watch = setTimeout(after, 4000 + (part.length * 120) / wish.speed);
@@ -281,7 +326,13 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
         speech.onerror = failed;
         saying.current.push(speech);
         speechSynthesis.speak(speech);
-        watch = setTimeout(failed, voice?.online ? 3500 : 5000 + part.length * 130);
+        // Some browsers don't say when they start. Then it is enough that they are busy.
+        const patience = () => {
+          late = true;
+          if (voice && !voice.online && speechSynthesis.speaking) watch = setTimeout(failed, SILENT + part.length * 130);
+          else failed();
+        };
+        watch = setTimeout(patience, voice?.online ? 3500 : SILENT);
       };
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       sayNext();
@@ -299,6 +350,7 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     // iPhones read aloud only after the first sound was started by a tap.
     if (typeof speechSynthesis !== "undefined") speechSynthesis.speak(new SpeechSynthesisUtterance(""));
     on.current = true;
+    mute.current = false;
     listen();
     return true;
   }, [listen, quiet]);
@@ -311,14 +363,13 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     (text: string) => {
       if (!on.current) return;
       setHeard("");
-      const { settings: wish, voices: all } = latest.current;
-      if (wish.aloud && all.length > 0 && text) {
+      if (latest.current.settings.aloud && !mute.current && typeof speechSynthesis !== "undefined" && text) {
         setState("speaking");
-        speak(text, listen);
+        speak(text, () => listen());
         return;
       }
       const turn = ++talking.current;
-      setTimeout(() => talking.current === turn && listen(), 350);
+      setTimeout(() => talking.current === turn && listen(), 150);
     },
     [listen, speak]
   );

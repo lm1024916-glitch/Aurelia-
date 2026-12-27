@@ -99,7 +99,7 @@ export type Waiting =
   | { for: "target"; ids: number[] }
   | { for: "pick"; ids: number[]; job: Job }
   /** What to do on a given day. Everything in the answer becomes a task. */
-  | { for: "things"; date: string }
+  | { for: "things"; date: string; /** Asked in passing, so the answer may be about anything. */ soft?: boolean }
   /** The day of an exam or another big day, to plan towards. */
   | { for: "goal-day"; doing: string; name: string }
   /** The day of a trip or a party, to plan the steps before it. */

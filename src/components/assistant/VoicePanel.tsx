@@ -92,7 +92,7 @@ export function VoicePanel({ voice, onBack }: { voice: ReturnType<typeof useVoic
         <legend className="mb-2 text-[15px] font-bold text-[var(--text-primary)]">Voice</legend>
         {voices.length === 0 ? (
           <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
-            This browser has no voice to read with. The answers stay on the screen.
+            Your device chooses the voice here. If it has none, the answers stay on the screen.
           </p>
         ) : (
           <ul className="space-y-2">

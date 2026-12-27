@@ -40,7 +40,7 @@ const WEEKDAY =
 const SHORT_WEEKDAY = "sun|mon|wed|sat";
 const PART = "morning|afternoon|evening|night";
 /** Small words that belong to a day or a time and leave the title with it. */
-const LEAD = "(?:(?:on|by|due|for|before|until|till|from|starting|this|coming(?! (?:on|by|from)\\b))\\s+)*(?:the\\s+)?";
+const LEAD = "(?:(?:on|by|due|for|before|until|till|from|starting|this|(?<!\\b(?:is|are|be) )coming(?! (?:on|by|from)\\b))\\s+)*(?:the\\s+)?";
 
 const PART_START: Record<string, number> = {
   morning: 9 * 60,
@@ -115,7 +115,9 @@ export function tidySpeech(text: string): string {
     .replace(find(`\\b(${ORDINAL})(?=\\s+(?:of\\s+)?(?:${MONTH})\\b)`), toOrdinal)
     .replace(find(`\\b(${MONTH})\\s+(?:the\\s+)?(${ORDINAL})\\b`), (_, m, d) => `${m} ${toOrdinal(d)}`)
     .replace(find(`\\b((?:on|by)\\s+the)\\s+(${ORDINAL})(?=\\s*(?:$|[,.;]|at\\b))`), (_, w, d) => `${w} ${toOrdinal(d)}`)
-    .replace(find(`\\b(today|tomorrow|tmr|tmrw|${WEEKDAY}|${SHORT_WEEKDAY})\\s+(${PART})\\b`), "$1 in the $2");
+    .replace(find(`\\b(today|tomorrow|tmr|tmrw|${WEEKDAY}|${SHORT_WEEKDAY})\\s+(${PART})\\b`), "$1 in the $2")
+    // "At 7 this evening"
+    .replace(find(`(\\bat \\d{1,2}(?::\\d\\d)?) this (${PART})\\b`), "$1 today in the $2");
 }
 
 // --- Days --------------------------------------------------------------------
@@ -151,7 +153,7 @@ const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 const LAST_MINUTE = 23 * 60 + 59;
 
-const EVENING_WORDS = /\b(tonight|night|evening|afternoon|dinner|supper|party|movie|drinks|sunset|bed(time)?)\b/i;
+const EVENING_WORDS = /\b(tonight|night|evening|afternoon|dinner|supper|party|movies?|drinks|sunset|bed(time)?)\b/i;
 const MORNING_WORDS = /\b(morning|wake|wakeup|breakfast|sunrise|alarm)\b/i;
 
 function inferCategoryFromKeywords(text: string): string {
