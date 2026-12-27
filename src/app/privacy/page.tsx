@@ -49,7 +49,13 @@ export default async function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>What you write.</strong> Tasks, notes, goals, habits, not-to-do
-            rules and daily check-ins with your mood. We store them to show them to you.
+            rules, and daily check-ins with your mood, your intention and your evening line.
+            We store them to show them to you.
+          </li>
+          <li>
+            <strong>Water and sleep.</strong> How many glasses of water you count and how
+            long you say you slept, only if you choose to record them. We use them only
+            to show you your own day and week.
           </li>
           <li>
             <strong>Digital Wellbeing.</strong> Blocking rules, app limits, focus

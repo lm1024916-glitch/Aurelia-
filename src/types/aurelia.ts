@@ -216,7 +216,11 @@ export interface DailyCheckinRecord {
   checkin_date: string;
   mood: MoodPulse;
   intention: string;
+  /** The one line kept in the evening. */
   reflection: string;
+  water_glasses: number;
+  /** Null until the person says how long they slept. */
+  sleep_minutes: number | null;
   created_at: string;
   updated_at: string;
 }

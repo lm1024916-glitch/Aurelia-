@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Ban,
   CalendarPlus,
-  Check,
   CheckCircle2,
   Clock,
   CloudFog,
@@ -17,7 +16,6 @@ import {
   Headphones,
   Lock,
   Music2,
-  Repeat,
   ShieldCheck,
   Sun,
   Trees,
@@ -29,6 +27,10 @@ import { useAurelia } from "@/components/providers/AureliaProvider";
 import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { WellbeingCard } from "@/components/wellbeing/WellbeingCard";
 import { petalShower } from "@/components/scenery/PetalBurst";
+import { EveningLineCard } from "@/components/care/EveningLineCard";
+import { SleepCard } from "@/components/care/SleepCard";
+import { WaterCard } from "@/components/care/WaterCard";
+import { LivingPond } from "@/components/pond/LivingPond";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { DayFlower } from "@/components/scenery/DayFlower";
@@ -367,6 +369,17 @@ export default function TodayPage() {
         />
       </section>
 
+      {/* Habits as lily pads, with fish that follow your finger */}
+      {settings.feature_goals_habits && (
+        <LivingPond
+          dateKey={todayKey}
+          habits={habits}
+          isDone={(habit) => isHabitDoneOnDate(habit.id, habitLogs, todayKey)}
+          loading={loadingData}
+          onToggle={(habit) => void toggleHabitDate(habit, todayKey)}
+        />
+      )}
+
       {/* Mood, intention and shortcuts */}
       <section className="surface-card card-sprig p-5 sm:p-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -616,85 +629,39 @@ export default function TodayPage() {
         </div>
       )}
 
-      {/* Calm Companion Row: Daily Habits + 2027 North Star & Living Forest */}
+      {/* Looking after yourself. The key starts each card fresh at midnight. */}
+      <div key={todayKey} className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <WaterCard
+          glasses={todayCheckin?.water_glasses ?? 0}
+          disabled={loadingData}
+          onSave={(water_glasses) =>
+            upsertDailyCheckin({ checkin_date: todayKey, water_glasses }, null)
+          }
+        />
+        <SleepCard
+          dateKey={todayKey}
+          minutes={todayCheckin?.sleep_minutes ?? null}
+          checkins={dailyCheckins}
+          disabled={loadingData}
+          onSave={(sleep_minutes) =>
+            upsertDailyCheckin({ checkin_date: todayKey, sleep_minutes }, null)
+          }
+        />
+        <div className="grid sm:col-span-2 xl:col-span-1">
+          <EveningLineCard
+            dateKey={todayKey}
+            line={todayCheckin?.reflection ?? ""}
+            checkins={dailyCheckins}
+            disabled={loadingData}
+            onSave={(reflection) =>
+              upsertDailyCheckin({ checkin_date: todayKey, reflection }, "Your line is kept")
+            }
+          />
+        </div>
+      </div>
+
+      {/* The one big goal and the forest it grows */}
       {settings.feature_goals_habits && (
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {/* Daily Habits Check-In */}
-          <div className="surface-card card-sprig flex flex-col space-y-4 p-5 sm:p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
-                <Repeat className="h-5 w-5 text-[var(--accent-secondary)]" />
-                Daily habits
-              </h2>
-              <Link
-                href="/goals"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
-              >
-                Manage <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
-
-            {habits.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/35 p-4 text-xs text-[var(--text-secondary)]">
-                No daily habits yet.{" "}
-                <Link
-                  href="/goals"
-                  className="font-semibold text-[var(--accent-primary)] underline"
-                >
-                  Create your daily rituals
-                </Link>{" "}
-                to grow your Forest every day.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {habits.slice(0, 5).map((habit) => {
-                  const doneToday = isHabitDoneOnDate(
-                    habit.id,
-                    habitLogs,
-                    todayKey
-                  );
-                  return (
-                    <button
-                      key={habit.id}
-                      type="button"
-                      data-bloom={doneToday ? undefined : ""}
-                      onClick={() => void toggleHabitDate(habit, todayKey)}
-                      className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-left transition hover:border-[var(--accent-secondary)]"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          data-bloom-from
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                            doneToday
-                              ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
-                              : "border-[var(--border-strong)]"
-                          }`}
-                        >
-                          {doneToday && <Check className="h-3 w-3 stroke-[3]" />}
-                        </span>
-                        <span
-                          className={`text-sm font-medium ${
-                            doneToday
-                              ? "text-[var(--text-muted)] line-through"
-                              : "text-[var(--text-primary)]"
-                          }`}
-                        >
-                          {habit.title}
-                        </span>
-                      </div>
-                      {habit.cue && (
-                        <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
-                          {habit.cue}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* 2027 North Star Goal + Forest Growth */}
           <div className="surface-card flex flex-col justify-between gap-4 p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <h2 className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
@@ -711,7 +678,7 @@ export default function TodayPage() {
 
             <div className="relative isolate flex items-end justify-between gap-2 overflow-hidden rounded-[22px] p-3 pt-4 sm:p-4">
               <LivingScene simple height="9rem" className="-z-10" />
-              <div className="mb-1 min-w-0 flex-1 space-y-2 rounded-[18px] bg-[var(--bg-surface)] p-3.5">
+              <div className="mb-1 min-w-0 max-w-md flex-1 space-y-2 rounded-[18px] bg-[var(--bg-surface)] p-3.5">
                 {primaryGoal ? (
                   <>
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)]">
@@ -778,7 +745,6 @@ export default function TodayPage() {
               </div>
             </div>
           </div>
-        </section>
       )}
     </div>
   );
