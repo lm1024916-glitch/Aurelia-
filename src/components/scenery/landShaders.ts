@@ -80,7 +80,8 @@ void main() {
     }
     if (rays > 0.0) {
       float an = atan(p.y - orb.y, p.x - orb.x);
-      float beams = smoothstep(0.42, 0.86, vnoise(vec2(an * 5.0 + 20.0, time * 0.07)) * 0.6 + vnoise(vec2(an * 12.0 + 40.0, -time * 0.05)) * 0.5);
+      // Whole turns of the noise, so the beams meet without a line.
+      float beams = smoothstep(0.42, 0.86, vnoise(vec2(an * 32.0 / 6.2831853 + 20.0, time * 0.07)) * 0.6 + vnoise(vec2(an * 64.0 / 6.2831853 + 40.0, -time * 0.05)) * 0.5);
       c += sun * beams * exp(-d * 0.0046) * rays * 0.2 * (1.0 - rain);
     }
 
@@ -122,7 +123,7 @@ void main() {
       if (in_ > 0.0) {
         float e = p.y - top;
         vec2 s = vec2(p.x * 0.047 + k * 5.0, p.y * 0.036 + e * 0.012);
-        float a = fbm(s), b = fbm(s + vec2(orb.x > p.x ? 0.3 : -0.3, -0.24));
+        float a = fbm(s), b = fbm(s + vec2(0.3 * clamp((orb.x - p.x) / 90.0, -1.0, 1.0), -0.24));
         float lit = clamp(0.5 + (a - b) * 3.6, 0.0, 1.0);
         vec3 rock = mix(ranges[i * 2], ranges[i * 2 + 1], lit);
         rock = mix(rock, vec3(0.97, 0.98, 1.0) * mix(0.86, 1.04, lit), snow * smoothstep(8.0, -10.0, e - 58.0 * a) * 0.9);

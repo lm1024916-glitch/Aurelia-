@@ -31,7 +31,8 @@ function sleepNote(minutes: number) {
   return "A long, deep rest.";
 }
 
-function weekBefore(dateKey: string) {
+/** The seven days that end with this one. */
+export function weekBefore(dateKey: string) {
   const [y, m, d] = dateKey.split("-").map(Number);
   return Array.from({ length: 7 }, (_, i) => {
     const day = new Date(Date.UTC(y, m - 1, d - 6 + i));

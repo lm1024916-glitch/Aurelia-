@@ -12,6 +12,7 @@ const PROTECTED_PREFIXES = [
   "/boundaries",
   "/tasks",
   "/wellbeing",
+  "/my-year",
   "/settings",
   "/onboarding",
   "/age-check",

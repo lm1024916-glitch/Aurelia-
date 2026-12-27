@@ -28,8 +28,11 @@ import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { WellbeingCard } from "@/components/wellbeing/WellbeingCard";
 import { petalShower } from "@/components/scenery/PetalBurst";
 import { EveningLineCard } from "@/components/care/EveningLineCard";
+import { MoveCard } from "@/components/care/MoveCard";
 import { SleepCard } from "@/components/care/SleepCard";
+import { StepsCard } from "@/components/care/StepsCard";
 import { WaterCard } from "@/components/care/WaterCard";
+import { WeekCard } from "@/components/care/WeekCard";
 import { LivingPond } from "@/components/pond/LivingPond";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
@@ -118,6 +121,8 @@ export default function TodayPage() {
   useEffect(() => {
     setIntentionDraft(todayCheckin?.intention ?? "");
   }, [todayCheckin?.intention]);
+  // Hidden until the database has been updated to hold them.
+  const countsSteps = dailyCheckins.length === 0 || dailyCheckins[0].steps !== undefined;
   const firstName =
     profile.full_name?.trim().split(" ")[0] ||
     profile.email.split("@")[0] ||
@@ -272,17 +277,17 @@ export default function TodayPage() {
   return (
     <div className="space-y-5 sm:space-y-7">
       {/* The day as a landscape: the sun climbs and petals open as tasks finish */}
-      <section className="surface-card relative isolate overflow-hidden">
+      <section className="world-head">
         <LivingScene
-          className="-z-10"
-          height="17rem"
+          className="world -z-10"
+          height="19rem"
           rise={todayTasks.length === 0 ? 0.35 : 0.1 + (completionPct / 100) * 0.9}
           bloom={todayTasks.length === 0 ? 0.4 : 0.25 + (completionPct / 100) * 0.75}
           weather={activeMoodMeta.weather}
           orbX={775}
         />
 
-        <div className="relative px-5 pb-56 pt-6 sm:px-8 sm:pb-20 sm:pt-8 md:min-h-[440px] md:pr-72 md:max-[879px]:pb-56 md:max-[879px]:pr-8 lg:pr-80">
+        <div className="world-words relative px-2 pb-52 pt-2 sm:px-3 sm:pb-16 md:min-h-[440px] md:pr-72 md:max-[879px]:pb-56 md:max-[879px]:pr-8 lg:pr-80">
           <p className="text-[15px] font-bold text-[var(--text-primary)]">
             {formatEditorialDate(todayKey)}
           </p>
@@ -367,7 +372,7 @@ export default function TodayPage() {
         <DayFlower
           total={todayTasks.length}
           done={completedCount}
-          className="pointer-events-none absolute -bottom-3 right-6 h-56 w-auto sm:right-8 sm:h-72 md:right-6 md:h-[390px] md:max-[879px]:h-56 lg:right-10"
+          className="pointer-events-none absolute -bottom-7 right-4 h-56 w-auto sm:right-8 sm:h-72 md:right-6 md:h-[390px] md:max-[879px]:h-56 lg:right-10"
         />
       </section>
 
@@ -450,6 +455,7 @@ export default function TodayPage() {
                 id="today-intention"
                 type="text"
                 value={intentionDraft}
+                maxLength={300}
                 onChange={(e) => setIntentionDraft(e.target.value)}
                 placeholder="Protect 2 calm hours before noon"
                 className="min-h-12 w-full min-w-0 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -513,6 +519,7 @@ export default function TodayPage() {
                 id="today-quick-line"
                 type="text"
                 value={naturalText}
+                maxLength={300}
                 onChange={(e) => setNaturalText(e.target.value)}
                 placeholder="Water the roses tomorrow at 9am for 30m"
                 className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -659,6 +666,31 @@ export default function TodayPage() {
               upsertDailyCheckin({ checkin_date: todayKey, reflection }, "Your line is kept")
             }
           />
+        </div>
+        {countsSteps && (
+          <>
+            <div className="grid md:max-lg:col-span-2">
+              <StepsCard
+                steps={todayCheckin?.steps ?? 0}
+                disabled={loadingData}
+                onSave={(steps) => upsertDailyCheckin({ checkin_date: todayKey, steps }, null)}
+              />
+            </div>
+            <div className="grid md:max-lg:col-span-2">
+              <MoveCard
+                dateKey={todayKey}
+                today={todayCheckin}
+                checkins={dailyCheckins}
+                disabled={loadingData}
+                onSave={(patch, message) =>
+                  upsertDailyCheckin({ checkin_date: todayKey, ...patch }, message)
+                }
+              />
+            </div>
+          </>
+        )}
+        <div className="grid sm:col-span-2 xl:col-span-1">
+          <WeekCard dateKey={todayKey} checkins={dailyCheckins} withSteps={countsSteps} />
         </div>
       </div>
 

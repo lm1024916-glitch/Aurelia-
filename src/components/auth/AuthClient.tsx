@@ -368,6 +368,7 @@ export function AuthClient({
                   <input
                     type="text"
                     value={fullName}
+                    maxLength={120}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Alex Mercer"
                     className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -562,6 +563,7 @@ export function AuthClient({
                         type="text"
                         required
                         value={fullName}
+                        maxLength={120}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Alex Mercer"
                         className="min-h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-11 pr-4 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"

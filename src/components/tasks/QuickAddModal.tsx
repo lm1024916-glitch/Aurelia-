@@ -326,6 +326,7 @@ export function QuickAddModal() {
                     autoFocus
                     type="text"
                     value={naturalInput}
+                    maxLength={300}
                     onChange={(e) => applyNaturalParse(e.target.value)}
                     placeholder="Try: Deep work on 2027 plan tomorrow 9am for 90m #DeepFocus !high"
                     className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -350,6 +351,7 @@ export function QuickAddModal() {
                   autoFocus={Boolean(editing)}
                   type="text"
                   value={title}
+                  maxLength={300}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Task title — what deserves your focus?"
                   className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-4 py-3 text-base font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -587,6 +589,7 @@ export function QuickAddModal() {
                   <input
                     type="text"
                     value={customCategory}
+                    maxLength={80}
                     onChange={(e) => setCustomCategory(e.target.value)}
                     placeholder="Or type a custom category..."
                     className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -691,6 +694,7 @@ export function QuickAddModal() {
                 <textarea
                   rows={3}
                   value={content}
+                  maxLength={10000}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Write detailed agenda, links, thoughts, or intention for this block..."
                   className="w-full resize-none rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -751,6 +755,7 @@ export function QuickAddModal() {
                   <input
                     type="text"
                     value={newSubtask}
+                    maxLength={300}
                     onChange={(e) => setNewSubtask(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {

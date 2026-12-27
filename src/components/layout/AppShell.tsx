@@ -21,6 +21,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Sparkles,
   Sun,
   X,
 } from "lucide-react";
@@ -53,6 +54,7 @@ const SECTION_COLOR: Record<string, string> = {
   "/calendar": "--bloom-1",
   "/wellbeing": "--petal-3",
   "/goals": "--leaf",
+  "/my-year": "--bloom-2",
   "/left-out": "--bloom-4",
   "/boundaries": "--bloom-1",
   "/tasks": "--petal-3",
@@ -155,13 +157,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       });
     }
 
-    items.push({
-      href: "/left-out",
-      label: "Left-Out Tasks",
-      shortLabel: "Missed",
-      icon: History,
-      badge: leftOutCount,
-    });
+    items.push(
+      {
+        href: "/my-year",
+        label: "My Year",
+        shortLabel: "Year",
+        icon: Sparkles,
+      },
+      {
+        href: "/left-out",
+        label: "Left-Out Tasks",
+        shortLabel: "Missed",
+        icon: History,
+        badge: leftOutCount,
+      }
+    );
 
     if (settings.feature_not_to_do) {
       items.push({
@@ -288,11 +298,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
+    <div className="shell min-h-dvh">
       {travelling && <div className="nav-vine" aria-hidden="true" />}
 
       {/* Desktop Editorial Sidebar Rail */}
-      <aside className="hidden md:sticky md:top-0 md:z-30 md:flex md:h-dvh md:w-72 md:shrink-0 md:flex-col md:justify-between md:gap-4 md:overflow-y-auto md:border-r md:border-[var(--border-hairline)] md:bg-[var(--bg-surface-glass)] md:px-4 md:py-5">
+      <aside className="frost fixed bottom-3 left-3 top-3 z-30 hidden w-[17.5rem] flex-col justify-between gap-4 overflow-y-auto rounded-[30px] px-3.5 py-5 md:flex">
         <div className="space-y-5">
           {/* Brand Header */}
           <div className="flex items-center justify-between px-2">
@@ -354,14 +364,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={`relative flex items-center justify-between rounded-full py-1 pl-1.5 pr-3 text-[15px] font-semibold transition ${
                     active
                       ? "text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                      : "text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="desktop-nav-pill"
                       transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]"
+                      className="nav-pill absolute inset-0 rounded-full"
                     />
                   )}
                   <span className="relative z-10 flex items-center gap-3">
@@ -461,9 +471,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Workspace */}
       {/* Clipped sideways: a page gliding in must never widen the screen */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip pb-44 md:pb-8">
+      <div className="relative flex min-h-dvh min-w-0 flex-col overflow-x-clip pb-44 md:pb-8 md:pl-[var(--rail)]">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
+        <header className="frost frost-top sticky top-0 z-40 flex items-center justify-between px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
           <Link href="/today" onNavigate={() => goTo("/today")} className="flex min-h-11 items-center gap-2">
             <BrandMark size={34} />
             <span className="font-editorial text-2xl leading-none text-[var(--text-primary)]">
@@ -618,7 +628,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         type="button"
         onClick={() => openQuickAdd()}
         aria-label="Quick Add"
-        className="btn-bloom fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] right-4 z-30 flex h-15 w-15 items-center justify-center bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ring-4 ring-[var(--bg-canvas)] md:hidden"
+        className="btn-bloom fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] right-4 z-30 flex h-15 w-15 items-center justify-center bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ring-4 ring-white/35 md:hidden"
       >
         <Plus className="h-7 w-7" />
       </button>
@@ -627,7 +637,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Phone: bottom navigation */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 items-center rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1 py-1.5 shadow-[var(--shadow-float)] md:hidden"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] frost z-30 grid grid-cols-5 items-center rounded-[32px] p-1.5 md:hidden"
       >
         {mobileTabs.map((item) => (
           <MobileTab
@@ -642,14 +652,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold transition active:scale-95 ${
-            moreActive
-              ? "text-[var(--text-primary)]"
-              : "text-[var(--text-secondary)]"
-          }`}
+          className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[26px] text-xs font-bold text-[var(--text-primary)] transition active:scale-95"
         >
+          {moreActive && <PhonePill />}
           <TabIcon icon={LayoutGrid} color="--bloom-4" active={moreActive} />
-          More
+          <span className="relative">More</span>
           {leftOutCount > 0 && <TabCount count={leftOutCount} label="missed tasks" />}
         </button>
       </nav>
@@ -702,6 +709,17 @@ function TabIcon({
   );
 }
 
+/** The clear drop that slides to the place you are in. */
+function PhonePill() {
+  return (
+    <motion.span
+      layoutId="phone-nav-pill"
+      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+      className="nav-pill absolute inset-0 rounded-[26px]"
+    />
+  );
+}
+
 function TabCount({ count, label }: { count: number; label: string }) {
   return (
     <span className="tabular-time absolute left-[56%] top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 text-[11px] font-bold text-[var(--accent-primary-ink)] ring-2 ring-[var(--bg-canvas)]">
@@ -726,12 +744,11 @@ function MobileTab({
       prefetch
       onNavigate={onGo}
       aria-current={active ? "page" : undefined}
-      className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-xs font-bold transition active:scale-95 max-[350px]:text-[11px] ${
-        active ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
-      }`}
+      className="relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[26px] text-xs font-bold text-[var(--text-primary)] transition active:scale-95 max-[350px]:text-[11px]"
     >
+      {active && <PhonePill />}
       <TabIcon icon={item.icon} color={SECTION_COLOR[item.href] ?? "--bloom-2"} active={active} />
-      {item.shortLabel}
+      <span className="relative">{item.shortLabel}</span>
       {item.href === "/wellbeing" && item.badge ? (
         <TabCount count={item.badge} label="shields on" />
       ) : null}

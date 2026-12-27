@@ -122,7 +122,7 @@ export default function BoundariesPage() {
           </span>
           kept today
         </p>
-        <p className="ml-auto flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
+        <p className="ml-auto flex items-center gap-2 rounded-full bg-[var(--bg-surface)] px-4 py-2 text-sm font-bold text-[var(--accent-primary)]">
           {isPro ? (
             <>
               <Flame className="h-4 w-4" />
@@ -143,6 +143,7 @@ export default function BoundariesPage() {
             <input
               type="text"
               value={ruleText}
+              maxLength={300}
               onChange={(e) => setRuleText(e.target.value)}
               placeholder="Define a boundary (e.g., No checking work email after 8 PM)"
               className="flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
