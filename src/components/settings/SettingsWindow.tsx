@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { X } from "lucide-react";
 
 const STOPS =
-  "button:not(:disabled), a[href], input:not(:disabled):not([type=file])";
+  "button:not(:disabled), a[href], input:not(:disabled):not([type=file]), textarea";
 
 /** One setting in its own window: a sheet on a phone, a card on a computer. */
 export function SettingsWindow({

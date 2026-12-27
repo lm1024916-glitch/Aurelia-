@@ -60,7 +60,7 @@ export default async function DeleteAccountInfoPage() {
               Type <code>DELETE</code> and press <strong>Delete my account</strong>.
             </li>
             <li>
-              Your authentication user record, tasks, notes, boundaries, goals,
+              Your login, profile, contact details, tasks, notes, boundaries, goals,
               habits, support messages and Digital Wellbeing logs are deleted
               immediately.
             </li>

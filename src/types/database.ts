@@ -959,6 +959,44 @@ export type Database = {
         };
         Relationships: [];
       };
+      profile_details: {
+        Row: {
+          address: string | null;
+          age: number;
+          age_on: string;
+          created_at: string;
+          email: string | null;
+          email_updates: boolean;
+          email_updates_at: string | null;
+          phone: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          address?: string | null;
+          age: number;
+          email?: string | null;
+          email_updates?: boolean;
+          phone?: string | null;
+          user_id: string;
+        };
+        Update: {
+          address?: string | null;
+          age?: number;
+          email?: string | null;
+          email_updates?: boolean;
+          phone?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "profile_details_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       year_plans: {
         Row: {
           created_at: string;

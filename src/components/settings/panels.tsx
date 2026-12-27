@@ -21,17 +21,17 @@ import { getLastActiveReminderSong, REMINDER_SONG_OPTIONS } from "@/lib/reminder
 import { createClient } from "@/lib/supabase/client";
 import { resolveReminderSongId, type TimeFormat } from "@/types/aurelia";
 
-const PRIMARY =
+export const PRIMARY =
   "btn-bloom inline-flex min-h-12 w-full items-center justify-center gap-2 bg-[var(--accent-primary)] px-5 text-sm font-bold text-[var(--accent-primary-ink)] disabled:opacity-60";
-const PLAIN =
+export const PLAIN =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60";
-const LEAD = "text-sm leading-relaxed text-[var(--text-secondary)]";
+export const LEAD = "text-sm leading-relaxed text-[var(--text-secondary)]";
 const PICK =
   "flex min-h-16 w-full items-center justify-between gap-3 rounded-[22px] border-2 bg-[var(--bg-surface)] px-4 text-left transition";
 const picked = (on: boolean) =>
   on ? "border-[var(--accent-primary)]" : "border-transparent hover:border-[var(--border-strong)]";
 
-function Switch({
+export function Switch({
   label,
   hint,
   checked,
@@ -69,44 +69,6 @@ function Switch({
         />
       </span>
     </button>
-  );
-}
-
-export function ProfilePanel({ onDone }: { onDone: () => void }) {
-  const { profile, updateProfile } = useAurelia();
-  const [name, setName] = useState(profile.full_name);
-  const [saving, setSaving] = useState(false);
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setSaving(true);
-        const saved = await updateProfile({ full_name: name.trim() });
-        setSaving(false);
-        if (saved) onDone();
-      }}
-    >
-      <label className="block space-y-1.5 text-sm font-bold text-[var(--text-primary)]">
-        <span>Your name</span>
-        <input
-          type="text"
-          value={name}
-          maxLength={120}
-          autoComplete="name"
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Your name"
-          className="field w-full font-normal"
-        />
-      </label>
-      <p className={LEAD}>
-        You log in with <span className="break-all">{profile.email}</span>
-      </p>
-      <button type="submit" disabled={saving} className={PRIMARY}>
-        {saving ? "Saving..." : "Save"}
-      </button>
-    </form>
   );
 }
 
@@ -358,6 +320,13 @@ export function DataPanel() {
         .single();
       if (accountError) throw accountError;
       payload.account = account;
+      const { data: details, error: detailsError } = await supabase
+        .from("profile_details")
+        .select("*")
+        .eq("user_id", profile.id)
+        .maybeSingle();
+      if (detailsError && detailsError.code !== "PGRST205") throw detailsError;
+      payload.profile_details = details;
       for (const table of EXPORT_TABLES) {
         const rows: unknown[] = [];
         // The database returns at most 1,000 rows at a time.

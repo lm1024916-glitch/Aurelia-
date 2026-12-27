@@ -6,9 +6,9 @@ import {
   createConsentToken,
   maskEmail,
   MAX_CONSENT_EMAILS_PER_DAY,
-  normalizeEmail,
   sameInbox,
 } from "@/lib/consent";
+import { normalizeEmail } from "@/lib/contact";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanText } from "@/lib/support";

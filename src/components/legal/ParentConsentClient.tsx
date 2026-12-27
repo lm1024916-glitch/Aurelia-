@@ -125,7 +125,8 @@ export function ParentConsentClient({
           <section className="space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-5 text-[15px] leading-relaxed text-[var(--text-primary)]">
             <h2 className="text-base font-bold">What we keep about your child</h2>
             <ul className="list-disc space-y-1.5 pl-5">
-              <li>Name, email and age range</li>
+              <li>Name, email and age</li>
+              <li>A phone number and address, only if they add them</li>
               <li>The tasks, goals, habits and check-ins they write</li>
               <li>Screen-time settings and records, if they use those tools</li>
               <li>What they do or study and how they found us, if they choose to say</li>
