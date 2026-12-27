@@ -70,7 +70,6 @@ import {
   type GoalStepRecord,
   type HabitLogRecord,
   type HabitRecord,
-  type MoodPulse,
   type NotToDoItem,
   type NotToDoLog,
   type ReminderSongId,
@@ -173,6 +172,19 @@ interface ToastItem {
   hasSound?: boolean;
 }
 
+/** The parts of a day's check-in to change. The rest stays as it is. */
+export type DailyCheckinPatch = Partial<
+  Pick<
+    DailyCheckinRecord,
+    | "checkin_date"
+    | "mood"
+    | "intention"
+    | "reflection"
+    | "water_glasses"
+    | "sleep_minutes"
+  >
+>;
+
 interface AureliaContextValue {
   profile: UserProfile;
   settings: AppSettings;
@@ -241,12 +253,11 @@ interface AureliaContextValue {
   createHabit: (input: CreateHabitInput) => Promise<HabitRecord | null>;
   toggleHabitDate: (habit: HabitRecord, dateKey?: string) => Promise<void>;
   deleteHabit: (id: number) => Promise<boolean>;
-  upsertDailyCheckin: (input: {
-    checkin_date?: string;
-    mood?: MoodPulse;
-    intention?: string;
-    reflection?: string;
-  }) => Promise<DailyCheckinRecord | null>;
+  upsertDailyCheckin: (
+    input: DailyCheckinPatch,
+    /** What to say once it is saved. Null says nothing. */
+    message?: string | null
+  ) => Promise<DailyCheckinRecord | null>;
   updateProfile: (
     patch: Partial<
       Pick<
@@ -1747,31 +1758,22 @@ export function AureliaProvider({
   );
 
   const upsertDailyCheckin = useCallback(
-    async (input: {
-      checkin_date?: string;
-      mood?: MoodPulse;
-      intention?: string;
-      reflection?: string;
-    }): Promise<DailyCheckinRecord | null> => {
-      const dateKey = input.checkin_date ?? getTodayKey();
-      const existing = dailyCheckins.find((c) => c.checkin_date === dateKey);
+    async (
+      { checkin_date: dateKey = getTodayKey(), ...changes }: DailyCheckinPatch,
+      message: string | null = "Daily intention saved"
+    ): Promise<DailyCheckinRecord | null> => {
+      // Only what changed is sent, so saving one part never undoes another.
       const { data, error } = await supabase
         .from("daily_checkins")
         .upsert(
-          {
-            user_id: profile.id,
-            checkin_date: dateKey,
-            mood: input.mood ?? existing?.mood ?? "calm",
-            intention: input.intention ?? existing?.intention ?? "",
-            reflection: input.reflection ?? existing?.reflection ?? "",
-          },
+          { ...changes, user_id: profile.id, checkin_date: dateKey },
           { onConflict: "user_id,checkin_date" }
         )
         .select("*")
         .single();
 
       if (error || !data) {
-        pushToast(error?.message ?? "Could not save check-in", "error");
+        pushToast("That could not be saved. Please try again.", "error");
         return null;
       }
       const saved = data as DailyCheckinRecord;
@@ -1779,10 +1781,10 @@ export function AureliaProvider({
         saved,
         ...prev.filter((c) => c.checkin_date !== dateKey),
       ]);
-      pushToast("Daily intention saved", "success");
+      if (message) pushToast(message, "success");
       return saved;
     },
-    [dailyCheckins, profile.id, pushToast, supabase]
+    [profile.id, pushToast, supabase]
   );
 
   const updateProfile = useCallback(

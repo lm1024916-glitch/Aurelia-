@@ -68,8 +68,10 @@ export type Database = {
           intention: string;
           mood: string;
           reflection: string;
+          sleep_minutes: number | null;
           updated_at: string;
           user_id: string;
+          water_glasses: number;
         };
         Insert: {
           checkin_date?: string;
@@ -78,8 +80,10 @@ export type Database = {
           intention?: string;
           mood?: string;
           reflection?: string;
+          sleep_minutes?: number | null;
           updated_at?: string;
           user_id: string;
+          water_glasses?: number;
         };
         Update: {
           checkin_date?: string;
@@ -88,8 +92,10 @@ export type Database = {
           intention?: string;
           mood?: string;
           reflection?: string;
+          sleep_minutes?: number | null;
           updated_at?: string;
           user_id?: string;
+          water_glasses?: number;
         };
         Relationships: [
           {

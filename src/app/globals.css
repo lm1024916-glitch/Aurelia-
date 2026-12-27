@@ -55,6 +55,8 @@
   --sc-stars: 0; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 1; --sc-pines: 0;
   --sc-moon: 0; --sc-petals: 1; --sc-fireflies: 0; --sc-snow: 0;
   --show-stars: none; --show-aurora: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
+  --pond-shine: 0.2; --pond-1: #a9dcd2; --pond-2: #3f9ea2; --pond-glow: #ffe1b8; --pond-stone: #cdb7ad; --pad: #5fae7c; --pad-vein: #3f8f63;
+  --water: #5bb3d6; --glass: rgba(150,190,220,.2); --glass-edge: rgba(70,90,130,.42);
 }
 
 [data-theme="midnight-obsidian"] {
@@ -107,6 +109,8 @@
   --sc-moon: 1; --sc-petals: 0; --sc-fireflies: 1; --sc-snow: 0;
   --lbl-terracotta: #ffa98f; --lbl-sage: #9ed9b6; --lbl-cobalt: #a5baff; --lbl-amber: #f3cb82; --lbl-plum: #e3b3da; --lbl-slate: #bcc8da;
   --show-stars: block; --show-aurora: none; --show-birds: none; --show-butterflies: none; --show-fireflies: block; --show-petals: none; --show-snow: none;
+  --pond-shine: 0.1; --pond-1: #2c3f86; --pond-2: #111c46; --pond-glow: #5c6ed0; --pond-stone: #39406f; --pad: #3d8f78; --pad-vein: #2a6a5c;
+  --water: #6db4e8; --glass: rgba(255,255,255,.1); --glass-edge: rgba(225,220,255,.55);
 }
 
 [data-theme="botanical-mist"] {
@@ -158,6 +162,8 @@
   --sc-stars: 0; --sc-aurora: 0; --sc-peaks: 0; --sc-hills: 1; --sc-rounds: 1; --sc-pines: 1;
   --sc-moon: 0; --sc-petals: 1; --sc-fireflies: 0; --sc-snow: 0;
   --show-stars: none; --show-aurora: none; --show-birds: block; --show-butterflies: block; --show-fireflies: none; --show-petals: block; --show-snow: none;
+  --pond-shine: 0.2; --pond-1: #a8dfc4; --pond-2: #2f8c79; --pond-glow: #fbf3bd; --pond-stone: #a9b9a6; --pad: #56a86f; --pad-vein: #357f51;
+  --water: #4fb0c4; --glass: rgba(150,190,220,.2); --glass-edge: rgba(70,90,130,.42);
 }
 
 [data-theme="minimalist-snow"] {
@@ -209,6 +215,8 @@
   --sc-stars: 0; --sc-aurora: 1; --sc-peaks: 1; --sc-hills: 0; --sc-rounds: 0; --sc-pines: 1;
   --sc-moon: 0; --sc-petals: 0; --sc-fireflies: 0; --sc-snow: 1;
   --show-stars: none; --show-aurora: block; --show-birds: block; --show-butterflies: none; --show-fireflies: none; --show-petals: none; --show-snow: block;
+  --pond-shine: 0.24; --pond-1: #c4e0ff; --pond-2: #5792dd; --pond-glow: #ffffff; --pond-stone: #c2cbe2; --pad: #57b3a2; --pad-vein: #35897f;
+  --water: #5a9cf0; --glass: rgba(150,190,220,.2); --glass-edge: rgba(70,90,130,.42);
 }
 
 html {
@@ -577,6 +585,63 @@ textarea:focus-visible {
   7%, 100% { transform: rotate(24deg) translateX(300px) scaleX(1); opacity: 0; }
 }
 
+/* ---------- The habit pond ---------- */
+
+.pond {
+  background:
+    radial-gradient(70% 90% at 22% 12%, color-mix(in srgb, var(--pond-glow) 72%, transparent), transparent 70%),
+    radial-gradient(60% 80% at 82% 86%, color-mix(in srgb, var(--pond-1) 70%, transparent), transparent 72%),
+    linear-gradient(160deg, var(--pond-1), var(--pond-2) 78%);
+  touch-action: pan-y;
+}
+
+/* Light rippling over the bottom. One sheet, slid by the graphics chip. */
+.pond-light {
+  position: absolute;
+  inset: -40px -120px;
+  opacity: var(--pond-shine);
+  background: 460px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='200' fill='none' stroke='white' stroke-linecap='round'%3E%3Cpath stroke-width='3' d='M0 40C30 20 60 60 96 38S160 10 240 40M0 120C40 92 70 140 118 112S190 96 240 120M96 38C110 70 92 92 118 112M190 24C176 60 206 82 200 106M36 34C22 66 50 84 38 112M118 112C108 146 132 160 120 200M38 118C54 150 30 170 44 200M200 106C214 140 188 168 204 200M120 0C126 14 108 26 96 38M44 0C48 14 40 24 36 34M204 0C208 10 196 18 190 24'/%3E%3Cpath stroke-width='1.4' stroke-opacity='.7' d='M0 164C36 148 78 180 126 158S200 150 240 164M0 80C44 66 84 90 106 76S180 58 240 80'/%3E%3C/svg%3E");
+  animation: pond-light 26s ease-in-out infinite alternate;
+}
+
+.pond-lantern {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: #ffcf70;
+  box-shadow: 0 0 34px 22px rgba(255, 190, 90, 0.34), 0 0 90px 60px rgba(255, 180, 90, 0.16);
+  animation: lantern-float 12s ease-in-out infinite alternate;
+}
+
+.pond[data-asleep] * { animation-play-state: paused; }
+
+.lotus-petal { transition: transform 620ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.lotus-heart { transition: r 400ms ease; }
+
+.night-card {
+  background: radial-gradient(120% 90% at 80% 0%, #4a3b93, transparent 70%), linear-gradient(170deg, #2c2766, #1a1840);
+  box-shadow: var(--shadow-card);
+}
+.moon { filter: drop-shadow(0 0 12px rgba(255, 240, 190, 0.6)); }
+
+.water-move { transition: transform 900ms cubic-bezier(0.3, 1.2, 0.5, 1); }
+.water-slosh { animation: water-slosh 1.5s ease-out; }
+.water-can { transform-origin: 236px 0; animation: water-can 1.1s ease-in-out forwards; }
+
+@keyframes pond-light { from { transform: translate(-50px, -14px); } to { transform: translate(60px, 18px); } }
+@keyframes water-slosh {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(28px, 3px); }
+  55% { transform: translate(-16px, -2px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes water-can {
+  0% { opacity: 0; transform: translateX(26px) rotate(16deg); }
+  22%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(20px) rotate(14deg); }
+}
+
 /* ---------- Moving between pages ---------- */
 
 /* The new page glides in from the side you are heading to. */
@@ -703,6 +768,7 @@ textarea:focus-visible {
   .shooting-star,
   .smoke,
   .flock,
+  .water-can,
   .nav-vine {
     display: none;
   }
