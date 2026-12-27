@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, Download, Share, Smartphone, X } from "lucide-react";
+import { Download, Share, X } from "lucide-react";
 import {
   getNativeBridge,
   isAndroidClientUserAgent,
@@ -34,145 +34,135 @@ export function PwaRegistrar() {
   return null;
 }
 
-/**
- * Interactive one-tap mobile/desktop PWA install button & iOS Safari guide modal.
- */
-export function PwaInstallButton({
-  variant = "button",
-  className = "",
-}: {
-  variant?: "button" | "card" | "compact";
-  className?: string;
-}) {
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [isNativeApp, setIsNativeApp] = useState(false);
-  const [isAndroidBrowser, setIsAndroidBrowser] = useState(false);
-  const [isIos, setIsIos] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [justInstalled, setJustInstalled] = useState(false);
+export interface Install {
+  installed: boolean;
+  /** The browser can install it itself, with one press. */
+  canPrompt: boolean;
+  prompt: () => Promise<boolean>;
+}
+
+/** Listens from the moment the page opens, because the browser offers only once. */
+export function useInstall(): Install {
+  const [offer, setOffer] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const native = Boolean(getNativeBridge());
-    setIsNativeApp(native);
-    setIsAndroidBrowser(isAndroidClientUserAgent());
-
     const nav = window.navigator as Navigator & { standalone?: boolean };
-    const standalone =
-      native ||
-      window.matchMedia("(display-mode: standalone)").matches ||
-      nav.standalone === true;
-    setIsInstalled(standalone);
-
-    const ua = nav.userAgent || "";
-    const iosDevice =
-      /iPad|iPhone|iPod/i.test(ua) ||
-      (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
-    setIsIos(iosDevice);
+    setInstalled(
+      Boolean(getNativeBridge()) ||
+        window.matchMedia("(display-mode: standalone)").matches ||
+        nav.standalone === true
+    );
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      setOffer(e as BeforeInstallPromptEvent);
     };
-
     const onAppInstalled = () => {
-      setDeferredPrompt(null);
-      setIsInstalled(true);
-      setJustInstalled(true);
-      setGuideOpen(false);
+      setOffer(null);
+      setInstalled(true);
     };
-
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
-
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
   }, []);
 
-  const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      try {
-        await deferredPrompt.prompt();
-        const result = await deferredPrompt.userChoice;
-        if (result.outcome === "accepted") {
-          setJustInstalled(true);
-        }
-        setDeferredPrompt(null);
-        return;
-      } catch {
-        setDeferredPrompt(null);
-      }
+  /** False when the browser could not ask, so the steps should be shown instead. */
+  const prompt = async () => {
+    if (!offer) return false;
+    try {
+      await offer.prompt();
+      await offer.userChoice;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setOffer(null);
     }
-    setGuideOpen(true);
   };
 
-  if ((isInstalled || isNativeApp) && variant !== "card") {
-    return null;
-  }
+  return { installed, canPrompt: offer !== null, prompt };
+}
+
+/** How to install by hand. Drawn only after a press, so the browser is known. */
+export function InstallSteps() {
+  const [isAndroidBrowser] = useState(isAndroidClientUserAgent);
+  const [isIos] = useState(
+    () =>
+      /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+
+  return isIos ? (
+    <ol className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 p-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+      <li>
+        <strong className="text-[var(--text-primary)]">1.</strong>{" "}
+        Make sure this page is open in{" "}
+        <strong className="text-[var(--text-primary)]">Safari</strong>{" "}
+        on your iPhone or iPad.
+      </li>
+      <li className="flex items-center gap-1.5">
+        <strong className="text-[var(--text-primary)]">2.</strong>{" "}
+        Tap the{" "}
+        <span className="inline-flex items-center gap-1 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)]">
+          <Share className="h-3 w-3" /> Share
+        </span>{" "}
+        button at the bottom bar.
+      </li>
+      <li>
+        <strong className="text-[var(--text-primary)]">3.</strong>{" "}
+        Scroll down and tap{" "}
+        <strong className="text-[var(--text-primary)]">
+          Add to Home Screen
+        </strong>{" "}
+        → <strong className="text-[var(--text-primary)]">Add</strong>.
+      </li>
+    </ol>
+  ) : (
+    <ol className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 p-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+      <li>
+        <strong className="text-[var(--text-primary)]">
+          {isAndroidBrowser ? "Android Chrome:" : "Android Chrome / Samsung Internet:"}
+        </strong>{" "}
+        Tap the <strong className="text-[var(--text-primary)]">⋮</strong> menu
+        (top right) and select{" "}
+        <strong className="text-[var(--text-primary)]">Install app</strong> (or{" "}
+        <em>Add to Home screen</em>).
+      </li>
+      <li>
+        <strong className="text-[var(--text-primary)]">
+          Desktop Chrome / Edge:
+        </strong>{" "}
+        Click the{" "}
+        <strong className="text-[var(--text-primary)]">Install</strong> icon in the
+        address bar.
+      </li>
+    </ol>
+  );
+}
+
+/** The install button of the front page, with the steps in a window. */
+export function PwaInstallButton({ className = "" }: { className?: string }) {
+  const install = useInstall();
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  if (install.installed) return null;
 
   return (
     <>
-      {variant === "card" ? (
-        <div className="surface-card space-y-3 p-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-                <Smartphone className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-                  Mobile &amp; Desktop App
-                </h2>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {isNativeApp
-                    ? "Running in Aurelia Android App."
-                    : isInstalled
-                    ? "Running in standalone PWA app mode — safe, instant & encrypted."
-                    : "Install Aurelia on your phone or desktop home screen (Play-safe PWA)."}
-                </p>
-              </div>
-            </div>
-
-            {isInstalled || isNativeApp || justInstalled ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-secondary)]/15 px-3 py-1.5 text-xs font-semibold text-[var(--accent-secondary)]">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Installed
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleInstallClick()}
-                className="btn-bloom inline-flex items-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {deferredPrompt ? "Install App" : "How to Install"}
-              </button>
-            )}
-          </div>
-        </div>
-      ) : variant === "compact" ? (
-        <button
-          type="button"
-          onClick={() => void handleInstallClick()}
-          className={`inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-primary)] ${className}`}
-        >
-          <Download className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-          <span>Install App</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => void handleInstallClick()}
-          className={`surface-glass inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-surface)] ${className}`}
-        >
-          <Download className="h-4 w-4 text-[var(--accent-primary)]" />
-          <span>{deferredPrompt ? "Install Mobile App" : "Get Mobile App"}</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={async () => {
+          if (!(await install.prompt())) setGuideOpen(true);
+        }}
+        className={`surface-glass inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-surface)] ${className}`}
+      >
+        <Download className="h-4 w-4 text-[var(--accent-primary)]" />
+        <span>{install.canPrompt ? "Install Mobile App" : "Get Mobile App"}</span>
+      </button>
 
       {/* Clean Fallback Instructions Modal (iOS Safari or browsers without native prompt trigger) */}
       <AnimatePresence>
@@ -218,52 +208,7 @@ export function PwaInstallButton({
                 </button>
               </div>
 
-              {isIos ? (
-                <ol className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  <li>
-                    <strong className="text-[var(--text-primary)]">1.</strong>{" "}
-                    Make sure this page is open in{" "}
-                    <strong className="text-[var(--text-primary)]">Safari</strong>{" "}
-                    on your iPhone or iPad.
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <strong className="text-[var(--text-primary)]">2.</strong>{" "}
-                    Tap the{" "}
-                    <span className="inline-flex items-center gap-1 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)]">
-                      <Share className="h-3 w-3" /> Share
-                    </span>{" "}
-                    button at the bottom bar.
-                  </li>
-                  <li>
-                    <strong className="text-[var(--text-primary)]">3.</strong>{" "}
-                    Scroll down and tap{" "}
-                    <strong className="text-[var(--text-primary)]">
-                      Add to Home Screen
-                    </strong>{" "}
-                    → <strong className="text-[var(--text-primary)]">Add</strong>.
-                  </li>
-                </ol>
-              ) : (
-                <ol className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  <li>
-                    <strong className="text-[var(--text-primary)]">
-                      {isAndroidBrowser ? "Android Chrome:" : "Android Chrome / Samsung Internet:"}
-                    </strong>{" "}
-                    Tap the <strong className="text-[var(--text-primary)]">⋮</strong> menu
-                    (top right) and select{" "}
-                    <strong className="text-[var(--text-primary)]">Install app</strong> (or{" "}
-                    <em>Add to Home screen</em>). Runs natively with zero Play Protect warnings.
-                  </li>
-                  <li>
-                    <strong className="text-[var(--text-primary)]">
-                      Desktop Chrome / Edge:
-                    </strong>{" "}
-                    Click the{" "}
-                    <strong className="text-[var(--text-primary)]">Install</strong> icon in the
-                    address bar.
-                  </li>
-                </ol>
-              )}
+              <InstallSteps />
 
               <button
                 type="button"

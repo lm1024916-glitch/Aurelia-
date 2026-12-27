@@ -201,11 +201,11 @@ export default async function PrivacyPolicyPage() {
         <ul>
           <li>
             <strong>Get a copy.</strong> Download your data for free in{" "}
-            <Link href="/settings">Settings</Link>.
+            <Link href="/settings?open=data">Settings</Link>.
           </li>
           <li>
             <strong>Delete.</strong> Use{" "}
-            <Link href="/settings#delete-account">Settings, Delete Account</Link>, or read
+            <Link href="/settings?open=delete-account">Settings, Delete account</Link>, or read
             the <Link href="/delete-account">deletion guide</Link>.
           </li>
           <li>

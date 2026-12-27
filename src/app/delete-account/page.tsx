@@ -49,16 +49,15 @@ export default async function DeleteAccountInfoPage() {
             <li>
               Sign in at{" "}
               <Link
-                href="/settings#delete-account"
+                href="/settings?open=delete-account"
                 className="font-semibold text-[var(--accent-primary)] underline"
               >
-                Settings → Account &amp; Deletion
+                Settings → Delete account
               </Link>
               .
             </li>
             <li>
-              Click <strong>Delete Account Permanently</strong> and type{" "}
-              <code>DELETE</code> to confirm.
+              Type <code>DELETE</code> and press <strong>Delete my account</strong>.
             </li>
             <li>
               Your authentication user record, tasks, notes, boundaries, goals,

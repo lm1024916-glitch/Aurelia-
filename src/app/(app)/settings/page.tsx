@@ -1,820 +1,218 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence } from "framer-motion";
 import {
   Bell,
-  BellRing,
-  Check,
+  ChevronRight,
   Clock,
   Crown,
   Download,
-  Lock,
+  LifeBuoy,
   LogOut,
   Music2,
   Palette,
-  Play,
-  Square,
+  Smartphone,
   Trash2,
-  Upload,
   User,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { ThemeGrid } from "@/components/layout/ThemeSwitcher";
 import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
-import { PwaInstallButton } from "@/components/pwa/PwaInstallControl";
-import { PlanStatusCard } from "@/components/wellbeing/PlanStatusCard";
-import { requestBrowserNotificationPermission } from "@/lib/notifications";
+import { useInstall } from "@/components/pwa/PwaInstallControl";
 import {
-  getLastActiveReminderSong,
-  getReminderSongLabel,
-  REMINDER_SONG_DURATION_SEC,
-  REMINDER_SONG_OPTIONS,
-} from "@/lib/reminderMelody";
-import {
-  resolveReminderSongId,
-  type ReminderSongId,
-  type TimeFormat,
-} from "@/types/aurelia";
+  AlertsPanel,
+  DataPanel,
+  DeletePanel,
+  InstallPanel,
+  ProfilePanel,
+  SignOutPanel,
+  SongPanel,
+  TimePanel,
+} from "@/components/settings/panels";
+import { SettingsWindow } from "@/components/settings/SettingsWindow";
+import { PlanPanel } from "@/components/wellbeing/PlanPanel";
+import { resolveAllowedTheme } from "@/lib/plans";
+import { getReminderSongLabel } from "@/lib/reminderMelody";
+import { THEME_MAP } from "@/lib/themes";
+import { resolveReminderSongId } from "@/types/aurelia";
 
-const EXPORT_TABLES = [
-  "tasks",
-  "not_to_do_items",
-  "not_to_do_logs",
-  "goals",
-  "goal_steps",
-  "habits",
-  "habit_logs",
-  "daily_checkins",
-  "year_plans",
-  "wellbeing_blocking_rules",
-  "wellbeing_app_limits",
-  "wellbeing_focus_sessions",
-  "wellbeing_usage_logs",
-  "support_threads",
-  "support_messages",
-] as const;
+const WINDOWS = {
+  profile: "Profile",
+  subscription: "Subscription",
+  theme: "Theme",
+  time: "Time",
+  alerts: "Alerts",
+  "reminder-song": "Reminder song",
+  install: "Get the app",
+  data: "Download my data",
+  "sign-out": "Sign out?",
+  "delete-account": "Delete your account?",
+} as const;
+type WindowId = keyof typeof WINDOWS;
+const isWindow = (id: string | null): id is WindowId => id !== null && Object.hasOwn(WINDOWS, id);
+
+const never = () => () => {};
 
 export default function SettingsPage() {
-  const {
-    profile,
-    settings,
-    isPro,
-    isSuperAdmin,
-    tasks,
-    updateProfile,
-    pushToast,
-    notifyTaskEvent,
-    reminderPlayback,
-    previewReminderSong,
-    stopReminderSong,
-    triggerTaskReminder,
-    setReminderSong,
-    uploadCustomReminderSong,
-    clearCustomReminderSong,
-  } = useAurelia();
+  const { profile, settings, theme, isPro, isSuperAdmin, pushToast, reminderPlayback } = useAurelia();
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
-  const customSongInputRef = React.useRef<HTMLInputElement | null>(null);
-  const activeReminderSong = resolveReminderSongId(profile.reminder_song);
+  const install = useInstall();
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
 
-  const [fullName, setFullName] = useState(profile.full_name);
-  const [timeFormat, setTimeFormat] = useState<TimeFormat>(profile.time_format);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(
-    profile.notifications_enabled
-  );
-  const [browserPermission, setBrowserPermission] = useState<
-    NotificationPermission | "unsupported"
-  >("default");
-  const [saving, setSaving] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
-  const [deletingAccount, setDeletingAccount] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setBrowserPermission("unsupported");
-      return;
+  // The open window is part of the address, so the phone's Back button closes it.
+  const asked = useSearchParams().get("open");
+  const open = inBrowser && isWindow(asked) && !(asked === "delete-account" && isSuperAdmin) ? asked : null;
+  const pushed = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const show = (id: WindowId) => {
+    pushed.current = true;
+    window.history.pushState(null, "", `/settings?open=${id}`);
+  };
+  const close = useCallback(() => {
+    if (pushed.current) {
+      pushed.current = false;
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", "/settings");
     }
-    setBrowserPermission(Notification.permission);
   }, []);
 
-  const handleEnableBrowserAlerts = async () => {
-    const result = await requestBrowserNotificationPermission();
-    setBrowserPermission(result);
-    if (result === "granted") {
-      if (!notificationsEnabled) {
-        setNotificationsEnabled(true);
-        await updateProfile({ notifications_enabled: true });
-      }
-      notifyTaskEvent({
-        kind: "start",
-        title: "Desktop & Mobile Alerts Active",
-        message: "You will hear a chime and get pop-ups when tasks start or finish.",
-      });
-    } else if (result === "denied") {
-      pushToast(
-        "Browser notifications are blocked in site permissions — in-app pop-ups & chimes remain active.",
-        "info"
-      );
+  useEffect(() => {
+    // Older links name the setting after a #.
+    const old = window.location.hash.slice(1);
+    if (isWindow(old)) router.replace(`/settings?open=${old}`, { scroll: false });
+    if (new URLSearchParams(window.location.search).get("checkout") === "cancelled") {
+      pushToast("Payment cancelled. No charge was made.", "info");
+      router.replace("/settings", { scroll: false });
     }
-  };
+  }, [pushToast, router]);
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    await updateProfile({
-      full_name: fullName.trim(),
-      time_format: timeFormat,
-      notifications_enabled: notificationsEnabled,
-    });
-    setSaving(false);
-  };
-
-  const downloadFile = (content: string, filename: string, mime: string) => {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  // Everyone can download everything kept about them, on any plan.
-  const handleExportJson = async () => {
-    setExporting(true);
-    try {
-      const payload: Record<string, unknown> = {
-        exported_at: new Date().toISOString(),
-      };
-      const { data: account, error: accountError } = await supabase
-        .from("users")
-        .select("*")
-        .eq("id", profile.id)
-        .single();
-      if (accountError) throw accountError;
-      payload.account = account;
-      for (const table of EXPORT_TABLES) {
-        const rows: unknown[] = [];
-        // The database returns at most 1,000 rows at a time.
-        for (let from = 0; ; from += 1000) {
-          const { data, error } = await supabase
-            .from(table)
-            .select("*")
-            .eq("user_id", profile.id)
-            .order("id")
-            .range(from, from + 999);
-          // A table that does not exist yet holds nothing to download.
-          if (error?.code === "PGRST205") break;
-          if (error) throw error;
-          rows.push(...data);
-          if (data.length < 1000) break;
-        }
-        payload[table] = rows;
-      }
-      downloadFile(
-        JSON.stringify(payload, null, 2),
-        `aurelia-export-${new Date().toISOString().slice(0, 10)}.json`,
-        "application/json"
-      );
-      pushToast("Your data has been downloaded");
-    } catch {
-      pushToast("Your data could not be downloaded. Please try again.", "error");
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleExportCsv = () => {
-    if (!isPro) {
-      pushToast("The Tasks CSV export is part of Aurelia Pro.", "info");
-      return;
-    }
-    const header = [
-      "id",
-      "title",
-      "scheduled_date",
-      "start_time",
-      "end_time",
-      "category",
-      "priority",
-      "status",
-      "content",
-    ];
-    const escapeCsv = (val: string) =>
-      `"${val.replaceAll('"', '""').replaceAll("\n", " ")}"`;
-    const rows = tasks.map((t) =>
-      [
-        t.id,
-        escapeCsv(t.title),
-        t.scheduled_date,
-        t.start_time ?? "",
-        t.end_time ?? "",
-        escapeCsv(t.category),
-        t.priority,
-        t.status,
-        escapeCsv(t.content),
-      ].join(",")
-    );
-    downloadFile(
-      [header.join(","), ...rows].join("\n"),
-      `aurelia-tasks-${new Date().toISOString().slice(0, 10)}.csv`,
-      "text/csv;charset=utf-8;"
-    );
-    pushToast("Exported tasks (CSV)");
-  };
+  const song = resolveReminderSongId(profile.reminder_song);
+  const row = (id: WindowId, icon: typeof User, color: string, value: string) => (
+    <Row icon={icon} color={color} title={WINDOWS[id].replace("?", "").replace(" your", "")} value={value} onOpen={() => show(id)} />
+  );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       <SceneHeader
         label="Settings"
         title="Make yourself at home"
-        description="Your profile, sounds, theme and plan."
+        description="Tap anything to change it."
         prop="cottage"
       />
 
-      {/* Profile & Preferences */}
-      <form onSubmit={handleSaveProfile} className="surface-card space-y-6 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
-          <div className="flex items-center gap-3">
-            <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-              <User className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-                Profile & Rhythm
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {profile.email}
-              </p>
-            </div>
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 py-1 text-xs font-semibold text-[var(--accent-primary)]">
-            <Crown className="h-3.5 w-3.5" />{" "}
-            {isPro ? "Aurelia Pro" : "Essential (Free)"}
-          </span>
+      <div className="grid items-start gap-5 md:grid-cols-2 md:gap-6">
+        <div className="space-y-5 md:space-y-6">
+          <Group title="You">
+            {row("profile", User, "--bloom-1", profile.full_name || profile.email)}
+            {row("subscription", Crown, "--bloom-2", isPro ? `${settings.app_title} Pro` : "Free plan")}
+          </Group>
+          <Group title="Look and sound">
+            {row("theme", Palette, "--bloom-4", THEME_MAP[resolveAllowedTheme(theme, profile, settings, isSuperAdmin)].name)}
+            {row("time", Clock, "--petal-3", profile.time_format === "12h" ? "12-hour, 2:30 PM" : "24-hour, 14:30")}
+            {row("alerts", Bell, "--bloom-2", profile.notifications_enabled ? "On" : "Off")}
+            {row("reminder-song", Music2, "--leaf", song === "off" ? "Off" : getReminderSongLabel(song, reminderPlayback.customSongName))}
+          </Group>
         </div>
-
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-            Display Name
-            <input
-              type="text"
-              value={fullName}
-              maxLength={120}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Your full name"
-              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-          </label>
-
-          <div className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" /> Time Format
-            </span>
-            <div className="flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1">
-              {(["12h", "24h"] as TimeFormat[]).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setTimeFormat(fmt)}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-                    timeFormat === fmt
-                      ? "seg-active bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                      : "text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {fmt === "12h" ? "12-Hour (2:30 PM)" : "24-Hour (14:30)"}
-                </button>
-              ))}
-            </div>
-          </div>
+        <div className="space-y-5 md:space-y-6">
+          <Group title="App and data">
+            {row("install", Smartphone, "--petal-3", install.installed ? "Installed" : "Put it on your home screen")}
+            {row("data", Download, "--leaf", "Everything we keep about you")}
+            <Row icon={LifeBuoy} color="--bloom-4" title="Support" value="Ask a question or report a problem" href="/support" />
+          </Group>
+          <Group title="Account">
+            {row("sign-out", LogOut, "--bloom-2", profile.email)}
+            {!isSuperAdmin && row("delete-account", Trash2, "--bloom-1", "Remove everything for good")}
+          </Group>
         </div>
+      </div>
 
-        <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/45 p-4">
-          <label className="flex cursor-pointer items-center justify-between gap-3">
-            <span className="flex items-center gap-3">
-              <Bell className="h-4 w-4 text-[var(--accent-primary)]" />
-              <span>
-                <span className="block text-sm font-medium text-[var(--text-primary)]">
-                  Task Alerts, Sound Chimes &amp; Pop-Ups
-                </span>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  Play chime sounds and show pop-up alerts on starting, completing,
-                  and scheduled task times
-                </span>
-              </span>
-            </span>
-            <input
-              type="checkbox"
-              checked={notificationsEnabled}
-              onChange={(e) => setNotificationsEnabled(e.target.checked)}
-              className="h-4 w-4 accent-[var(--accent-primary)]"
-            />
-          </label>
+      <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5 text-sm text-[var(--text-secondary)]">
+        {[
+          ["Privacy Policy", "/privacy"],
+          ["Terms of Service", "/terms"],
+          ["How deletion works", "/delete-account"],
+        ].map(([name, href]) => (
+          <Link key={href} href={href} className="inline-flex min-h-11 items-center underline hover:text-[var(--text-primary)]">
+            {name}
+          </Link>
+        ))}
+      </nav>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs">
-            <span className="text-[var(--text-muted)]">
-              OS / Browser Pop-Ups:{" "}
-              <strong className="text-[var(--text-primary)]">
-                {browserPermission === "granted"
-                  ? "Enabled"
-                  : browserPermission === "denied"
-                  ? "Blocked in Browser"
-                  : browserPermission === "unsupported"
-                  ? "In-App Only"
-                  : "Not Requested"}
-              </strong>
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              {browserPermission !== "granted" &&
-                browserPermission !== "unsupported" && (
-                  <button
-                    type="button"
-                    onClick={() => void handleEnableBrowserAlerts()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
-                  >
-                    <BellRing className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    Enable OS Alerts
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => triggerTaskReminder(null, "30-second sweet melody check")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
-                >
-                  <Volume2 className="h-3.5 w-3.5" /> Test 30s Reminder
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-bloom rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Save Preferences"}
-            </button>
-          </div>
-        </form>
-
-      {/* 30-Second Sweet Reminder Song Selector */}
-      <section id="reminder-song" className="surface-card space-y-5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="petal-badge flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-              <Music2 className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-                Task Reminder Melody (~30 Seconds)
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Active song:{" "}
-                <strong className="text-[var(--text-primary)]">
-                  {getReminderSongLabel(
-                    activeReminderSong,
-                    reminderPlayback.customSongName
-                  )}
-                </strong>{" "}
-                — pick any sweet melody or upload a song of your choice.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {reminderPlayback.isPlaying && (
-              <button
-                type="button"
-                onClick={stopReminderSong}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary)] transition hover:opacity-90"
-              >
-                <Square className="h-3 w-3 fill-current" />
-                Stop (0:
-                {String(reminderPlayback.elapsedSeconds).padStart(2, "0")} / 0:
-                {REMINDER_SONG_DURATION_SEC})
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                if (activeReminderSong === "off") {
-                  void setReminderSong(getLastActiveReminderSong());
-                } else {
-                  void setReminderSong("off");
-                }
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                activeReminderSong === "off"
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
-                  : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
-              }`}
-            >
-              {activeReminderSong === "off" ? (
-                <>
-                  <Volume2 className="h-3.5 w-3.5" /> Turn On Reminder Song
-                </>
-              ) : (
-                <>
-                  <VolumeX className="h-3.5 w-3.5" /> Turn Off Song
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {REMINDER_SONG_OPTIONS.filter((opt) => opt.id !== "custom").map(
-            (opt) => {
-              const selected = activeReminderSong === opt.id;
-              const isOffCard = opt.id === "off";
-              const isPlayingThis =
-                !isOffCard &&
-                reminderPlayback.isPlaying &&
-                reminderPlayback.resolvedSongId === opt.id;
-              return (
-                <div
-                  key={opt.id}
-                  className={`flex items-center justify-between gap-3 rounded-2xl border p-4 transition ${
-                    selected
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                      : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:bg-[var(--bg-hover)]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => void setReminderSong(opt.id as ReminderSongId)}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                        {opt.label}
-                      </span>
-                      <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                        {opt.badge}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                      {opt.tagline}
-                    </p>
-                  </button>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {isOffCard ? (
-                      <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)]">
-                        <VolumeX className="h-3 w-3" /> Muted
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isPlayingThis) {
-                            stopReminderSong();
-                          } else {
-                            previewReminderSong(opt.id, `Preview · ${opt.label}`);
-                          }
-                        }}
-                        aria-label={
-                          isPlayingThis
-                            ? `Stop previewing ${opt.label}`
-                            : `Preview 30s ${opt.label}`
-                        }
-                        className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent-primary)]"
-                      >
-                        {isPlayingThis ? (
-                          <>
-                            <Square className="h-3 w-3 fill-current text-[var(--accent-primary)]" />
-                            Stop
-                          </>
-                        ) : (
-                          <>
-                            <Play className="h-3 w-3 text-[var(--accent-primary)]" />
-                            30s
-                          </>
-                        )}
-                      </button>
-                    )}
-                    {selected && (
-                      <Check className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-                    )}
-                  </div>
-                </div>
-              );
-            }
+      {inBrowser && (
+        <AnimatePresence>
+          {open && (
+            <SettingsWindow key={open} title={WINDOWS[open]} locked={busy} onClose={close}>
+              {open === "profile" && <ProfilePanel onDone={close} />}
+              {open === "subscription" && <PlanPanel onLeave={close} />}
+              {open === "theme" && <ThemeGrid large />}
+              {open === "time" && <TimePanel />}
+              {open === "alerts" && <AlertsPanel />}
+              {open === "reminder-song" && <SongPanel />}
+              {open === "install" && <InstallPanel install={install} />}
+              {open === "data" && <DataPanel />}
+              {open === "sign-out" && <SignOutPanel onStay={close} />}
+              {open === "delete-account" && <DeletePanel onStay={close} onBusy={setBusy} />}
+            </SettingsWindow>
           )}
-        </div>
-
-        {/* Custom Song Uploader */}
-        <div
-          className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center ${
-            activeReminderSong === "custom"
-              ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
-              : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/35"
-          }`}
-        >
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">
-                {reminderPlayback.customSongName
-                  ? `Custom Song: ${reminderPlayback.customSongName}`
-                  : "Use Your Own Song"}
-              </p>
-              <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
-                Personal
-              </span>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Upload any MP3, WAV, M4A, or OGG song of your interest. Saved on
-              this device and fades out gently after 30 seconds.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={customSongInputRef}
-              type="file"
-              accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) {
-                  void uploadCustomReminderSong(file);
-                }
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => customSongInputRef.current?.click()}
-              className="btn-bloom inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-ink)]"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {reminderPlayback.customSongName ? "Change Audio" : "Choose Song"}
-            </button>
-
-            {reminderPlayback.customSongName && (
-              <>
-                {activeReminderSong !== "custom" && (
-                  <button
-                    type="button"
-                    onClick={() => void setReminderSong("custom")}
-                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-                  >
-                    Use This Song
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      reminderPlayback.isPlaying &&
-                      reminderPlayback.resolvedSongId === "custom"
-                    ) {
-                      stopReminderSong();
-                    } else {
-                      previewReminderSong("custom");
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-                >
-                  {reminderPlayback.isPlaying &&
-                  reminderPlayback.resolvedSongId === "custom" ? (
-                    <>
-                      <Square className="h-3 w-3 fill-current text-[var(--accent-primary)]" />{" "}
-                      Stop
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-3 w-3 text-[var(--accent-primary)]" />{" "}
-                      30s
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void clearCustomReminderSong()}
-                  title="Remove custom song"
-                  aria-label="Remove custom song"
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-[var(--text-muted)] hover:text-[var(--danger)]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Subscription Plan Status & Restore Purchases */}
-      <PlanStatusCard />
-
-      {/* Theme Selector */}
-      <section className="surface-card space-y-4 p-6">
-        <div className="flex items-center gap-2.5">
-          <Palette className="h-5 w-5 text-[var(--accent-primary)]" />
-          <div>
-            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-              The view from your window
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Pick the garden your days grow in.
-            </p>
-          </div>
-        </div>
-
-        <ThemeGrid large />
-      </section>
-
-      {/* Data Export */}
-      <section className="surface-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-            Data Ownership & Export
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Download everything we keep about you, for free. The spreadsheet of
-            your tasks is part of Pro.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={() => void handleExportJson()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60"
-          >
-            <Download className="h-3.5 w-3.5" />{" "}
-            {exporting ? "Preparing..." : "Download my data"}
-          </button>
-          <button
-            type="button"
-            aria-disabled={!isPro}
-            onClick={handleExportCsv}
-            className={`inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition ${
-              isPro
-                ? "hover:bg-[var(--bg-hover)]"
-                : "cursor-not-allowed opacity-55"
-            }`}
-          >
-            {isPro ? (
-              <Download className="h-3.5 w-3.5" />
-            ) : (
-              <Lock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-            )}{" "}
-            Export Tasks CSV
-          </button>
-        </div>
-      </section>
-
-      <PwaInstallButton variant="card" />
-
-      {/* Sign Out, Legal & Self-Service Account Deletion */}
-      <section
-        id="delete-account"
-        className="surface-card space-y-5 p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="font-editorial text-2xl text-[var(--text-primary)]">
-              Session &amp; Account
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Signed in as {profile.email}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={async () => {
-                await supabase.auth.signOut();
-                router.push("/");
-                router.refresh();
-              }}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Sign Out
-            </button>
-            {!isSuperAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDeleteConfirmText("");
-                  setDeleteModalOpen(true);
-                }}
-                className="inline-flex items-center gap-2 rounded-xl border border-[var(--danger)]/30 px-4 py-2 text-xs font-semibold text-[var(--danger)] transition hover:bg-[var(--danger)]/10"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Delete Account
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-secondary)]">
-          <Link href="/support" className="underline hover:text-[var(--text-primary)]">
-            Support
-          </Link>
-          <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
-            Privacy Policy
-          </Link>
-          <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
-            Terms of Service
-          </Link>
-          <Link href="/delete-account" className="underline hover:text-[var(--text-primary)]">
-            Data Deletion Info
-          </Link>
-        </div>
-      </section>
-
-      {deleteModalOpen && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-          onClick={() => {
-            if (!deletingAccount) setDeleteModalOpen(false);
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="surface-card w-full max-w-md space-y-4 rounded-[24px] p-6 shadow-2xl"
-          >
-            <h3 className="font-editorial text-2xl text-[var(--text-primary)]">
-              Delete Account Permanently?
-            </h3>
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              This immediately deletes your {settings.app_title} account, scheduled
-              tasks, goals, habits, boundaries, and Wellbeing records. Any
-              active Aurelia Pro subscription is cancelled right away. This
-              cannot be undone.
-            </p>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--text-primary)]">
-              Type <code>DELETE</code> to confirm:
-              <input
-                type="text"
-                value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder="DELETE"
-                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--danger)] focus:outline-none"
-              />
-            </label>
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                disabled={deletingAccount}
-                onClick={() => setDeleteModalOpen(false)}
-                className="rounded-xl border border-[var(--border-hairline)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={deletingAccount || deleteConfirmText !== "DELETE"}
-                onClick={async () => {
-                  setDeletingAccount(true);
-                  try {
-                    const res = await fetch("/api/account", {
-                      method: "DELETE",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ confirm: deleteConfirmText }),
-                    });
-                    const data = (await res.json()) as {
-                      deleted?: boolean;
-                      error?: string;
-                    };
-                    if (!res.ok || !data.deleted) {
-                      pushToast(
-                        data.error ?? "Unable to delete account right now.",
-                        "error"
-                      );
-                      return;
-                    }
-                    await supabase.auth.signOut().catch(() => null);
-                    pushToast("Account permanently deleted.", "info");
-                    router.replace("/");
-                    router.refresh();
-                  } finally {
-                    setDeletingAccount(false);
-                  }
-                }}
-                className="rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45"
-              >
-                {deletingAccount ? "Deleting..." : "Confirm Deletion"}
-              </button>
-            </div>
-          </div>
-        </div>
+        </AnimatePresence>
       )}
     </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="surface-card p-2">
+      <h2 className="font-editorial px-3 pb-1 pt-3 text-xl text-[var(--text-primary)]">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** One line of the list. It opens a window, or another page when it has an address. */
+function Row({
+  icon: Icon,
+  color,
+  title,
+  value,
+  href,
+  onOpen,
+}: {
+  icon: typeof User;
+  color: string;
+  title: string;
+  value: string;
+  href?: string;
+  onOpen?: () => void;
+}) {
+  const look =
+    "flex min-h-[4.25rem] w-full items-center gap-3.5 rounded-[22px] px-3 text-left transition hover:bg-[var(--bg-hover)] active:scale-[0.985] active:bg-[var(--bg-hover)]";
+  const inside = (
+    <>
+      <span
+        className="petal-badge flex h-11 w-11 shrink-0 items-center justify-center text-[var(--text-primary)]"
+        style={{ background: `color-mix(in srgb, var(${color}) 34%, transparent)` }}
+      >
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-bold text-[var(--text-primary)]">{title}</span>
+        <span className="block truncate text-sm text-[var(--text-secondary)]">{value}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+    </>
+  );
+  return href ? (
+    <Link href={href} className={look}>
+      {inside}
+    </Link>
+  ) : (
+    <button type="button" aria-haspopup="dialog" onClick={onOpen} className={look}>
+      {inside}
+    </button>
   );
 }
