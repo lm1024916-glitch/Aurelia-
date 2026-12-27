@@ -282,16 +282,16 @@ export default function TodayPage() {
           orbX={775}
         />
 
-        <div className="relative px-5 pb-56 pt-6 sm:px-8 sm:pb-20 sm:pt-8 md:min-h-[440px] md:pr-72 lg:pr-80">
+        <div className="relative px-5 pb-56 pt-6 sm:px-8 sm:pb-20 sm:pt-8 md:min-h-[440px] md:pr-72 md:max-[879px]:pb-56 md:max-[879px]:pr-8 lg:pr-80">
           <p className="text-[15px] font-bold text-[var(--text-primary)]">
             {formatEditorialDate(todayKey)}
           </p>
-          <h1 className="font-editorial mt-1.5 text-[clamp(1.75rem,9.2vw,2.625rem)] leading-[1.04] text-[var(--text-primary)] sm:text-6xl">
+          <h1 className="font-editorial mt-1.5 text-[clamp(1.75rem,9.2vw,2.625rem)] leading-[1.04] text-[var(--text-primary)] sm:text-6xl md:max-[879px]:text-[2.625rem]">
             {/* Two lines on phones from the start, so nothing jumps when the greeting is known */}
             {greeting}, <br className="sm:hidden" />
             <span className="swash">{firstName}</span>
           </h1>
-          <p className="tabular-time mt-6 min-h-[3.25em] max-w-md text-base sm:min-h-0 font-medium leading-relaxed text-[var(--text-primary)]">
+          <p className="tabular-time mt-6 min-h-[3.25em] max-w-md text-base font-medium sm:min-h-0 sm:max-md:max-w-[17.5rem] leading-relaxed text-[var(--text-primary)]">
             {todayTasks.length === 0
               ? "Your meadow is open. Plant one thing you want to do today."
               : completedCount === todayTasks.length
@@ -305,7 +305,7 @@ export default function TodayPage() {
                 }.`}
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] font-bold text-[var(--text-primary)]">
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] font-bold text-[var(--text-primary)] sm:max-md:max-w-[17.5rem]">
             {todayTasks.length > 0 && (
               <span className="tabular-time inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3">
                 <CheckCircle2 className="h-4 w-4 text-[var(--accent-secondary)]" />
@@ -337,7 +337,7 @@ export default function TodayPage() {
             </Link>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:max-md:max-w-[17.5rem]">
             <button
               type="button"
               onClick={() => openQuickAdd({ scheduled_date: todayKey })}
@@ -367,7 +367,7 @@ export default function TodayPage() {
         <DayFlower
           total={todayTasks.length}
           done={completedCount}
-          className="pointer-events-none absolute -bottom-3 right-6 h-56 w-auto sm:right-8 sm:h-72 md:right-6 md:h-[390px] lg:right-10"
+          className="pointer-events-none absolute -bottom-3 right-6 h-56 w-auto sm:right-8 sm:h-72 md:right-6 md:h-[390px] md:max-[879px]:h-56 lg:right-10"
         />
       </section>
 
