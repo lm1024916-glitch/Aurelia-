@@ -286,10 +286,12 @@ export default function TodayPage() {
           <p className="text-[15px] font-bold text-[var(--text-primary)]">
             {formatEditorialDate(todayKey)}
           </p>
-          <h1 className="font-editorial mt-1.5 text-[42px] leading-[1.04] text-[var(--text-primary)] sm:text-6xl">
-            {greeting}, <span className="swash">{firstName}</span>
+          <h1 className="font-editorial mt-1.5 text-[clamp(1.75rem,9.2vw,2.625rem)] leading-[1.04] text-[var(--text-primary)] sm:text-6xl">
+            {/* Two lines on phones from the start, so nothing jumps when the greeting is known */}
+            {greeting}, <br className="sm:hidden" />
+            <span className="swash">{firstName}</span>
           </h1>
-          <p className="tabular-time mt-6 max-w-md text-base font-medium leading-relaxed text-[var(--text-primary)]">
+          <p className="tabular-time mt-6 min-h-[3.25em] max-w-md text-base sm:min-h-0 font-medium leading-relaxed text-[var(--text-primary)]">
             {todayTasks.length === 0
               ? "Your meadow is open. Plant one thing you want to do today."
               : completedCount === todayTasks.length

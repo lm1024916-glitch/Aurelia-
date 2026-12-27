@@ -1,6 +1,6 @@
 import { bind, drop, FULL, makeGrain, picture, program, rgb, type GL, type Picture, type Scene } from "@/lib/gl/kit";
 import { makeFlowers, MOST_FLOWERS, type Bloom } from "@/lib/gl/flower";
-import { JOINTS, type Fish, type PondLife } from "@/components/pond/pondLife";
+import { JOINTS, PondLife, type Fish } from "@/components/pond/pondLife";
 import * as S from "@/components/pond/pondShaders";
 import type { ColorLabel } from "@/types/aurelia";
 
@@ -138,8 +138,10 @@ function fishMesh(fish: Fish[], out: number[]) {
 export interface PondScene extends Scene {
   setPads(pads: Pad[]): void;
   setTheme(name: string): void;
-  setLife(life: PondLife): void;
-  touch(x: number, y: number, size: number): void;
+  /** A mouse or finger moved over the water. */
+  follow(x: number, y: number, mouse: boolean): void;
+  leave(): void;
+  feed(x: number, y: number): void;
 }
 
 export function makePond(gl: GL): PondScene {
@@ -190,9 +192,11 @@ export function makePond(gl: GL): PondScene {
   let debt = 0;
   let blades = 0;
   let painted = false;
-  let pond: PondLife | null = null;
   let pads: (Pad & { now: number; pace: number })[] = [];
-  let touches: [number, number, number, number][] = [];
+  const touches: [number, number, number, number][] = [];
+  const pond = new PondLife((x, y, size) => {
+    if (touches.length < 40) touches.push([x, y, 9 + size * 13, 0.18 + size * 0.55]);
+  });
   let bits: { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; tint: Rgb }[] = [];
   const motes = Array.from({ length: 34 }, (_, i) => ({ a: (i * 0.618) % 1, b: (i * 0.367) % 1, c: i * 1.7 }));
 
@@ -281,10 +285,6 @@ export function makePond(gl: GL): PondScene {
   };
 
   return {
-    setLife(life) {
-      pond = life;
-      pond.resize(w, h);
-    },
     setTheme(name) {
       const next = LOOKS[name] ?? LOOKS["warm-linen"];
       if (next === theme && painted) return;
@@ -307,9 +307,9 @@ export function makePond(gl: GL): PondScene {
         return { ...p, now: same ? was.now : p.open ? 1 : 0, pace: same ? was.pace : 0 };
       });
     },
-    touch(x, y, size) {
-      if (touches.length < 40) touches.push([x, y, 9 + size * 13, 0.18 + size * 0.55]);
-    },
+    follow: (x, y, mouse) => pond.follow(x, y, mouse),
+    leave: () => pond.leave(),
+    feed: (x, y) => pond.feed(x, y),
     resize(nw, nh, ns) {
       const all = Math.round(nw * ns);
       const tall = Math.round(nh * ns);
@@ -327,14 +327,14 @@ export function makePond(gl: GL): PondScene {
       w = nw;
       h = nh;
       sharp = ns;
-      pond?.resize(w, h);
+      pond.resize(w, h);
       paintStill();
     },
     frame(dt) {
       if (!near || !bed || !shore || !fishPic) return;
       time += dt;
-      pond?.step(dt);
-      if (pond && dt > 0) {
+      pond.step(dt);
+      if (dt > 0) {
         // Backs and tails brush the surface now and then.
         for (const f of pond.fish) {
           if (Math.random() < dt * (0.8 + f.speed * 0.045)) {
@@ -359,7 +359,7 @@ export function makePond(gl: GL): PondScene {
       full();
 
       const mesh: number[] = [];
-      if (pond) fishMesh(pond.fish, mesh);
+      fishMesh(pond.fish, mesh);
       cover(fishPic);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -438,7 +438,7 @@ export function makePond(gl: GL): PondScene {
       flowers.draw(blooms, { w, h, time, night: theme.night, sun: theme.sun, waves: near.tex });
 
       const lots: number[] = [];
-      for (const p of pond?.food ?? []) lots.push(p.x, p.y, 7, 1, 0.66, 0.4, 0.18, Math.min(1, (14 - p.age) * 0.8));
+      for (const p of pond.food) lots.push(p.x, p.y, 7, 1, 0.66, 0.4, 0.18, Math.min(1, (14 - p.age) * 0.8));
       for (const [x, y] of lamps) lots.push(x, y - 6, 92, 2, 1, 0.56, 0.2, 1);
       motes.slice(0, w < 560 ? 18 : 34).forEach((m) => {
         const x = ((m.a + time * 0.004 * (1 + m.b)) % 1) * w + Math.sin(time * 0.5 + m.c) * 16;
@@ -473,7 +473,6 @@ export function makePond(gl: GL): PondScene {
       gl.bindVertexArray(null);
     },
     dispose() {
-      pond?.dispose();
       for (const p of [near, far, bed, shore, fishPic, dance]) drop(gl, p);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },

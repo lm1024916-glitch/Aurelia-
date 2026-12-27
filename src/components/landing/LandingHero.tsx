@@ -88,7 +88,7 @@ export function LandingHero({
                   }`}
                   style={{
                     background:
-                      "linear-gradient(180deg, var(--sky-1), var(--sky-3) 55%, var(--hill-3) 56%) border-box",
+                      "linear-gradient(180deg, var(--sky-1), var(--sky-3) 55%, var(--leaf) 56%) border-box",
                   }}
                 />
               </button>

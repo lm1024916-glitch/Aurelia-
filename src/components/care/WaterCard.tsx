@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { useScene, watchTheme } from "@/lib/gl/useScene";
+import { themeOf, useScene, watchTheme } from "@/lib/gl/useScene";
 import { useSavedDraft } from "@/lib/useSavedDraft";
 import type { GlassScene } from "@/components/care/glassScene";
 
@@ -76,24 +76,21 @@ export function WaterCard({
   const [pours, setPours] = useState(0);
   const full = Math.min(1, glasses / GOAL);
   const place = useRef<HTMLDivElement>(null);
-  const { state, scene, refresh } = useScene<GlassScene>(
-    place,
-    async () => (await import("@/components/care/glassScene")).makeGlass,
-    true
-  );
+  const { state, scene } = useScene<GlassScene>(place, "glass", {
+    alpha: true,
+    onOpen: (glass) => {
+      glass.setTheme(themeOf(place.current));
+      glass.setFull(full);
+    },
+  });
 
   useEffect(() => {
-    if (state !== "on") return;
     scene.current?.setFull(full);
-    refresh();
-  }, [full, refresh, scene, state]);
+  }, [full, scene]);
 
   useEffect(() => {
     if (state !== "on") return;
-    const stop = watchTheme((theme) => {
-      scene.current?.setTheme(theme);
-      refresh();
-    });
+    const stop = watchTheme(place.current, (theme) => scene.current?.setTheme(theme));
     // The water leans when a mouse or finger brushes past the glass.
     const box = place.current;
     const lean = (e: PointerEvent) => scene.current?.push(Math.max(-24, Math.min(24, e.movementX)));
@@ -102,7 +99,7 @@ export function WaterCard({
       stop();
       box?.removeEventListener("pointermove", lean);
     };
-  }, [refresh, scene, state]);
+  }, [scene, state]);
 
   return (
     <section className="surface-card flex flex-col p-5 sm:p-6" aria-labelledby="water-title">
