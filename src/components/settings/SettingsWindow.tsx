@@ -11,11 +11,13 @@ const STOPS =
 /** One setting in its own window: a sheet on a phone, a card on a computer. */
 export function SettingsWindow({
   title,
+  icon,
   locked = false,
   onClose,
   children,
 }: {
   title: string;
+  icon?: React.ReactNode;
   /** Something is running that must finish before the window can close. */
   locked?: boolean;
   onClose: () => void;
@@ -80,7 +82,8 @@ export function SettingsWindow({
         className="relative max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[32px] bg-[var(--bg-canvas)] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl outline-none sm:rounded-[32px]"
       >
         <div className="sticky top-0 z-10 -mx-5 mb-2 flex items-center justify-between gap-3 bg-[var(--bg-canvas)] px-5 pb-2 pt-4">
-          <h2 id={titleId} className="font-editorial text-2xl text-[var(--text-primary)]">
+          <h2 id={titleId} className="font-editorial flex items-center gap-2.5 text-2xl text-[var(--text-primary)]">
+            {icon}
             {title}
           </h2>
           <button

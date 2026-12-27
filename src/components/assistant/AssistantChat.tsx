@@ -8,44 +8,51 @@ import {
   Check,
   CheckCircle2,
   Inbox,
+  LifeBuoy,
   Mic,
   Pencil,
   RotateCcw,
   Send,
+  SlidersHorizontal,
   Square,
   UserRound,
   Volume2,
-  VolumeX,
 } from "lucide-react";
+import { AssistantOrb } from "@/components/assistant/AssistantOrb";
+import { useAssistant } from "@/components/assistant/useAssistant";
+import { useMainAssistant } from "@/components/assistant/useMainAssistant";
+import { VoicePanel } from "@/components/assistant/VoicePanel";
 import { useAurelia } from "@/components/providers/AureliaProvider";
-import { NEED_HELP, useAssistant } from "@/components/assistant/useAssistant";
-import { DO_CHOICES, saysBye, shortDay } from "@/lib/assistant/commands";
+import { shortDay } from "@/lib/assistant/basics";
+import type { Who } from "@/lib/assistant/chatter";
+import { DO_CHOICES, OPEN_MAIN } from "@/lib/assistant/settings";
 import { useVoice } from "@/lib/assistant/useVoice";
 import { formatTime, getTodayKey } from "@/lib/date";
 import { MAX_CHAT_MESSAGE, type SupportMessage } from "@/lib/support";
 import { COLOR_LABELS } from "@/lib/themes";
 import type { TaskRecord } from "@/types/aurelia";
 
-const ALOUD = "aurelia-assistant-aloud";
 const ROUND = "flex shrink-0 items-center justify-center rounded-full transition disabled:opacity-60";
 
 export function Bubble({
   message,
   name = "Assistant",
+  icon,
 }: {
   message: Pick<SupportMessage, "role" | "body">;
   name?: string;
+  icon?: React.ReactNode;
 }) {
   const own = message.role === "user";
   const who = own ? "You" : message.role === "team" ? "Our team" : name;
   const Icon = own ? UserRound : message.role === "team" ? Inbox : Bot;
   return (
-    <div className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
+    <div className={`chat-in flex flex-col ${own ? "items-end" : "items-start"}`}>
       <span className="mb-1 flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-secondary)]">
-        <Icon className="h-3.5 w-3.5" /> {who}
+        {(message.role === "assistant" && icon) || <Icon className="h-3.5 w-3.5" />} {who}
       </span>
       <p
-        className={`max-w-[88%] whitespace-pre-wrap break-words rounded-[22px] px-4 py-3 text-[15px] leading-relaxed sm:max-w-[75%] ${
+        className={`max-w-[88%] whitespace-pre-wrap break-words rounded-[22px] px-4 py-3 text-[15px] leading-relaxed sm:max-w-[80%] ${
           own
             ? "rounded-tr-md bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
             : "rounded-tl-md bg-[var(--bg-subtle)] text-[var(--text-primary)]"
@@ -112,19 +119,21 @@ function TaskRow({ task, onEdit }: { task: TaskRecord; onEdit: () => void }) {
 
 const VOICE_LABEL = {
   off: "",
-  listening: "Listening. Say what you need.",
+  listening: "I'm listening...",
   thinking: "One moment...",
-  speaking: "Speaking. Tap to talk.",
+  speaking: "Tap the circle to talk.",
 };
 
-/** The conversation, on the Support page and in the assistant's window. */
+/** The conversation with one of the two assistants. */
 export function AssistantChat({
-  firstChoices = [...DO_CHOICES, NEED_HELP],
+  who,
+  firstChoices = DO_CHOICES,
   logClass,
   onReported,
   onWriteToTeam,
   onLeave,
 }: {
+  who: Who;
   firstChoices?: string[];
   logClass: string;
   onReported?: () => void;
@@ -133,35 +142,42 @@ export function AssistantChat({
   onLeave?: () => void;
 }) {
   const inputId = useId();
+  const main = useMainAssistant();
   const { tasks, openQuickAdd } = useAurelia();
-  const { state, send, restart } = useAssistant({ onLeave });
-  const { entries, info, link, error, reports } = state;
+  const { state, name, welcome, send, restart } = useAssistant(who, { onLeave });
+  const { entries, link, error, reports } = state;
   const [draft, setDraft] = useState("");
-  const [aloud, setAloud] = useState(true);
+  const [panel, setPanel] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const busy = state.waiting > 0;
   const choices = state.choices ?? firstChoices;
 
-  const ask = async (text: string, spoken = false) => {
+  const ask = async (said: string | string[], spoken = false) => {
     if (!spoken) voice.stop();
     setDraft("");
-    const result = await send(text);
-    if (!spoken) return;
-    // "That's all" ends the talk, and so does a fault.
-    if (!result.ok || saysBye(text)) voice.stop();
-    else voice.answer(result.speech, aloud);
+    const wish = (Array.isArray(said) ? said[0] : said).trim().replace(/[.!]+$/, "").toLowerCase();
+    if (who === "support" && wish === OPEN_MAIN.toLowerCase()) {
+      voice.stop();
+      main.show();
+      return;
+    }
+    const result = await send(said);
+    if (result.panel) {
+      voice.stop();
+      setPanel(true);
+    } else if (spoken) {
+      // "That's all" ends the talk, and so does a fault.
+      if (!result.ok || result.bye) voice.stop();
+      else voice.answer(result.speech);
+    }
   };
-  const voice = useVoice((text) => void ask(text, true));
+  const voice = useVoice(who, (guesses) => void ask(guesses, true));
   const talking = voice.state !== "off";
 
   useEffect(() => {
-    setAloud(localStorage.getItem(ALOUD) !== "no");
-  }, []);
-  useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [entries, busy, talking, choices.length]);
+  }, [entries, busy, talking, panel, choices.length]);
 
   const told = useRef(reports);
   useEffect(() => {
@@ -173,6 +189,10 @@ export function AssistantChat({
     voice.setError("");
     void ask(text);
   };
+  const icon =
+    who === "main" ? <AssistantOrb size={16} /> : <LifeBuoy className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />;
+
+  if (panel) return <VoicePanel voice={voice} onBack={() => setPanel(false)} />;
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -182,14 +202,27 @@ export function AssistantChat({
         aria-live="polite"
         className={`space-y-4 overflow-y-auto overscroll-contain pr-1 ${logClass}`}
       >
-        {info && <Bubble name={info.name} message={{ role: "assistant", body: info.welcome }} />}
+        {who === "main" && entries.length === 0 && !talking && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => voice.start()}
+              aria-label="Tap and talk"
+              className="flex flex-col items-center gap-3 rounded-[32px] px-6 pb-1 pt-3 text-sm font-bold text-[var(--text-secondary)] transition active:scale-[0.97]"
+            >
+              <AssistantOrb size={84} />
+              Tap and talk
+            </button>
+          </div>
+        )}
+        {welcome && <Bubble name={name} icon={icon} message={{ role: "assistant", body: welcome }} />}
         {entries.map((entry) => {
           const shown = (entry.tasks ?? []).flatMap((id) => tasks.find((t) => t.id === id) ?? []);
           return (
             <div key={entry.id} className="space-y-2">
-              <Bubble message={entry} name={info?.name} />
+              <Bubble message={entry} name={name} icon={icon} />
               {shown.length > 0 && (
-                <ul className="space-y-1.5 sm:max-w-[85%]">
+                <ul className="chat-in space-y-1.5 sm:max-w-[88%]">
                   {shown.map((task) => (
                     <TaskRow
                       key={task.id}
@@ -216,13 +249,13 @@ export function AssistantChat({
           </Link>
         )}
         {!busy && choices.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="chat-in flex flex-wrap gap-2">
             {choices.map((text) => (
               <button
                 key={text}
                 type="button"
                 onClick={() => pick(text)}
-                className="min-h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+                className="min-h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] active:scale-[0.97]"
               >
                 {text}
               </button>
@@ -230,7 +263,12 @@ export function AssistantChat({
           </div>
         )}
         {busy && (
-          <p className="px-2 text-sm font-semibold text-[var(--text-secondary)]">One moment...</p>
+          <p className="typing" role="status">
+            <span className="sr-only">One moment...</span>
+            <i />
+            <i />
+            <i />
+          </p>
         )}
       </div>
 
@@ -255,17 +293,23 @@ export function AssistantChat({
       )}
 
       {talking ? (
-        <div className="mt-4 flex items-center gap-3 rounded-[28px] bg-[var(--bg-subtle)] p-3">
+        <div className="mt-4 flex items-center gap-4 rounded-[28px] bg-[var(--bg-subtle)] p-3">
           <button
             type="button"
             onClick={voice.state === "speaking" ? voice.interrupt : voice.finish}
             aria-label={voice.state === "speaking" ? "Stop reading and listen" : "I finished talking"}
-            className={`assistant-mic ${ROUND} relative h-14 w-14 bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]`}
+            className={`${ROUND} h-16 w-16 active:scale-95 ${who === "main" ? "" : "assistant-mic relative bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"}`}
             data-state={voice.state}
           >
-            {voice.state === "speaking" ? <Volume2 className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+            {who === "main" ? (
+              <AssistantOrb size={56} state={voice.state} />
+            ) : voice.state === "speaking" ? (
+              <Volume2 className="h-6 w-6" />
+            ) : (
+              <Mic className="h-6 w-6" />
+            )}
           </button>
-          <p className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
+          <p className="line-clamp-4 min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
             {voice.heard || VOICE_LABEL[voice.state]}
           </p>
           <button
@@ -286,11 +330,10 @@ export function AssistantChat({
           className="mt-4 flex items-end gap-2"
         >
           <label className="sr-only" htmlFor={inputId}>
-            Message to the assistant
+            {who === "main" ? "Message to your assistant" : "Message to the support assistant"}
           </label>
           <textarea
             id={inputId}
-            ref={inputRef}
             data-start
             rows={1}
             maxLength={MAX_CHAT_MESSAGE}
@@ -302,7 +345,7 @@ export function AssistantChat({
                 void ask(draft);
               }
             }}
-            placeholder="Tell me what to do"
+            placeholder={who === "main" ? "Tell me what to do" : "Ask about the app"}
             className="max-h-40 min-h-12 w-full min-w-0 flex-1 resize-none rounded-[24px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 text-base text-[var(--text-primary)] [field-sizing:content] focus:border-[var(--accent-primary)] focus:outline-none"
           />
           <button
@@ -328,15 +371,14 @@ export function AssistantChat({
       <div className="mt-2 flex flex-wrap items-center gap-x-4">
         <button
           type="button"
-          aria-pressed={aloud}
           onClick={() => {
-            localStorage.setItem(ALOUD, aloud ? "no" : "yes");
-            setAloud(!aloud);
+            voice.stop();
+            setPanel(true);
           }}
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]"
         >
-          {aloud ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          {aloud ? "Voice answers on" : "Voice answers off"}
+          <SlidersHorizontal className="h-4 w-4" />
+          Voice{voice.settings.aloud ? (voice.current ? `: ${voice.current.name}` : "") : ": off"}
         </button>
         {entries.length > 0 && (
           <button
@@ -353,9 +395,13 @@ export function AssistantChat({
         )}
       </div>
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        This is a program, not a person, and it can make mistakes. Our team can read questions
-        about the app, so don&apos;t share passwords or card numbers. When you talk, your browser
-        turns your voice into text. Some browsers send the sound to their maker for that.
+        This is a program, not a person, and it can make mistakes.{" "}
+        {who === "main"
+          ? "Our team can read questions about the app, but not what you say about your tasks."
+          : "Our team can read this chat, so don't share passwords or card numbers."}{" "}
+        <Link href="/privacy#assistants" onClick={onLeave} className="underline">
+          How your voice is used
+        </Link>
       </p>
     </div>
   );

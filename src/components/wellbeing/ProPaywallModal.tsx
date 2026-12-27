@@ -14,6 +14,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { setMainAssistant } from "@/components/assistant/useMainAssistant";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
 import { WELLBEING_PRO_FEATURES } from "@/lib/wellbeing/plans";
@@ -47,6 +48,23 @@ export function ProPaywallModal({
     setIsNativeApp(getNativeBridge() !== null);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  const forAssistant = highlightedFeature === "assistant";
+  /** Pro is on, so what they wanted opens. */
+  const openWhatTheyWanted = () => {
+    onClose();
+    if (forAssistant) setMainAssistant(true);
+    else router.push("/wellbeing");
+  };
+
   const handleStripeCheckout = async () => {
     setCheckingOut(true);
     setRestoreMessage(null);
@@ -68,8 +86,7 @@ export function ProPaywallModal({
         await refreshProfile();
         pushToast("Your account already has Aurelia Pro active!");
         setCheckingOut(false);
-        onClose();
-        router.push("/wellbeing");
+        openWhatTheyWanted();
         return;
       }
 
@@ -112,9 +129,10 @@ export function ProPaywallModal({
 
       const refreshed = await refreshProfile();
       if (data.isPro || refreshed?.plan === "pro") {
-        pushToast("Aurelia Pro unlocked! Opening your Wellbeing Space.");
-        onClose();
-        router.push("/wellbeing");
+        pushToast(
+          `Aurelia Pro unlocked! Opening your ${forAssistant ? "assistant" : "Wellbeing Space"}.`
+        );
+        openWhatTheyWanted();
       } else {
         setRestoreMessage(
           "No active Pro subscription found for this account yet."
@@ -152,6 +170,9 @@ export function ProPaywallModal({
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 360, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${settings.app_title} Pro`}
             className="surface-card max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-[var(--accent-primary)]/35 p-6 shadow-2xl sm:rounded-[28px] sm:p-7"
           >
             <div className="flex items-start justify-between gap-4">
@@ -160,12 +181,21 @@ export function ProPaywallModal({
                   <Crown className="h-3.5 w-3.5" /> {settings.app_title} Pro
                 </span>
                 <h2 className="font-editorial text-3xl text-[var(--text-primary)]">
-                  Digital Wellbeing &amp;{" "}
-                  <span className="italic">Deep Protection</span>
+                  {forAssistant ? (
+                    <>
+                      Meet your <span className="italic">assistant</span>
+                    </>
+                  ) : (
+                    <>
+                      Digital Wellbeing &amp;{" "}
+                      <span className="italic">Deep Protection</span>
+                    </>
+                  )}
                 </h2>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  Unlock every distraction shield while keeping your core
-                  calendar, tasks, goals, and reminders 100% free forever.
+                  {forAssistant
+                    ? "It does the work for you: say it or write it. The calendar, tasks, goals, reminders and the support assistant stay free."
+                    : "Unlock every distraction shield while keeping your core calendar, tasks, goals, and reminders 100% free forever."}
                 </p>
               </div>
 
@@ -173,9 +203,9 @@ export function ProPaywallModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close upgrade modal"
-                className="rounded-xl p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]"
+                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 

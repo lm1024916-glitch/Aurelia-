@@ -80,8 +80,8 @@ export default async function PrivacyPolicyPage() {
             to improve it.
           </li>
           <li>
-            <strong>Support.</strong> Messages you send to our team or to the support
-            assistant, and reports made from them.
+            <strong>Support.</strong> Messages you send to our team, questions about the app
+            that you ask an assistant, and reports made from them.
           </li>
           <li>
             <strong>Payments.</strong> If you buy Pro, Stripe takes the payment. We
@@ -171,25 +171,31 @@ export default async function PrivacyPolicyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="6. The assistant">
+      <LegalSection id="assistants" title="6. The assistants">
         <p>
-          The assistant is an automatic program, not a person, and it can be wrong. It
-          runs inside {app}, and your chat is not sent to an outside AI company. It makes
-          no decisions about your account, and you can always write to a person instead.
+          {app} has two assistants. The support assistant explains the app and is free.
+          The main assistant is part of Pro and can plan your day and change your tasks,
+          habits, goals and check-in when you tell it to. Both are automatic programs,
+          not people, and they can be wrong. They run inside {app}, and your chat is not
+          sent to an outside AI company. They make no decisions about your account, and
+          you can always write to a person instead.
         </p>
         <p>
-          When you tell it to add, change or show your tasks, it reads that message on
-          your own device. The message is not saved, only the change to your tasks. Any
-          other message is saved as a support chat. Our team can read those chats to help
-          you and to teach the assistant better answers. When it can&apos;t solve a
-          problem, it sends our team a report.
+          Your messages are read on your own device first. What you tell the main
+          assistant about your day is not saved, only the change to your tasks. Questions
+          about the app, to either assistant, are saved as a support chat. Our team can
+          read those chats to help you and to teach the assistants better answers. When
+          they can&apos;t solve a problem, they send our team a report.
         </p>
         <p>
-          You can also talk to it. Your browser asks before it uses the microphone, and
-          the browser itself turns your voice into text. Some browsers do that on your
-          device. Others send the sound to their maker, such as Google, Microsoft or
-          Apple, under that company&apos;s privacy rules. We never receive or store the
-          sound. You can type instead at any time.
+          You can also talk to them. Your browser asks before it uses the microphone. The
+          browser itself turns your voice into text and reads the answers aloud. Some
+          browsers and voices do that on your device. Others send the sound, or the
+          answer that is read aloud, to their maker, such as Google, Microsoft or Apple,
+          under that company&apos;s privacy rules. An answer can name your tasks. In the
+          voice settings, voices that work this way say &quot;needs internet&quot;, and
+          you can choose another voice or turn reading aloud off. We never receive or
+          store the sound. You can type instead at any time.
         </p>
       </LegalSection>
 

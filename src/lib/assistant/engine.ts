@@ -40,6 +40,8 @@ export interface AssistantTurn {
   link: { label: string; href: string } | null;
   state: AssistantState;
   report: AssistantReport | null;
+  /** It didn't recognise the message. With "maybe" it asks whether one of its topics is meant. */
+  unsure?: "maybe" | "no";
 }
 
 const YES = "Yes, thanks";
@@ -109,6 +111,7 @@ const PERSON =
 const THANKS = /^(ok(ay)?[ ,.!]*)?(thanks?( you)?|thank u|thx|ty|great|perfect|awesome|cool|nice)( so much| a lot| very much)?[ .!]*$/i;
 const HELLO = /^(hi+|hey+|hello+|hola|namaste|good (morning|afternoon|evening)|yo)( there| aurelia)?[ .!?]*$/i;
 const BYE = /^(bye+|goodbye|see you|no thanks?( you)?|nothing( else)?|that'?s all|that is all|no,? that'?s (all|it))[ .!]*$/i;
+const ASKS = /\?\s*$|^(?:and |but |so )?(?:how|why|what|where|when|who|which|can|could|is|are|does|do|will|should)\b/i;
 const YES_RE = /^(yes|yeah|yep|yup|ya|sure|it (did|worked|works)|works( now)?|worked|solved|fixed|done|ok(ay)?|yes,? .{0,40})[ .!]*$/i;
 const NO_RE = /^(no|nope|nah|not (really|yet)|still (not|no|doesn'?t|the same).*|it (didn'?t|doesn'?t|did not|does not)( work| help)?|didn'?t (work|help)|same( problem)?|no,? .{0,60})[ .!]*$/i;
 const IDEA = /\b(idea|suggest\w*|feature request|it would be (nice|great|good|cool)|you should add|please add|wish (it|you|the app|there))\b/i;
@@ -144,6 +147,15 @@ function words(text: string): string[] {
       const c = canonical(w);
       return SAME_STEMS.get(c) ?? c;
     });
+}
+
+/** The message answers what it just asked, or is one of its buttons. */
+export function continues(message: string, state: AssistantState, matcher: Matcher): boolean {
+  const text = message.replace(/’/g, "'").trim();
+  if (state.step === "describe" || state.step === "device") return true;
+  if ([YES, NO, NONE, SEND, ...START_CHOICES].some((button) => same(text, button))) return true;
+  if (state.step === "check") return [YES_RE, NO_RE, THANKS].some((short) => short.test(text));
+  return state.step === "choose" && matcher.topics.some((t) => state.options?.includes(t.id) && same(text, t.title));
 }
 
 /** Letters to change to turn one word into another, up to a limit. */
@@ -536,9 +548,19 @@ export function respond(input: {
     state.details = [message];
     return send("Thank you for the idea!");
   }
-  if (sure && !(state.step === "check" && sure.id === state.topic)) return answer(sure);
+  const asksOn = ASKS.test(message) && !PROBLEM.test(message);
+  if (sure && (asksOn || !(state.step === "check" && sure.id === state.topic))) return answer(sure);
 
-  if (reported) {
+  // Another question, rather than more words about what was just explained.
+  const another =
+    !PROBLEM.test(message) &&
+    (ASKS.test(message) || matcher.topics.find((t) => t.id === state.topic)?.kind === "howto");
+  if (another && (reported || state.step === "check")) {
+    state.step = "start";
+    state.misses = 0;
+    state.details = [];
+  }
+  if (reported && !another) {
     return say("I've added that to your report, and the team will see it. Is there anything else?", { step: "done" });
   }
   if (state.step === "check") {
@@ -551,7 +573,10 @@ export function respond(input: {
   state.details = add(state.details, message, 6);
   const maybe = matches.filter((m) => m.score >= MAYBE).slice(0, 3);
   if (maybe.length && !(state.misses ?? 0)) {
-    return say("I want to get this right. Is it one of these?", { step: "choose", options: maybe.map((m) => m.topic.id), misses: 1 }, [...maybe.map((m) => m.topic.title), NONE]);
+    return {
+      ...say("I want to get this right. Is it one of these?", { step: "choose", options: maybe.map((m) => m.topic.id), misses: 1 }, [...maybe.map((m) => m.topic.title), NONE]),
+      unsure: "maybe",
+    };
   }
   // A problem that it can't place still gets the usual first steps.
   const general = matcher.topics.find((t) => t.id === "page-broken");
@@ -560,11 +585,14 @@ export function respond(input: {
     return answer(general);
   }
   if ((state.misses ?? 0) >= 1) {
-    return collect("Thank you. I don't know the answer to this one, so I'll ask the team.");
+    return { ...collect("Thank you. I don't know the answer to this one, so I'll ask the team."), unsure: "no" };
   }
-  return say(
-    "I'm not sure I understood. Can you say it in other words? Tell me what you want to do, or what went wrong. I understand English best.",
-    { step: "start", misses: 1 },
-    [SEND]
-  );
+  return {
+    ...say(
+      "I want to get this right. Is it about one of these? You can also say it in a few other words, or I can send it to our team.",
+      { step: "start", misses: 1 },
+      [START_CHOICES[2], START_CHOICES[0], START_CHOICES[1], SEND]
+    ),
+    unsure: "no",
+  };
 }

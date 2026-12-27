@@ -143,6 +143,7 @@ export async function POST(request: Request) {
     link: turn.link,
     /** It asked for details, so the next message is meant for the team. */
     asking: turn.state.step === "describe" || turn.state.step === "device",
+    state: turn.state,
   };
   if (chat.error) {
     console.error("Support chat could not be updated:", chat.error.message);

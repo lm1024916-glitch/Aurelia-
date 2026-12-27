@@ -1,6 +1,6 @@
 import { Matcher } from "@/lib/assistant/engine";
 import { mergeTopics } from "@/lib/assistant/merge";
-import { currentWelcome, DEFAULT_ASSISTANT } from "@/lib/assistant/settings";
+import { currentSettings, DEFAULT_ASSISTANT } from "@/lib/assistant/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const MAX_CHATS_PER_USER_PER_DAY = 150;
@@ -21,7 +21,11 @@ export async function loadAssistant(admin = createAdminClient()) {
     return null;
   }
   return {
-    settings: currentWelcome(settings.data ?? DEFAULT_ASSISTANT),
+    settings: currentSettings(settings.data ?? DEFAULT_ASSISTANT),
     createMatcher: () => new Matcher(mergeTopics(taught.data)),
+    /** The admin's own answers, so that people's devices can answer at once. */
+    taught: taught.data
+      .filter((t) => t.topic_id || t.enabled)
+      .map((t) => (t.enabled ? t : { ...t, question: "", examples: "", answer: "" })),
   };
 }

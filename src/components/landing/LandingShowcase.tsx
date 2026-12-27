@@ -860,6 +860,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               <ul className="mt-6 space-y-3 text-[15px] text-[var(--text-secondary)]">
                 {[
                   "Everything in Essential",
+                  "Your own assistant: say it or write it, and it does it",
                   "Digital Wellbeing: block Reels, Shorts and other feeds",
                   "Strict Mode focus timer, app limits and usage insights",
                   "Midnight Obsidian & Botanical Mist themes",
