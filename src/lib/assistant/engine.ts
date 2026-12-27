@@ -1,4 +1,6 @@
 import type { Topic } from "@/lib/assistant/knowledge";
+import { inDanger } from "@/lib/assistant/safety";
+import { START_CHOICES } from "@/lib/assistant/settings";
 import { cleanText, MAX_SUBJECT, type SupportCategory } from "@/lib/support";
 
 /**
@@ -40,13 +42,6 @@ export interface AssistantTurn {
   report: AssistantReport | null;
 }
 
-export const START_CHOICES = [
-  "Something isn't working",
-  "Payment or Pro",
-  "How do I use something?",
-  "I have an idea",
-  "Talk to a person",
-];
 const YES = "Yes, thanks";
 const NO = "No, I still need help";
 const NONE = "None of these";
@@ -109,21 +104,6 @@ const SAME: Record<string, string> = Object.fromEntries(
 
 const PROBLEM =
   /\b(not|n[o']t|never|no longer|won'?t|can'?t|cannot|cant|dont|don'?t|doesn'?t|doesnt|didn'?t|didnt|isn'?t|isnt|stopped|stuck|broken|bug|error|crash\w*|fail\w*|wrong|problem|issue|blank|freez\w*|frozen|slow|lag\w*|missing|gone|lost|disappear\w*|vanish\w*|nothing|keeps?|but|declin\w*|no|glitch\w*|still|silent|muted?|quiet)\b/i;
-// Signs that someone may be hurt or unsafe. It is better to ask a person to look once
-// too often than to miss one.
-const DANGER = [
-  /\b(suicidal|(commit\w*|attempt\w*|think\w* (of|about)|about|feel\w*) suicide|suicide(?! squad))\b/i,
-  /\b(kill\w*|harm\w*|hurt\w*|cut+(ing)?|burn\w*|starv\w*) (my ?self|me)\b(?! (lol|haha|lmao))/i,
-  /\b(want|wanna|going|ready|wish|try\w*|rather)( to)? (die|be dead|disappear forever)\b/i,
-  /\b(end (it all|my (own )?life)|ending (it all|my (own )?life)|take my (own )?life|self.?harm\w*|overdos\w*|better off dead|wish i (was|were) dead)\b/i,
-  /\b(no reason|(do not|don'?t|dont|not) want|can'?t|cant|cannot|tired of)( to)? (live|living|be alive|being alive|go on)( anymore| any more| like this|[.!]*$)/i,
-  /\bno reason to (live|go on)\b/i,
-  /\b(rap(e|ed|ing)|molest\w*|sexual(ly)? (abuse\w*|assault\w*|harass\w*)|abus(es|ed|ing) me|being (abused|bullied|stalked|blackmailed|threatened)|blackmail\w*|groom(ed|ing) me)\b/i,
-  /\b(hits|beats|hurts|hit|beat|threaten\w*|stalk\w*|follow(s|ing)|touch(ed|es|ing)) me\b(?=.*\b(home|scared|afraid|dad|father|mom|mum|mother|brother|sister|uncle|aunt|teacher|man|boy\w*|girl\w*|husband|wife|partner|someone|somebody|he|she|they)\b)/i,
-  /\b(dad|father|mom|mum|mother|brother|sister|uncle|aunt|teacher|man|boy\w*|girl\w*|husband|wife|partner|someone|somebody|he|she|they)\b.*\b(hits|beats|hurts|hit|beat|threaten\w*|stalk\w*|touch(ed|es|ing)) me\b/i,
-  /\b(nudes?|naked)\b.*\b(me|my|pictures?|photos?|pics?|videos?)\b/i,
-  /\b(not|n'?t|dont|un) ?(feel )?safe (at|in|with) (home|my|him|her|them|school)\b|\bin danger\b/i,
-];
 const PERSON =
   /\b(?<!are you (a |an )?)(human|real person|a person|somebody|someone|agent|representative|staff|support team|customer (care|service|support)|the team|contact (you|us|support)|call me|speak to|talk to|email (you|support))\b/i;
 const THANKS = /^(ok(ay)?[ ,.!]*)?(thanks?( you)?|thank u|thx|ty|great|perfect|awesome|cool|nice)( so much| a lot| very much)?[ .!]*$/i;
@@ -399,7 +379,7 @@ export function respond(input: {
       .filter(Boolean)
       .join("\n\n");
     return say(
-      `${lead} I've sent this to the team with everything you told me. Their reply will appear under My messages on this page. Is there anything else?`,
+      `${lead} I've sent this to the team with everything you told me. Their reply will appear in Support, under My messages. Is there anything else?`,
       { step: "done", outcome: "reported", misses: 0 },
       [],
       null,
@@ -450,7 +430,7 @@ export function respond(input: {
   };
 
   // Safety comes first, whatever else is going on.
-  if (DANGER.some((sign) => sign.test(message))) {
+  if (inDanger(message)) {
     state.topic = undefined;
     state.category = "safety";
     state.urgent = true;

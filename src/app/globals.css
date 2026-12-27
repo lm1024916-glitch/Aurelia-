@@ -658,6 +658,26 @@ main .surface-card:not(:where(.fixed *)) {
   transition: transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1), fill 300ms ease, fill-opacity 300ms ease;
 }
 
+/* The microphone while the assistant listens or speaks. */
+.assistant-mic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 3px solid var(--accent-primary);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.assistant-mic[data-state="listening"]::after {
+  animation: mic-ring 1.5s ease-out infinite;
+}
+
+.assistant-mic[data-state="speaking"]::after {
+  animation: mic-ring 0.9s ease-out infinite;
+}
+
+@keyframes mic-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.5); opacity: 0; } }
 @keyframes sway { from { transform: rotate(-2.4deg); } to { transform: rotate(2.8deg); } }
 @keyframes halo-breathe { from { opacity: 0.45; } to { opacity: 1; } }
 @keyframes lantern-float { from { transform: translate(-5px, 12px); } to { transform: translate(6px, -14px); } }

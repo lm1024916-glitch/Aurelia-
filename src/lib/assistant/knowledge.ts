@@ -47,7 +47,7 @@ export const TOPICS: Topic[] = [
       "write down my exam revision for tuesday",
       "how to add",
     ],
-    answer: "Press the plus button (Schedule Task on a computer). Type it in your own words, like \"Water the roses tomorrow at 9am for 30m\", or fill in the title, date and times, then save.",
+    answer: "Just tell me here, by writing or talking, like \"Water the roses tomorrow at 9 am\". I fill in the details for you. To do it by hand, press the plus button (Schedule Task on a computer), fill in the title, date and times, then save.",
     link: { label: "Open Today", href: "/today" },
   },
   {
@@ -73,7 +73,7 @@ export const TOPICS: Topic[] = [
       "I put the wrong time on a task",
       "tick a task as finished",
     ],
-    answer: "Find the task in Today or All Tasks Hub. Press the pencil to change its title, date or time, or the bin to delete it.",
+    answer: "Tell me here, like \"Move the dentist to Friday at 5\", \"I finished my homework\" or \"Delete the yoga class\". To do it by hand, find the task in Today or All Tasks Hub. Press the pencil to change its title, date or time, or the bin to delete it.",
     link: { label: "Open All Tasks Hub", href: "/tasks" },
   },
   {
@@ -193,7 +193,7 @@ export const TOPICS: Topic[] = [
       "reminder for my exam",
       "remind me 10 minutes earlier",
     ],
-    answer: "Add or edit a task and give it a start time. Then choose the reminder and its melody in the same window. Allow notifications for {app} when your phone or browser asks.",
+    answer: "Tell me here, like \"Remind me 10 minutes before the dentist\". Or add or edit a task by hand, give it a start time, and choose the reminder and its melody in the same window. Allow notifications for {app} when your phone or browser asks.",
     link: { label: "Open Settings", href: "/settings?open=alerts" },
   },
   {
@@ -906,7 +906,28 @@ export const TOPICS: Topic[] = [
       "can people read this chat",
     ],
     answer:
-      "I'm the automatic assistant for {app}. I'm a program, not a person. I answer questions about the app, and I send the team anything I can't solve. The team can read these chats.",
+      "I'm the automatic assistant for {app}. I'm a program, not a person. I can add, change and show your tasks, answer questions about the app, and send the team anything I can't solve. The team can read these support chats, but not what you tell me about your tasks.",
+  },
+  {
+    id: "voice",
+    title: "Talk to the assistant",
+    category: "question",
+    kind: "howto",
+    examples: [
+      "how do I talk to you",
+      "can I use my voice",
+      "voice mode",
+      "how do I use the microphone",
+      "the microphone doesn't work",
+      "you can't hear me",
+      "voice is not working",
+      "allow the microphone",
+      "speak instead of typing",
+      "stop reading the answers aloud",
+      "turn off your voice",
+    ],
+    answer:
+      "Press the microphone next to the message box, allow it when your browser asks, and say what you need. I read the answer aloud and listen again. Press Stop when you are done. If it stays silent, check that the microphone is allowed for this site in your browser. Voice works in Chrome, Edge and Safari. In the phone app or another browser, use the microphone on your keyboard. The Voice answers button under the message box switches reading aloud on or off.",
   },
   {
     id: "about",
@@ -927,7 +948,7 @@ export const TOPICS: Topic[] = [
       "tutorial",
       "I just joined, what now",
     ],
-    answer: "{app} helps you plan your days calmly. Start with Today: press plus and add one task. Then try Calendar for your week, Goals & Forest for habits, and Digital Wellbeing to keep short videos away.",
+    answer: "{app} helps you plan your days calmly. Start by telling me one task, like \"Dentist on Friday at 4\", or press plus on Today. Then try Calendar for your week, Goals & Forest for habits, and Digital Wellbeing to keep short videos away.",
     link: { label: "Open Today", href: "/today" },
   },
 ];

@@ -171,13 +171,25 @@ export default async function PrivacyPolicyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="6. The support assistant">
+      <LegalSection title="6. The assistant">
         <p>
           The assistant is an automatic program, not a person, and it can be wrong. It
-          runs inside {app}, and your chat is not sent to an outside AI company. When it
-          can&apos;t solve a problem, it sends our team a report. Our team can read these
-          chats to help you and to teach the assistant better answers. It makes no
-          decisions about your account, and you can always write to a person instead.
+          runs inside {app}, and your chat is not sent to an outside AI company. It makes
+          no decisions about your account, and you can always write to a person instead.
+        </p>
+        <p>
+          When you tell it to add, change or show your tasks, it reads that message on
+          your own device. The message is not saved, only the change to your tasks. Any
+          other message is saved as a support chat. Our team can read those chats to help
+          you and to teach the assistant better answers. When it can&apos;t solve a
+          problem, it sends our team a report.
+        </p>
+        <p>
+          You can also talk to it. Your browser asks before it uses the microphone, and
+          the browser itself turns your voice into text. Some browsers do that on your
+          device. Others send the sound to their maker, such as Google, Microsoft or
+          Apple, under that company&apos;s privacy rules. We never receive or store the
+          sound. You can type instead at any time.
         </p>
       </LegalSection>
 

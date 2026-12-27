@@ -9,7 +9,6 @@ import {
   MAX_SUBJECT,
   resolveCategory,
 } from "@/lib/support";
-import { START_CHOICES } from "@/lib/assistant/engine";
 import { loadAssistant } from "@/lib/assistant/server";
 import { emailReportToOwner } from "@/lib/supportInbox";
 
@@ -23,13 +22,19 @@ async function requireMember() {
   return { userId: ctx.userId, profile: ctx.profile, settings: ctx.settings, isSuperAdmin: ctx.isSuperAdmin };
 }
 
-export async function GET() {
-  const member = await requireMember();
+export async function GET(request: Request) {
+  // The assistant's window needs only its name and greeting.
+  const brief = new URL(request.url).searchParams.has("brief");
+  const [member, assistant] = await Promise.all([requireMember(), loadAssistant()]);
   if (!member) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const about = assistant?.settings.enabled
+    ? { name: assistant.settings.name, welcome: assistant.settings.welcome }
+    : null;
+  if (brief) return NextResponse.json({ assistant: about });
+
   const supabase = await createClient();
-  const [{ data, error }, assistant] = await Promise.all([
-    supabase
+  const { data, error } = await supabase
     .from("support_threads")
     .select(
       "id, source, category, subject, summary, urgent, status, created_at, updated_at, messages:support_messages(id, role, body, created_at)"
@@ -37,23 +42,12 @@ export async function GET() {
     .eq("user_id", member.userId)
     .order("updated_at", { ascending: false })
     .order("id", { referencedTable: "support_messages", ascending: true })
-    .limit(30),
-    loadAssistant(),
-  ]);
+    .limit(30);
   if (error) {
     console.error("Support messages could not be loaded:", error.message);
     return NextResponse.json({ error: "Could not load your messages." }, { status: 500 });
   }
-  return NextResponse.json({
-    assistant: assistant?.settings.enabled
-      ? {
-          name: assistant.settings.name,
-          welcome: assistant.settings.welcome,
-          choices: START_CHOICES,
-        }
-      : null,
-    threads: data ?? [],
-  });
+  return NextResponse.json({ assistant: about, threads: data ?? [] });
 }
 
 /** A new message to the team, or a follow-up when threadId is given. */

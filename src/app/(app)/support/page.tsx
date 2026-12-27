@@ -1,26 +1,22 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Bot, CheckCircle2, ChevronDown, Inbox, Send, UserRound } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, ChevronDown, Send } from "lucide-react";
+import { AssistantChat, Bubble } from "@/components/assistant/AssistantChat";
+import { useAssistant, type AssistantInfo } from "@/components/assistant/useAssistant";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { SceneHeader } from "@/components/scenery/SceneHeader";
+import { START_CHOICES } from "@/lib/assistant/settings";
 import {
   categoryLabel,
-  MAX_CHAT_MESSAGE,
   MAX_FORM_MESSAGE,
   MAX_SUBJECT,
   SUPPORT_CATEGORIES,
-  type SupportMessage,
   type SupportThread,
 } from "@/lib/support";
 
 type Tab = "assistant" | "team" | "mine";
-interface Assistant {
-  name: string;
-  welcome: string;
-  choices: string[];
-}
+const FIRST_CHOICES = ["What can you do?", ...START_CHOICES];
 
 const FIELD =
   "w-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none";
@@ -30,7 +26,7 @@ const PRIMARY =
 export default function SupportPage() {
   const { settings } = useAurelia();
   const [tab, setTab] = useState<Tab>("assistant");
-  const [assistant, setAssistant] = useState<Assistant | null | "loading">("loading");
+  const { state, setInfo } = useAssistant();
   const [threads, setThreads] = useState<SupportThread[] | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -40,20 +36,19 @@ export default function SupportPage() {
       const res = await fetch("/api/support", { cache: "no-store" });
       if (!res.ok) throw new Error();
       const data = (await res.json()) as {
-        assistant: Assistant | null;
+        assistant: AssistantInfo | null;
         threads: SupportThread[];
       };
-      setAssistant(data.assistant);
+      setInfo(data.assistant);
       if (!data.assistant) {
         setTab((current) => (current === "assistant" ? "team" : current));
       }
       setThreads(data.threads);
     } catch {
       setLoadError(true);
-      setAssistant(null);
       setTab((current) => (current === "assistant" ? "team" : current));
     }
-  }, []);
+  }, [setInfo]);
 
   useEffect(() => {
     void load();
@@ -62,7 +57,7 @@ export default function SupportPage() {
   const mine = threads?.filter((t) => t.status !== "chat") ?? [];
   const answered = mine.filter((t) => t.status === "answered").length;
   const tabs: { id: Tab; label: string }[] = [
-    ...(assistant
+    ...(state.info !== null
       ? [{ id: "assistant" as const, label: "Ask the assistant" }]
       : []),
     { id: "team", label: "Write to us" },
@@ -101,11 +96,14 @@ export default function SupportPage() {
       </div>
 
       {tab === "assistant" && (
-        <AssistantChat
-          assistant={assistant === "loading" ? null : assistant}
-          onReported={load}
-          onWriteToTeam={() => setTab("team")}
-        />
+        <section className="surface-card p-4 sm:p-6" aria-label="Support assistant">
+          <AssistantChat
+            firstChoices={FIRST_CHOICES}
+            logClass="min-h-72 max-h-[56dvh]"
+            onReported={load}
+            onWriteToTeam={() => setTab("team")}
+          />
+        </section>
       )}
       {tab === "team" && (
         <ContactForm
@@ -122,210 +120,6 @@ export default function SupportPage() {
         />
       )}
     </div>
-  );
-}
-
-function Bubble({
-  message,
-  name = "Assistant",
-}: {
-  message: Pick<SupportMessage, "role" | "body">;
-  name?: string;
-}) {
-  const own = message.role === "user";
-  const who = own ? "You" : message.role === "team" ? "Our team" : name;
-  const Icon = own ? UserRound : message.role === "team" ? Inbox : Bot;
-  return (
-    <div className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
-      <span className="mb-1 flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-secondary)]">
-        <Icon className="h-3.5 w-3.5" /> {who}
-      </span>
-      <p
-        className={`max-w-[88%] whitespace-pre-wrap break-words rounded-[22px] px-4 py-3 text-[15px] leading-relaxed sm:max-w-[75%] ${
-          own
-            ? "rounded-tr-md bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-            : "rounded-tl-md bg-[var(--bg-subtle)] text-[var(--text-primary)]"
-        }`}
-      >
-        {message.body}
-      </p>
-    </div>
-  );
-}
-
-function AssistantChat({
-  assistant,
-  onReported,
-  onWriteToTeam,
-}: {
-  assistant: Assistant | null;
-  onReported: () => Promise<void>;
-  onWriteToTeam: () => void;
-}) {
-  const [messages, setMessages] = useState<{ role: "user" | "assistant"; body: string }[]>([]);
-  const [choices, setChoices] = useState<string[] | null>(null);
-  const [link, setLink] = useState<{ label: string; href: string } | null>(null);
-  const [threadId, setThreadId] = useState<string | null>(null);
-  const ready = assistant !== null;
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [reported, setReported] = useState(false);
-  const logRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [messages, busy]);
-
-  const ask = async (text: string) => {
-    const message = text.trim();
-    if (!message || busy || !ready) return;
-    setError("");
-    setDraft("");
-    setChoices([]);
-    setLink(null);
-    setMessages((prev) => [...prev, { role: "user", body: message }]);
-    setBusy(true);
-    try {
-      const res = await fetch("/api/support/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ threadId, message }),
-      });
-      const data = (await res.json()) as {
-        threadId?: string;
-        message?: SupportMessage;
-        choices?: string[];
-        link?: { label: string; href: string } | null;
-        reported?: boolean;
-        warning?: string;
-        error?: string;
-      };
-      if (data.threadId) setThreadId(data.threadId);
-      if (!res.ok || !data.message) {
-        setError(data.error ?? "The assistant could not answer. Please try again.");
-        return;
-      }
-      const body = data.message.body;
-      setMessages((prev) => [...prev, { role: "assistant", body }]);
-      setChoices(data.choices ?? []);
-      setLink(data.link ?? null);
-      if (data.warning) setError(data.warning);
-      if (data.reported) {
-        setReported(true);
-        void onReported();
-      }
-    } catch {
-      setError("You seem to be offline. Please try again.");
-    } finally {
-      setBusy(false);
-      inputRef.current?.focus({ preventScroll: true });
-    }
-  };
-
-  return (
-    <section className="surface-card flex flex-col p-4 sm:p-6" aria-label="Support assistant">
-      <div
-        ref={logRef}
-        role="log"
-        aria-live="polite"
-        className="min-h-72 max-h-[56dvh] space-y-4 overflow-y-auto pr-1"
-      >
-        {assistant && (
-          <Bubble
-            name={assistant.name}
-            message={{ role: "assistant", body: assistant.welcome }}
-          />
-        )}
-        {messages.map((m, i) => (
-          <Bubble key={i} message={m} name={assistant?.name} />
-        ))}
-        {link && !busy && (
-          <Link
-            href={link.href}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--accent-soft)] px-5 text-sm font-bold text-[var(--accent-primary)] hover:underline"
-          >
-            {link.label} <ArrowRight className="h-4 w-4" />
-          </Link>
-        )}
-        {!busy && (choices ?? assistant?.choices ?? []).length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {(choices ?? assistant?.choices ?? []).map((text) => (
-              <button
-                key={text}
-                type="button"
-                onClick={() => void ask(text)}
-                className="min-h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
-              >
-                {text}
-              </button>
-            ))}
-          </div>
-        )}
-        {busy && (
-          <p className="px-2 text-sm font-semibold text-[var(--text-secondary)]">
-            Writing an answer...
-          </p>
-        )}
-      </div>
-
-      {reported && (
-        <p className="mt-4 flex items-start gap-2 rounded-2xl bg-[var(--accent-secondary)]/15 px-4 py-3 text-sm font-semibold text-[var(--text-primary)]">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-secondary)]" />
-          The team has your report. Their reply will appear in My messages.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-4 text-sm font-semibold text-[var(--danger)]">
-          {error}{" "}
-          <button type="button" onClick={onWriteToTeam} className="underline">
-            Write to us
-          </button>
-        </p>
-      )}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask(draft);
-        }}
-        className="mt-4 flex items-end gap-2"
-      >
-        <label className="sr-only" htmlFor="assistant-message">
-          Message to the assistant
-        </label>
-        <textarea
-          id="assistant-message"
-          ref={inputRef}
-          rows={1}
-          maxLength={MAX_CHAT_MESSAGE}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void ask(draft);
-            }
-          }}
-          placeholder="Write your message"
-          className={`${FIELD} min-h-12 flex-1 resize-none rounded-[24px] py-3 [field-sizing:content] max-h-40`}
-        />
-        <button
-          type="submit"
-          aria-label="Send"
-          disabled={busy || !ready || !draft.trim()}
-          className="btn-bloom flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] disabled:opacity-60"
-        >
-          <Send className="h-5 w-5" />
-        </button>
-      </form>
-      <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-        This is an automatic assistant, not a person, and it can make mistakes. Our
-        team can read these chats. Don&apos;t share passwords or card numbers.
-      </p>
-    </section>
   );
 }
 

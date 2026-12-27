@@ -1,12 +1,12 @@
 import { Matcher } from "@/lib/assistant/engine";
-import { DEFAULT_ASSISTANT, mergeTopics } from "@/lib/assistant/merge";
+import { mergeTopics } from "@/lib/assistant/merge";
+import { currentWelcome, DEFAULT_ASSISTANT } from "@/lib/assistant/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const MAX_CHATS_PER_USER_PER_DAY = 60;
+export const MAX_CHATS_PER_USER_PER_DAY = 150;
 
 /** Null when the server has no secret key, so the assistant cannot save a chat. */
-export async function loadAssistant() {
-  const admin = createAdminClient();
+export async function loadAssistant(admin = createAdminClient()) {
   if (!admin) return null;
   const [settings, taught] = await Promise.all([
     admin.from("support_assistant").select("enabled, name, welcome").eq("id", 1).maybeSingle(),
@@ -21,8 +21,7 @@ export async function loadAssistant() {
     return null;
   }
   return {
-    admin,
-    settings: settings.data ?? DEFAULT_ASSISTANT,
+    settings: currentWelcome(settings.data ?? DEFAULT_ASSISTANT),
     createMatcher: () => new Matcher(mergeTopics(taught.data)),
   };
 }
