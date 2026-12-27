@@ -78,8 +78,8 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
       </p>
       <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
         {isPro
-          ? `You have feed blocking, Strict Mode, app limits, usage insights, every theme and the tasks spreadsheet.${formattedRenewal ? ` This period ends on ${formattedRenewal}.` : ""}`
-          : `Calendar, tasks, reminders and up to ${FREE_RECURRING_BOUNDARY_LIMIT} daily boundaries stay free forever. Pro adds feed blocking, Strict Mode, app limits, usage insights, every theme and a spreadsheet of your tasks.`}
+          ? `You have your own assistant, feed blocking, Strict Mode, app limits, usage insights, every theme and the tasks spreadsheet.${formattedRenewal ? ` This period ends on ${formattedRenewal}.` : ""}`
+          : `Calendar, tasks, reminders and up to ${FREE_RECURRING_BOUNDARY_LIMIT} daily boundaries stay free forever. Pro adds an assistant that does things for you, feed blocking, Strict Mode, app limits, usage insights, every theme and a spreadsheet of your tasks.`}
       </p>
 
       {isPro ? (

@@ -11,6 +11,13 @@ export interface WellbeingProFeatureMeta {
 
 export const WELLBEING_PRO_FEATURES: WellbeingProFeatureMeta[] = [
   {
+    key: "assistant",
+    title: "Your Own Assistant",
+    description:
+      "Tell it what to do by talking or writing. It plans your day, adds and moves tasks, finds free time and makes study plans.",
+    highlight: "Talk or type",
+  },
+  {
     key: "targeted_blocking",
     title: "Targeted Feed Blocking",
     description:

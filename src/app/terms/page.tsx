@@ -108,18 +108,20 @@ export default async function TermsOfServicePage() {
         <p>
           Don&apos;t break the law with {app}, try to get into other accounts, attack or
           overload the service, copy it to resell it, or send harmful or abusive messages
-          to our team or the assistant.
+          to our team or the assistants.
         </p>
       </LegalSection>
 
-      <LegalSection title="8. The assistant">
+      <LegalSection title="8. The assistants">
         <p>
-          The assistant is an automatic program. Its answers can be wrong, and it can&apos;t make promises
-          for us about refunds, prices or features. If something matters, ask our team.
+          The support assistant is free. The main assistant is part of Pro. Both are
+          automatic programs. Their answers can be wrong, and they can&apos;t make
+          promises for us about refunds, prices or features. If something matters, ask our
+          team.
         </p>
         <p>
-          It can add and change tasks when you write or say so, and it can misunderstand
-          you. Check important dates and times yourself.
+          The main assistant adds and changes tasks when you write or say so, and it can
+          misunderstand you. Check important dates and times yourself.
         </p>
       </LegalSection>
 

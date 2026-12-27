@@ -26,7 +26,7 @@ const PRIMARY =
 export default function SupportPage() {
   const { settings } = useAurelia();
   const [tab, setTab] = useState<Tab>("assistant");
-  const { state, setInfo } = useAssistant();
+  const { state, setInfo } = useAssistant("support");
   const [threads, setThreads] = useState<SupportThread[] | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -98,6 +98,7 @@ export default function SupportPage() {
       {tab === "assistant" && (
         <section className="surface-card p-4 sm:p-6" aria-label="Support assistant">
           <AssistantChat
+            who="support"
             firstChoices={FIRST_CHOICES}
             logClass="min-h-72 max-h-[56dvh]"
             onReported={load}

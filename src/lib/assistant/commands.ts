@@ -3,7 +3,43 @@ import type {
   DailyCheckinPatch,
   UpdateTaskInput,
 } from "@/components/providers/AureliaProvider";
+import {
+  DAY_END,
+  NO,
+  SMALL,
+  TOMORROW,
+  UNDO,
+  YES,
+  amount,
+  atTime,
+  best,
+  clean,
+  clock,
+  count,
+  dayName,
+  describe,
+  inOrder,
+  isOpen,
+  list,
+  listing,
+  near,
+  onDay,
+  read,
+  shortDay,
+  sleepWords,
+  upper,
+  words,
+  type Action,
+  type Job,
+  type Memory,
+  type Target,
+  type Turn,
+  type Waiting,
+  type World,
+} from "@/lib/assistant/basics";
+import { lengthIn, think, towards } from "@/lib/assistant/planner";
 import { inDanger } from "@/lib/assistant/safety";
+import { DO_CHOICES } from "@/lib/assistant/settings";
 import {
   addDays,
   daysBetween,
@@ -15,15 +51,8 @@ import {
   parseDateKey,
   timeToMinutes,
 } from "@/lib/date";
-import { parseNaturalTaskInput, type ParsedNaturalTask } from "@/lib/naturalLanguage";
-import type {
-  DailyCheckinRecord,
-  HabitRecord,
-  TaskPriority,
-  TaskRecord,
-  ThemeId,
-  TimeFormat,
-} from "@/types/aurelia";
+import type { ParsedNaturalTask } from "@/lib/naturalLanguage";
+import type { TaskPriority, TaskRecord } from "@/types/aurelia";
 
 /**
  * The part of the assistant that does things: it reads a plain sentence and says which
@@ -32,89 +61,6 @@ import type {
  * in the support chat. Anything it doesn't recognise returns null and goes to the
  * support assistant on the server.
  */
-
-export interface World {
-  today: string;
-  /** Minutes since midnight. */
-  now: number;
-  timeFormat: TimeFormat;
-  tasks: TaskRecord[];
-  habits: HabitRecord[];
-  /** Habits that are ticked today. */
-  habitsDone: Set<number>;
-  checkin: DailyCheckinRecord | null;
-  goalsOn: boolean;
-  /** Without this no reminder rings. */
-  remindersOn: boolean;
-  themes: { id: ThemeId; name: string; allowed: boolean }[];
-  theme: ThemeId;
-}
-
-export type Action =
-  | { do: "add"; task: CreateTaskInput }
-  | { do: "change"; id: number; patch: UpdateTaskInput }
-  | { do: "delete"; id: number }
-  | { do: "add-habit"; title: string; perWeek: number }
-  | { do: "tick-habit"; id: number }
-  | { do: "delete-habit"; id: number }
-  | { do: "add-goal"; title: string; date: string | null }
-  | { do: "delete-goal"; id: number }
-  | { do: "checkin"; patch: DailyCheckinPatch }
-  | { do: "theme"; id: ThemeId }
-  | { do: "open"; href: string }
-  | { do: "focus" };
-
-/** Where a task goes: a new day, a new time, or a step from where it is. */
-interface Target {
-  date?: string;
-  start?: string;
-  end?: string | null;
-  days?: number;
-  minutes?: number;
-}
-
-type Job =
-  | { kind: "done" | "reopen" | "delete" | "when" }
-  | { kind: "move"; to: Target | null }
-  | { kind: "rename"; title: string }
-  | { kind: "priority"; level: TaskPriority }
-  | { kind: "remind"; minutes: number }
-  | { kind: "note"; text: string };
-
-type Waiting =
-  | { for: "title"; date: string | null; start: string | null; end: string | null }
-  | { for: "day"; tasks: CreateTaskInput[] }
-  | { for: "target"; ids: number[] }
-  | { for: "pick"; ids: number[]; job: Job }
-  | { for: "yes"; actions: Action[]; reply: string; no: string; or?: Record<string, Action[]> };
-
-export interface Memory {
-  /** The tasks talked about last, so "move it to Friday" works. */
-  about?: number[];
-  /** What takes back the last change. */
-  undo?: Action[];
-  waiting?: Waiting;
-  /** It just read out a list, so "and tomorrow?" asks for another one. */
-  listed?: boolean;
-}
-
-export interface Turn {
-  reply: string;
-  /** What to read aloud, when that needs more than the words on the screen. */
-  speech?: string;
-  actions?: Action[];
-  /** Tasks to show under the reply. Tasks that were just added are shown too. */
-  show?: number[];
-  choices?: string[];
-  link?: { label: string; href: string };
-  memory: Memory;
-}
-
-export const DO_CHOICES = ["What do I have today?", "Add a task", "What did I miss?", "What can you do?"];
-const UNDO = "Undo";
-const TOMORROW = "Move it to tomorrow";
-const YES = "Yes";
-const NO = "No, leave it";
 
 const EXAMPLES = `Just say or write it in your own words. For example:
 • "Dentist on 5 January at 4"
@@ -139,7 +85,7 @@ const QUESTION =
   /^(?:how\b|why\b|where\b|who\b|whose\b|can (?:i|we|it)\b|could i\b|may i\b|should i\b|is (?:it|there a way|the|this|my|aurelia)\b|are (?:you|there|my|the)\b|does\b|do (?:you|i need|i have to)\b|did\b|will (?:it|the|my|i)\b|when (?:will|do|does|can|should)\b|what\b|which\b|tell me\b|explain\b)/i;
 /** Something is not working: that is for the support assistant. */
 const TROUBLE =
-  /\b(can'?t|cannot|can not|couldn'?t|won'?t|doesn'?t|don'?t work|didn'?t (?:work|ring|save|show|open|load|come|get)|isn'?t|not (?:working|able|showing|saving|opening|loading|ringing)|unable|error|bug|broken|crash\w*|glitch\w*|stuck|frozen|keeps?|disappear\w*|vanish\w*|wrong)\b/i;
+  /\b(can'?t|cannot|can not|couldn'?t|won'?t|will not|doesn'?t|does not|do(?:n'?t| not) (?:work|show|open|load|save|sync|ring|appear)|did(?:n'?t| not) (?:work|ring|save|show|open|load|come|get|go off|sound)|isn'?t|not (?:working|able|showing|saving|opening|loading|ringing)|unable|error|bug|broken|crash\w*|glitch\w*|stuck|frozen|keeps?|disappear\w*|vanish\w*|wrong)\b/i;
 /** The person's account or the app itself, which this part never touches. */
 const ACCOUNT =
   /\b(account|subscription|subscribe|refund|pro (?:plan|version)|aurelia pro|membership|password|log ?in|sign ?in|sign ?up|e-?mail address|my e-?mail|my name|profile|my (?:data|details|age|phone number)|charged?(?: me)?|debited|premium|(?<!ipad |macbook |iphone )pro|(?:my )?money (?:back|again)|(?:give|return|refund) my money|contact details|parent'?s? e-?mail|about me|the app|this app|aurelia|website|support team|to the team$|a person|a human|someone|customer (?:care|service))\b/i;
@@ -160,14 +106,6 @@ const OTHER_THINGS =
 const FOR_SUPPORT = /\b(?:idea|question|problem|issue|suggestion|complaint|feedback|doubt|query|trouble|request|help)\b/i;
 
 const LISTISH = /\b(tasks?|to-?dos?|plans?|schedule|agenda|appointments?|meetings?|events?|day|calendar|things|anything|something|work|list|reminders?)\b/i;
-
-const clean = (text: string) =>
-  text.replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/[^\S\n]+/g, " ").trim();
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const list = (items: string[]) =>
-  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-const isOpen = (task: TaskRecord) => task.status === "scheduled" || task.status === "in_progress";
 
 const MISSPELT: Record<string, string> = {
   cre: "create", cra: "create", she: "schedule", sch: "schedule", sce: "schedule",
@@ -190,31 +128,11 @@ function plainly(message: string): string {
 
 // --- Dates and times in words ------------------------------------------------
 
-function dayName(key: string, today: string): string {
-  const away = daysBetween(today, key);
-  if (away === 0) return "today";
-  const date = formatEditorialDate(key);
-  if (away === 1) return `tomorrow, ${date}`;
-  if (away === -1) return `yesterday, ${date}`;
-  return Math.abs(away) > 300 ? `${date}, ${key.slice(0, 4)}` : date;
-}
-const onDay = (key: string, today: string) => `for ${dayName(key, today)}`;
-const atTime = (start: string | null | undefined, world: World) =>
-  start ? ` at ${formatTime(start, world.timeFormat)}` : "";
-const describe = (task: TaskRecord, world: World) =>
-  `"${task.title}" (${dayName(task.scheduled_date, world.today)}${atTime(task.start_time, world)})`;
-
 const ALERTS = { label: "Open reminder settings", href: "/settings?open=alerts" };
 const ring = (world: World) =>
   world.remindersOn
     ? " Keep Aurelia open so it can ring."
     : " But your reminders are switched off, so it can't ring yet. You can turn them on in Settings.";
-
-const clock = (minutes: number) =>
-  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-const DAY_END = 23 * 60 + 59;
-
-const read = (text: string, world: World) => parseNaturalTaskInput(text, world.today, world.now);
 
 function toTarget(parsed: ParsedNaturalTask): Target | null {
   if (parsed.badDate || (!parsed.hasDate && !parsed.startTime)) return null;
@@ -242,68 +160,6 @@ function bareHour(text: string, world: World): Target | null {
 }
 
 // --- Finding a task ----------------------------------------------------------
-
-const FILLER = new Set(
-  "the a an my our this that to for of on at in with and task tasks todo to-do reminder item entry called named one from it its please i have thing about some".split(" ")
-);
-/** Words many tasks share. They count for less than the word that tells them apart. */
-const COMMON = new Set("appointment meeting class call work session time exam test lesson event practice visit".split(" "));
-
-const stem = (word: string) =>
-  word.length > 5 && word.endsWith("ing") ? word.slice(0, -3) : word.length > 3 ? word.replace(/(?:es|s|e)$/, "") : word;
-const words = (text: string) =>
-  (text.toLowerCase().replace(/'s\b/g, "").match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((w) => !FILLER.has(w));
-
-function near(a: string, b: string): boolean {
-  if (a === b) return true;
-  const [x, y] = [stem(a), stem(b)];
-  if (x === y) return true;
-  if (x.length < 4 || y.length < 4) return false;
-  if (x.startsWith(y) || y.startsWith(x)) return true;
-  if (x[0] !== y[0] || Math.abs(x.length - y.length) > 1) return false;
-  // One letter different, missing or swapped.
-  let i = 0;
-  while (i < x.length && x[i] === y[i]) i++;
-  return (
-    x.slice(i + 1) === y.slice(i + 1) ||
-    x.slice(i + 1) === y.slice(i) ||
-    x.slice(i) === y.slice(i + 1) ||
-    (x[i] === y[i + 1] && x[i + 1] === y[i] && x.slice(i + 2) === y.slice(i + 2))
-  );
-}
-
-/** How well a title fits what was said, from 0 to 1. */
-function fit(said: string[], title: string): number {
-  const own = words(title);
-  let total = 0;
-  let found = 0;
-  for (const word of said) {
-    const weight = COMMON.has(stem(word)) || COMMON.has(word) ? 0.5 : 1;
-    total += weight;
-    if (own.some((w) => near(word, w))) found += weight;
-  }
-  return total ? found / total : 0;
-}
-
-function best<T extends { title: string }>(said: string[], items: T[]): T[] {
-  const scored = items.map((item) => ({ item, score: fit(said, item.title) }));
-  const top = Math.max(0, ...scored.map((s) => s.score));
-  if (top < 0.6) return [];
-  const found = scored.filter((s) => s.score > top - 0.05).map((s) => s.item);
-  const whole = found.filter((item) => words(item.title).length === said.length);
-  return whole.length ? whole : found;
-}
-
-/** Soonest first: what is still to come, then what was missed. */
-const inOrder = (world: World) => (a: TaskRecord, b: TaskRecord) => {
-  const late = (t: TaskRecord) => (t.scheduled_date < world.today ? 1 : 0);
-  return (
-    late(a) - late(b) ||
-    (late(a) ? -1 : 1) * a.scheduled_date.localeCompare(b.scheduled_date) ||
-    (timeToMinutes(a.start_time) ?? DAY_END) - (timeToMinutes(b.start_time) ?? DAY_END) ||
-    a.id - b.id
-  );
-};
 
 interface Found {
   tasks: TaskRecord[];
@@ -335,18 +191,6 @@ function findTasks(text: string, world: World, memory: Memory, finished = false)
     if (then.length) tasks = then;
   }
   return { tasks, said };
-}
-
-/** A day for small places: "today", "tomorrow" or "Tue, Jan 5". */
-export function shortDay(key: string, today: string): string {
-  const away = daysBetween(today, key);
-  if (Math.abs(away) < 2) return away ? (away > 0 ? "tomorrow" : "yesterday") : "today";
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...(Math.abs(away) > 300 ? { year: "numeric" } : {}),
-  }).format(parseDateKey(key));
 }
 
 function labels(tasks: TaskRecord[], world: World): string[] {
@@ -614,7 +458,7 @@ function doJob(text: string, job: Job, world: World, memory: Memory, loose = fal
 const NAMELESS =
   /^(?:(?:a|an|the|my|one|some|new|another|this|that)\s+)*(?:task|tasks|todo|to-do|to do|event|reminder|alarm|something|thing|things|entry|item|it|this|that|work|plan|day|list)?$/i;
 
-function tidyTitle(title: string): string {
+export function tidyTitle(title: string): string {
   let text = title.replace(/^["']|["']$/g, "");
   for (let before = ""; before !== text; ) {
     before = text;
@@ -709,9 +553,17 @@ function added(tasks: CreateTaskInput[], world: World, extra: { notes?: string; 
         ? undefined
         : `${reply} ${tasks.map((t) => `${t.title}${sameDay ? "" : ` ${onDay(t.scheduled_date, world.today)}`}${atTime(t.start_time, world)}.`).join(" ")}`,
     actions: tasks.map((t) => ({ do: "add", task: t })),
-    choices: [UNDO, ...(extra.choices ?? [])],
+    choices: [UNDO, ...(extra.choices ?? []), ...bigDay(task, tasks.length, world)],
     memory: {},
   };
+}
+
+/** After "maths exam on 9 January" it offers a plan to get ready for it. */
+function bigDay(task: CreateTaskInput, many: number, world: World): string[] {
+  if (many > 1 || task.title.length > 40 || task.scheduled_date <= addDays(world.today, 1)) return [];
+  if (/\b(?:blood|covid|eye|hearing|urine|lab|medical|pregnancy|allergy|stress|sugar|skin)\b/i.test(task.title)) return [];
+  if (/\b(?:exams?|test|finals|quiz|viva|olympiad)$/i.test(task.title)) return [`Help me study for ${task.title}`];
+  return /\b(?:interview|presentation|competition)$/i.test(task.title) ? [`Help me prepare for ${task.title}`] : [];
 }
 
 function add(text: string, world: World, reminding: boolean): Turn {
@@ -738,9 +590,13 @@ function add(text: string, world: World, reminding: boolean): Turn {
             reply: `Done! "${title}" is planned for ${count(days.length, "day")}, starting ${dayName(days[0], world.today)}.`,
             no: "Okay, I didn't add anything.",
             or: {
-              [next]: tasks.map((task) => ({ do: "add", task })),
-              ...(canHabit ? { [habit]: [{ do: "add-habit", title, perWeek: 7 }] } : {}),
-              [single]: [{ do: "add", task: tasks[0] }],
+              ...(canHabit
+                ? { [habit]: { actions: [{ do: "add-habit", title, perWeek: 7 }], reply: `Done! "${title}" is a daily habit now.` } }
+                : {}),
+              [single]: {
+                actions: [{ do: "add", task: tasks[0] }],
+                reply: `Done! "${title}" is planned ${onDay(days[0], world.today)}${atTime(once.startTime, world)}.`,
+              },
             },
           },
         },
@@ -837,19 +693,43 @@ function add(text: string, world: World, reminding: boolean): Turn {
   return silent ? { ...turn, link: ALERTS } : turn;
 }
 
-// --- Lists -------------------------------------------------------------------
-
-function listing(tasks: TaskRecord[], world: World, lead: string, withDay = false): Turn {
-  const some = tasks.slice(0, 12);
-  const more = tasks.length - some.length;
-  return {
-    reply: `${lead}${more ? ` Here are the first ${some.length}.` : ""}`,
-    speech: `${lead} ${some.slice(0, 6).map((t) => `${t.title}${withDay ? ` ${onDay(t.scheduled_date, world.today)}` : ""}${atTime(t.start_time, world)}.`).join(" ")}${tasks.length > 6 ? " The rest is on the screen." : ""}`,
-    show: some.map((t) => t.id),
-    link: more ? { label: "Open All Tasks Hub", href: "/tasks" } : undefined,
-    memory: { about: some.length === 1 ? [some[0].id] : [], listed: true },
-  };
+/** The things in "laundry, call Dad and pay rent". */
+function itemsOf(text: string): string[] {
+  return text
+    .split(/\n+|;|,(?: and| then)? | and then | then | and | & |\s*•\s*/i)
+    .map((item) => item.replace(/^(?:and|then|also|to|i (?:need|have|want) to|my)\s+/i, "").replace(/[.!]+$/, "").trim())
+    .filter((item) => item && !NAMELESS.test(tidyTitle(item)));
 }
+
+/** Adds each thing as its own task on one day. A thing may bring its own day or time. */
+function addAll(things: string[], date: string, world: World): Turn {
+  const tasks = things.slice(0, 15).map((thing) => {
+    const parsed = read(thing, world);
+    return toTask(parsed, parsed.hasDate && !parsed.badDate && parsed.scheduledDate >= world.today ? parsed.scheduledDate : date);
+  });
+  const turn = added(tasks, world);
+  const loose = tasks.filter((t) => !t.start_time && t.scheduled_date === date).length;
+  return { ...turn, choices: [UNDO, ...(loose ? [date === world.today ? "Plan my day" : date === addDays(world.today, 1) ? "Plan my day for tomorrow" : `Plan my day for ${formatEditorialDate(date)}`] : [])] };
+}
+
+/** "I have three things to do today: laundry, call Dad and pay rent" */
+function manyThings(text: string, world: World): Turn | null {
+  const m =
+    text.match(/^((?:.*\b)?(?:things?|tasks?|to-?dos?|to do|plans?|list)\b[^:]*?)\s*(?::| - |, (?=\w+,))\s*(.+)$/i) ??
+    text.match(/^((?:(?:today|tomorrow|tonight),? )?i (?:need|have|want|must|'ve got)(?: to)?(?: get)?(?: do| done| finish)?)\s+(.+,.+(?:,| and ).+)$/i);
+  if (!m || /\?$/.test(text) || TROUBLE.test(m[1]) || APP_THINGS.test(m[1]) || FOR_SUPPORT.test(m[1])) return null;
+  const list = !/(?:to|need|have|want|must|got|do|finish)$/i.test(m[1]);
+  // The day may stand at the end: "do laundry, call Dad and pay rent tomorrow".
+  const end = m[2].match(/^(.+?),? (today|tomorrow|tonight|(?:on |this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)$/i);
+  const things = itemsOf(end ? end[1] : m[2]);
+  if (things.length < (list ? 2 : 3) || things.some((thing) => thing.split(" ").length > 9)) return null;
+  const when = read(`${m[1]} ${end?.[2] ?? ""}`, world);
+  if (when.badDate) return null;
+  const date = when.hasDate && when.scheduledDate >= world.today ? when.scheduledDate : world.today;
+  return addAll(things, date, world);
+}
+
+// --- Lists -------------------------------------------------------------------
 
 function lists(text: string, world: World, memory: Memory): Turn | null {
   const open = world.tasks.filter(isOpen).sort(inOrder(world));
@@ -960,29 +840,14 @@ function lists(text: string, world: World, memory: Memory): Turn | null {
 
 // --- Habits, goals, water, sleep and steps -----------------------------------
 
-const sleepWords = (minutes: number) => {
-  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
-  return [h ? count(h, "hour") : "", m ? count(m, "minute") : ""].filter(Boolean).join(" ");
-};
-const SMALL = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
-const amount = (word: string | undefined): number | null => {
-  if (!word) return null;
-  const text = word.toLowerCase().replace(/,/g, "").trim();
-  if (/^(?:a|an|another|one more)$/.test(text)) return 1;
-  if (/^(?:some|a few|a couple(?: of)?)$/.test(text)) return null;
-  const small = SMALL.indexOf(text);
-  if (small >= 0) return small;
-  const k = text.match(/^(\d+(?:\.\d+)?)\s*(?:k|thousand)$/);
-  const n = k ? Number(k[1]) * 1000 : Number(text);
-  return Number.isFinite(n) ? n : null;
-};
 const N = `\\d[\\d,]*(?:\\.\\d+)?(?:\\s*(?:k|thousand)\\b)?|${SMALL.join("|")}|another|an?`;
 
 function care(text: string, world: World): Turn | null {
   const past = "(?:i(?:'ve| have| just|'ve just| have just)? (?:drank|drunk|had|finished)|i drink|add|log|record|drank|had)";
   const water = text.match(new RegExp(`^${past} (?:(${N}) )?(?:more )?(?:(?:(?:big |full )?(?:glass(?:es)?|cups?|bottles?)(?: of)?(?: water)?)|water)(?: today| now| just now)?$`, "i"));
-  if (water && /water|glass/i.test(text)) {
-    const more = amount(water[1]) ?? 1;
+  const poured = text.match(new RegExp(`^(?:drink )?water (${N}) (?:glass(?:es)?|cups?)$|^(${N}) (?:glass(?:es)?|cups?) (?:of )?water(?: today)?$`, "i"));
+  if ((water && /water|glass/i.test(text)) || poured) {
+    const more = amount((water ?? poured)!.slice(1).find(Boolean)) ?? 1;
     const total = Math.min(30, (world.checkin?.water_glasses ?? 0) + Math.round(more));
     return {
       reply: `Good! That makes ${count(total, "glass", "glasses")} of water today.`,
@@ -1191,6 +1056,52 @@ function changes(text: string, world: World, memory: Memory): Turn | null {
   if ((m = text.match(/^(?:rename|call) (.+?) (?:to|as|into) ["']?(.+?)["']?$/i) ?? text.match(/^change (?:the )?(?:name|title) of (.+?) to ["']?(.+?)["']?$/i)) && !/^call\b/i.test(text)) {
     return doJob(m[1], { kind: "rename", title: upper(m[2].slice(0, 300)) }, world, memory);
   }
+  // "Swap yoga and the dentist"
+  if ((m = text.match(/^(?:swap|switch|exchange) (?:the times? of )?(.+?) (?:and|with) (.+)$/i))) {
+    const [a, b] = [m[1], m[2]].map((name) => findTasks(name, world, memory).tasks[0]);
+    if (!a || !b || a.id === b.id) return null;
+    const as = (task: TaskRecord): UpdateTaskInput => ({ scheduled_date: task.scheduled_date, start_time: normalizeTimeString(task.start_time), end_time: normalizeTimeString(task.end_time) });
+    return {
+      reply: `Done! I swapped them: "${a.title}" is ${dayName(b.scheduled_date, world.today)}${atTime(b.start_time, world)}, and "${b.title}" is ${dayName(a.scheduled_date, world.today)}${atTime(a.start_time, world)}.`,
+      actions: [{ do: "change", id: a.id, patch: as(b) }, { do: "change", id: b.id, patch: as(a) }],
+      choices: [UNDO],
+      memory: { about: [a.id, b.id] },
+    };
+  }
+  // "Make the dentist 1 hour long", "yoga takes 90 minutes"
+  if (
+    (m = text.match(/^(?:make|set|change) (.+?) (?:to )?((?:an?|half an|one|two|three|\d+(?:\.5)?)[ -]?(?:hours?|hrs?|minutes?|mins?))(?: (?:and a half )?long)?$/i)) ||
+    (m = text.match(/^(.+?) (?:takes?|lasts?|will take|will last|needs|is)(?: about| around)? ((?:an?|half an|one|two|three|\d+(?:\.5)?)[ -]?(?:hours?|hrs?|minutes?|mins?))(?: long)?$/i))
+  ) {
+    const length = lengthIn(m[2]);
+    const { tasks, said } = findTasks(m[1], world, memory);
+    if (!length || !tasks.length || !said.length) return null;
+    const [task] = tasks;
+    const start = timeToMinutes(task.start_time);
+    if (start === null) return { reply: `"${task.title}" has no time yet. When does it start?`, memory: { about: [task.id], waiting: { for: "target", ids: [task.id] } } };
+    const end = clock(Math.min(DAY_END, start + length.minutes));
+    return {
+      reply: `Okay, "${task.title}" is from ${formatTime(task.start_time, world.timeFormat)} to ${formatTime(end, world.timeFormat)} now.`,
+      actions: [{ do: "change", id: task.id, patch: { end_time: end } }],
+      show: [task.id],
+      choices: [UNDO],
+      memory: { about: [task.id] },
+    };
+  }
+  // "I'll be 30 minutes late for the meeting"
+  if (
+    (m = text.match(/^i(?:'ll| will|'m| am)(?: be| going to be| gonna be| running)? ?(.*?) ?late (?:for|to) (.+?)(?: by (.+))?$/i))
+  ) {
+    const by = lengthIn(m[3] ?? m[1] ?? "");
+    const { tasks, said } = findTasks(m[2], world, memory);
+    if (!tasks.length || !said.length) return null;
+    if (by) return work({ kind: "move", to: { minutes: by.minutes } }, [tasks[0]], world);
+    return {
+      reply: `Shall I move "${tasks[0].title}" a little later?`,
+      choices: ["15 minutes later", "30 minutes later", NO],
+      memory: { about: [tasks[0].id], waiting: { for: "target", ids: [tasks[0].id] } },
+    };
+  }
   if ((m = text.match(/^add (?:a |this )?note (?:to|for|on) (.+?)\s*(?::|,| that | saying )\s*(.+)$/i))) {
     return doJob(m[1], { kind: "note", text: upper(m[2]) }, world, memory);
   }
@@ -1253,15 +1164,15 @@ function tickOrTask(name: string, world: World, memory: Memory): Turn | null {
 
 // --- Answers to its own questions --------------------------------------------
 
-const YES_SAID = /^(?:yes|yeah|yep|yup|ya|sure|try again|ok(?:ay)?|do it|go ahead|please do|correct|right|confirm|of course|absolutely)\b[\s,.!]*(?:please|do it|add it|add them|delete|delete it|delete them|go ahead|do that|sure|thanks?|thank you)?[.!]*$/i;
+const YES_SAID = /^(?:yes|yeah|yep|yup|ya|sure|try again|ok(?:ay)?|do it|go ahead|please do|correct|right|confirm|of course|absolutely|perfect|sounds good|save (?:it|them)|add them)\b[\s,.!]*(?:please|do it|do that|save it|save them|move them|add it|add them|add the next \d+|delete|delete it|delete them|go ahead|do that|sure|thanks?|thank you)?[.!]*$/i;
 const NO_SAID = /^(?:no|nope|nah|don'?t|do not|never ?mind|forget (?:it|about it)|cancel|stop|leave it|keep it|keep them|not now|nothing)\b.{0,20}$/i;
 const COUNTED = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
 function answer(text: string, waiting: Waiting, world: World, memory: Memory): Turn | null {
   if (waiting.for === "yes") {
     const other = Object.entries(waiting.or ?? {}).find(([label]) => label.toLowerCase() === text.toLowerCase());
-    if (other) return { reply: waiting.reply.replace(/ is planned for \d+ days, starting .*/, other[1].length > 1 ? "$&" : other[1][0].do === "add-habit" ? " is a daily habit now." : " is planned."), actions: other[1], choices: [UNDO], memory: {} };
-    if (YES_SAID.test(text) || (/^(?:delete|add)(?: (?:it|them|that))?$/i.test(text))) return { reply: waiting.reply, actions: waiting.actions, choices: [UNDO], memory: {} };
+    if (other) return { ...other[1], choices: [UNDO], memory: {} };
+    if (YES_SAID.test(text) || (/^(?:delete|add)(?: (?:it|them|that|the next \d+))?$/i.test(text))) return { reply: waiting.reply, actions: waiting.actions, choices: [UNDO], memory: {} };
     if (NO_SAID.test(text)) return { reply: waiting.no, memory: { about: memory.about } };
     return null;
   }
@@ -1293,6 +1204,14 @@ function answer(text: string, waiting: Waiting, world: World, memory: Memory): T
     if (to.date < world.today) return { reply: "That day has passed too. Which day should I use?", memory };
     return added(waiting.tasks.map((t) => ({ ...t, scheduled_date: to.date!, ...(to.start ? { start_time: to.start, end_time: to.end ?? clock(Math.min(DAY_END, timeToMinutes(to.start)! + 60)) } : {}) })), world);
   }
+  if (waiting.for === "things") {
+    const things = itemsOf(text);
+    return things.length ? addAll(things, waiting.date, world) : null;
+  }
+  if (waiting.for === "goal-day") {
+    const to = onlyWhen(text.replace(/^(?:it(?:'s| is)|on|by|the exam is)\s+(?:on )?/i, ""), world);
+    return to?.date ? towards(waiting.doing, waiting.name, to.date, false, world) : null;
+  }
   // The name of a new task, with a day or a time if those are new.
   const parsed = read(text, world);
   if (!parsed.hasTitle) {
@@ -1309,6 +1228,91 @@ function answer(text: string, waiting: Waiting, world: World, memory: Memory): T
   return add(text + extra, world, false);
 }
 
+// --- Several wishes, and second thoughts -------------------------------------
+
+const ORDER = "add|create|schedule|remind|move|reschedule|postpone|delete|remove|cancel|mark|finish|complete|rename|open|start|change|put|set|tick|show|tell|what|swap|undo";
+
+/** Things people tell about their day: "... and I drank 2 glasses of water". */
+const TOLD = "i(?:'ve| have)? (?:just |already |also )?(?:drank|drunk|had|slept|walked|finished|completed|did|done|ran|exercised|worked out)";
+const PARTS = new RegExp(
+  `(?:\\s*[,;.]\\s*|\\s+)(?:(?:and|then|also|after that|plus)\\s+)+(?=(?:please )?(?:${ORDER}|${TOLD})\\b)|\\s*[;.]\\s+(?=(?:${ORDER}|${TOLD})\\b)`,
+  "i"
+);
+
+/** "Move the dentist to Monday and delete the team meeting": each part is done. */
+function several(text: string, world: World, memory: Memory): Turn | null {
+  const parts = text.split(PARTS).map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > 5) return null;
+  const clear = new RegExp(`^(?:${ORDER}|i)\\b`, "i").test(parts[0]);
+  if (!clear && !parts.slice(1).every((part) => new RegExp(`^${TOLD}\\b`, "i").test(part))) return null;
+  const turns: Turn[] = [];
+  let about = memory.about;
+  for (const [i, part] of parts.entries()) {
+    const turn = readCommand(part, { about }, world);
+    const last = i === parts.length - 1;
+    if (!turn || !(turn.actions?.length || turn.memory.waiting?.for === "yes" || (last && turn.memory.listed))) return null;
+    turns.push(turn);
+    about = turn.memory.about ?? about;
+  }
+  // "Delete it?" has to be answered first, so it comes last and there can be only one.
+  const open = turns.filter((turn) => turn.memory.waiting);
+  if (open.length > 1 || open.length === turns.length) return null;
+  const inTurn = [...turns.filter((turn) => !turn.memory.waiting), ...open];
+  // Water, sleep and steps are one record, so they are saved together.
+  const day = turns.flatMap((turn) => turn.actions ?? []).filter((a) => a.do === "checkin");
+  const actions: Action[] = [
+    ...turns.flatMap((turn) => turn.actions ?? []).filter((a) => a.do !== "checkin"),
+    ...(day.length ? [{ do: "checkin" as const, patch: Object.assign({}, ...day.map((a) => a.patch)) }] : []),
+  ];
+  return {
+    reply: inTurn.map((turn, i) => (i ? turn.reply.replace(/^(?:Done!|Okay,)\s*(.)/, (_, letter: string) => letter.toUpperCase()) : turn.reply)).join("\n"),
+    actions,
+    show: turns.flatMap((turn) => turn.show ?? []),
+    choices: open.length ? open[0].choices : actions.some((a) => a.do !== "open" && a.do !== "focus") ? [UNDO] : [],
+    memory: { about, listed: turns.at(-1)!.memory.listed, waiting: open[0]?.memory.waiting },
+  };
+}
+
+const SECOND =
+  /^(.{4,}?)[\s,.]+(?:(?:oh|no|wait|sorry|actually|i mean|i meant|make that|or rather|scratch that|correction)\b[\s,.]*)+(?:make (?:it|that) |it'?s )?(.+)$/i;
+
+/** "Gym tomorrow at 6, no wait, at 7" and "no, I meant Friday". */
+function corrected(text: string, world: World, memory: Memory): Turn | null {
+  const m = text.match(SECOND);
+  const to = m && onlyWhen(m[2], world);
+  if (m && to) {
+    const head = m[1].replace(/[\s,.]+$/, "");
+    const moving = head.match(/^((?:move|reschedule|postpone|push|shift|change)\b.+?) (?:to|until|till) .+$/i);
+    if (moving) return readCommand(`${moving[1]} to ${m[2]}`, memory, world);
+    const turn = readCommand(head, memory, world);
+    const [action] = turn?.actions ?? [];
+    if (turn?.actions?.length === 1 && action.do === "add") {
+      const start = to.start ?? action.task.start_time ?? null;
+      const length = getDurationMinutes(action.task.start_time, action.task.end_time) ?? 60;
+      return added([{ ...action.task, scheduled_date: to.date ?? action.task.scheduled_date, start_time: start, end_time: to.end ?? (start ? clock(Math.min(DAY_END, timeToMinutes(start)! + length)) : null) }], world);
+    }
+  }
+  if (!memory.about?.length) return null;
+  const after =
+    text.match(/^(?:no[,.]? )?(?:sorry[,.]? )?(?:i (?:meant|mean|said)|it(?:'s| is| should be| was)|that(?:'s| should be)|make (?:it|that))\s+(.+?)(?:,? (?:not|instead of) .+)?$/i) ??
+    text.match(/^(?:no[,.]? )?not .+?,? (?:but |it'?s )?(.+)$/i) ??
+    text.match(/^no[,.]? (.+?)(?:,? not .+)?$/i);
+  const target = after && onlyWhen(after[1], world);
+  return target ? doJob("it", { kind: "move", to: target }, world, memory, true) : null;
+}
+
+/** "Is the dentist on Friday?" */
+function isItThen(text: string, world: World, memory: Memory): Turn | null {
+  const m = text.match(/^(?:is|isn'?t|are) (?:my |the |our )?(.+?) ((?:on|at|today|tomorrow|tonight|this|next)\b.*?)\??$/i);
+  const to = m && onlyWhen(m[2], world);
+  if (!m || !to) return null;
+  const { tasks, said } = findTasks(m[1], world, memory);
+  if (!tasks.length || !said.length) return null;
+  const right = tasks.find((t) => (!to.date || t.scheduled_date === to.date) && (!to.start || normalizeTimeString(t.start_time) === to.start));
+  const task = right ?? tasks[0];
+  return { reply: `${right ? "Yes" : "No"}, ${describe(task, world).replace(" (", " is ").replace(/\)$/, "")}.`, show: [task.id], memory: { about: [task.id] } };
+}
+
 // --- Reading a message -------------------------------------------------------
 
 /**
@@ -1317,9 +1321,10 @@ function answer(text: string, waiting: Waiting, world: World, memory: Memory): T
  */
 export function readCommand(message: string, memory: Memory, world: World, strict = false): Turn | null {
   if (inDanger(message)) return null;
-  const said = clean(message);
+  // "I got a dentist appointment on Tuesday" is a plan, "I got the groceries" is news.
+  const said = clean(message).replace(/^i(?:'ve)? got (?=an? .*\b(?:on|at|tomorrow|tonight|next|this)\b)/i, "I have ");
   const bare = said.replace(/[.!?]+$/, "");
-  const text = plainly(message);
+  const text = plainly(said);
 
   // A new command or question may come instead of the answer that was asked for.
   const fresh = QUESTION.test(text) || new RegExp(`^(?:${VERB})\\b`, "i").test(text);
@@ -1352,6 +1357,10 @@ export function readCommand(message: string, memory: Memory, world: World, stric
     const day = onlyWhen(another[1], world);
     const next = day?.date || /^(?:this |next )?week$/i.test(another[1]) ? lists(`what do I have ${another[1]}`, world, memory) : null;
     if (next) return next;
+  }
+  if (!strict) {
+    const found = several(text, world, memory) ?? corrected(text, world, memory) ?? think(text, world, tidyTitle) ?? isItThen(text, world, memory) ?? manyThings(text, world);
+    if (found) return found;
   }
   const query = lists(text.replace(/\?+$/, ""), world, memory);
   if (query) return query;
@@ -1440,7 +1449,12 @@ export function readCommand(message: string, memory: Memory, world: World, stric
           actions: [{ do: "add", task }],
           reply: `Done! "${title}" is planned for today.`,
           no: "Okay, I didn't add it.",
-          or: { "Add it tomorrow": [{ do: "add", task: { ...task, scheduled_date: addDays(world.today, 1) } }] },
+          or: {
+            "Add it tomorrow": {
+              actions: [{ do: "add", task: { ...task, scheduled_date: addDays(world.today, 1) } }],
+              reply: `Done! "${title}" is planned for tomorrow.`,
+            },
+          },
         },
       },
     };
@@ -1455,19 +1469,6 @@ export function remember(before: Memory, turn: Turn, undo: Action[], made: numbe
     about: made.length ? made : (turn.memory.about ?? before.about),
     undo: undo.length ? undo : turn.actions?.length ? undefined : before.undo,
   };
-}
-
-const HELLO = /^(?:hi+|hey+|hello+|hola|namaste|good (?:morning|afternoon|evening)|yo)(?: there| aurelia| assistant)?[ .!?]*$/i;
-const THANKS = /^(?:ok(?:ay)?[ ,.!]*)?(?:thanks?(?: you)?|thank u|thx|ty|great|perfect|awesome|cool|nice|good)(?: so much| a lot| very much)?[ .!]*$/i;
-const BYE = /^(?:bye+(?: bye)?|goodbye|see you|no thanks?(?: you)?|that'?s (?:all|it)|that is all|stop(?: listening| talking)?|ok(?:ay)?|nothing(?: else)?)[ .!]*$/i;
-export const saysBye = (message: string) => BYE.test(clean(message)) && !/^ok(?:ay)?[ .!]*$/i.test(clean(message));
-
-/** Greetings and thanks, when no support chat is going on. */
-export function smallTalk(message: string): string | null {
-  const text = clean(message);
-  if (HELLO.test(text)) return "Hi! What shall I do for you?";
-  if (THANKS.test(text)) return "You're welcome!";
-  return BYE.test(text) ? "Okay. I'm here when you need me." : null;
 }
 
 /** What puts an action back, worked out before it is done. */

@@ -47,7 +47,7 @@ export const TOPICS: Topic[] = [
       "write down my exam revision for tuesday",
       "how to add",
     ],
-    answer: "Just tell me here, by writing or talking, like \"Water the roses tomorrow at 9 am\". I fill in the details for you. To do it by hand, press the plus button (Schedule Task on a computer), fill in the title, date and times, then save.",
+    answer: "Press the plus button (Schedule Task on a computer), fill in the title, date and times, then save. Or tell the main assistant in the top right corner, like \"Water the roses tomorrow at 9 am\". That one is part of Pro.",
     link: { label: "Open Today", href: "/today" },
   },
   {
@@ -73,7 +73,7 @@ export const TOPICS: Topic[] = [
       "I put the wrong time on a task",
       "tick a task as finished",
     ],
-    answer: "Tell me here, like \"Move the dentist to Friday at 5\", \"I finished my homework\" or \"Delete the yoga class\". To do it by hand, find the task in Today or All Tasks Hub. Press the pencil to change its title, date or time, or the bin to delete it.",
+    answer: "Find the task in Today or All Tasks Hub. Press the pencil to change its title, date or time, or the bin to delete it. Or tell the main assistant in the top right corner, like \"Move the dentist to Friday at 5\". That one is part of Pro.",
     link: { label: "Open All Tasks Hub", href: "/tasks" },
   },
   {
@@ -101,6 +101,8 @@ export const TOPICS: Topic[] = [
     category: "bug",
     kind: "fix",
     examples: [
+      "my tasks do not show up",
+      "my tasks are not showing",
       "my tasks disappeared",
       "all my tasks are gone",
       "I lost my tasks",
@@ -193,7 +195,7 @@ export const TOPICS: Topic[] = [
       "reminder for my exam",
       "remind me 10 minutes earlier",
     ],
-    answer: "Tell me here, like \"Remind me 10 minutes before the dentist\". Or add or edit a task by hand, give it a start time, and choose the reminder and its melody in the same window. Allow notifications for {app} when your phone or browser asks.",
+    answer: "Add or edit a task, give it a start time, and choose the reminder and its melody in the same window. Allow notifications for {app} when your phone or browser asks.",
     link: { label: "Open Settings", href: "/settings?open=alerts" },
   },
   {
@@ -469,6 +471,10 @@ export const TOPICS: Topic[] = [
       "price of pro",
       "what do I get with pro",
       "is the app free",
+      "is it free",
+      "is it paid",
+      "how much is it",
+      "what does it cost",
       "subscription price",
       "difference between free and pro",
       "pro features",
@@ -480,7 +486,7 @@ export const TOPICS: Topic[] = [
       "do I have to pay for this app",
       "difference in the paid version",
     ],
-    answer: "The planner, calendar, goals, habits and reminders are free. Pro adds Digital Wellbeing (feed blocking, app limits, Strict Mode and insights), more themes, unlimited recurring rules and a spreadsheet of your tasks. It costs $9 a month or $79 a year, plus any tax, and renews until you cancel.",
+    answer: "The planner, calendar, goals, habits and reminders are free. Pro adds the main assistant that plans and does things for you, Digital Wellbeing (feed blocking, app limits, Strict Mode and insights), more themes, unlimited recurring rules and a spreadsheet of your tasks. It costs $9 a month or $79 a year, plus any tax, and renews until you cancel.",
     link: { label: "See Pro", href: "/wellbeing" },
   },
   {
@@ -887,8 +893,23 @@ export const TOPICS: Topic[] = [
     answer: "Sorry about that. Try these steps.\n1. Reload the page, or close {app} fully and open it again.\n2. Check your internet connection.\n3. Log out and log in again. Your tasks are saved in your account.",
   },
   {
+    id: "wellbeing",
+    title: "What Digital Wellbeing is",
+    category: "question",
+    kind: "howto",
+    examples: [
+      "what is digital wellbeing",
+      "what does digital wellbeing do",
+      "explain digital wellbeing",
+      "what is the wellbeing space",
+      "what is deep protection",
+    ],
+    answer: "Digital Wellbeing keeps distracting things away from you. It can block short videos like Reels and Shorts, set daily limits for apps, lock itself during focus time, and show how you use your time. It is part of Pro, and everyone can look around in it.",
+    link: { label: "Open Digital Wellbeing", href: "/wellbeing" },
+  },
+  {
     id: "assistant",
-    title: "What this assistant is",
+    title: "What the two assistants do",
     category: "question",
     kind: "howto",
     examples: [
@@ -904,9 +925,14 @@ export const TOPICS: Topic[] = [
       "is this a bot",
       "what is your name",
       "can people read this chat",
+      "where is the main assistant",
+      "why are there two assistants",
+      "is the assistant free",
+      "the assistant doesn't do my tasks",
+      "how do I open the assistant",
     ],
     answer:
-      "I'm the automatic assistant for {app}. I'm a program, not a person. I can add, change and show your tasks, answer questions about the app, and send the team anything I can't solve. The team can read these support chats, but not what you tell me about your tasks.",
+      "There are two, and both are programs, not people. The support assistant here in Support is free. It explains {app} and sends our team what it can't solve. The main assistant is the round button in the top right corner. It does the work: it plans your day, adds and moves tasks, and finds free time. It is part of Pro. The team can read questions about the app, but not what you tell the main assistant about your tasks.",
   },
   {
     id: "voice",
@@ -925,9 +951,11 @@ export const TOPICS: Topic[] = [
       "speak instead of typing",
       "stop reading the answers aloud",
       "turn off your voice",
+      "I don't like the voice",
+      "how do I choose another voice",
     ],
     answer:
-      "Press the microphone next to the message box, allow it when your browser asks, and say what you need. I read the answer aloud and listen again. Press Stop when you are done. If it stays silent, check that the microphone is allowed for this site in your browser. Voice works in Chrome, Edge and Safari. In the phone app or another browser, use the microphone on your keyboard. The Voice answers button under the message box switches reading aloud on or off.",
+      "Press the microphone next to the message box, allow it when your browser asks, and say what you need. I read the answer aloud and listen again. Press Stop when you are done. If it stays silent, check that the microphone is allowed for this site in your browser. Voice works in Chrome, Edge and Safari. In the phone app or another browser, use the microphone on your keyboard. Under the message box, Voice lets you choose another voice, its speed, or no reading aloud.",
   },
   {
     id: "about",
@@ -948,7 +976,7 @@ export const TOPICS: Topic[] = [
       "tutorial",
       "I just joined, what now",
     ],
-    answer: "{app} helps you plan your days calmly. Start by telling me one task, like \"Dentist on Friday at 4\", or press plus on Today. Then try Calendar for your week, Goals & Forest for habits, and Digital Wellbeing to keep short videos away.",
+    answer: "{app} helps you plan your days calmly. Start with one task: press plus on Today and write something like \"Dentist on Friday at 4\". Then try Calendar for your week, Goals & Forest for habits, and Digital Wellbeing to keep short videos away.",
     link: { label: "Open Today", href: "/today" },
   },
 ];

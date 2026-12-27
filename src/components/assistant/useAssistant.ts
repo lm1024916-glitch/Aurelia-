@@ -3,29 +3,26 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useAurelia } from "@/components/providers/AureliaProvider";
-import {
-  readCommand,
-  remember,
-  smallTalk,
-  takeBack,
-  type Action,
-  type Memory,
-  type World,
-} from "@/lib/assistant/commands";
-import { DEFAULT_ASSISTANT, START_CHOICES } from "@/lib/assistant/settings";
+import type { Action, Memory, World } from "@/lib/assistant/basics";
+import type { Who } from "@/lib/assistant/chatter";
+import type { AssistantState, AssistantTurn, Matcher } from "@/lib/assistant/engine";
+import type { TaughtAnswer } from "@/lib/assistant/merge";
+import { DEFAULT_ASSISTANT } from "@/lib/assistant/settings";
 import { getTodayKey } from "@/lib/date";
 import { canUseTheme } from "@/lib/plans";
 import { THEME_PRESETS } from "@/lib/themes";
 
 /**
- * One conversation, shared by the Support page and the assistant's window. What the
- * person asks for with their own tasks is done here, on their device. Everything else
- * goes to the support assistant on the server.
+ * Two conversations: the main assistant, which does things, and the support assistant,
+ * which explains. Both answer on the person's own device, so nobody waits for the
+ * internet. Questions about the app are also saved on the server, where the team can
+ * read them. What the main assistant does with tasks is not.
  */
 
 export interface AssistantInfo {
   name: string;
   welcome: string;
+  taught?: TaughtAnswer[];
 }
 interface Entry {
   id: number;
@@ -36,52 +33,163 @@ interface Entry {
 }
 interface Chat {
   owner: string;
-  /** Undefined until it is loaded, null when the admin switched the assistant off. */
+  /** The support assistant. Undefined until loaded, null when the admin switched it off. */
   info: AssistantInfo | null | undefined;
+  /** The first words of the main assistant. */
+  hello: string;
   entries: Entry[];
   /** Null before the first message. */
   choices: string[] | null;
   link: { label: string; href: string } | null;
   waiting: number;
   error: string;
-  threadId: string | null;
-  /** The support assistant asked for details, so the next message is meant for it. */
-  asking: boolean;
   /** How many times a report reached the team. */
   reports: number;
   memory: Memory;
+  support: AssistantState;
+}
+/** A question about the app that the server doesn't have yet. */
+interface Letter {
+  message: string;
+  reply: string;
+  entry: number;
 }
 
 const EMPTY: Chat = {
   owner: "",
   info: undefined,
+  hello: "",
   entries: [],
   choices: null,
   link: null,
   waiting: 0,
   error: "",
-  threadId: null,
-  asking: false,
   reports: 0,
   memory: {},
+  support: { step: "start" },
 };
-export const NEED_HELP = "I need help";
 
-let chat = EMPTY;
 let lastId = 0;
-/** Messages are answered in the order they were sent, however fast they come. */
-let queue: Promise<unknown> = Promise.resolve();
-const listeners = new Set<() => void>();
-const change = (next: Partial<Chat>) => {
-  chat = { ...chat, ...next };
-  listeners.forEach((tell) => tell());
-};
-const subscribe = (tell: () => void) => {
-  listeners.add(tell);
-  return () => void listeners.delete(tell);
-};
-const say = (role: Entry["role"], body: string, tasks?: number[]) =>
-  change({ entries: [...chat.entries, { id: ++lastId, role, body, tasks }] });
+
+class Conversation {
+  chat = EMPTY;
+  threadId: string | null = null;
+  /** Changes when a new chat begins, so late answers to the old one are dropped. */
+  round = 0;
+  letters: Letter[] = [];
+  /** Messages are answered in the order they were sent, however fast they come. */
+  queue: Promise<unknown> = Promise.resolve();
+  post: Promise<unknown> = Promise.resolve();
+  private listeners = new Set<() => void>();
+
+  change = (next: Partial<Chat>) => {
+    this.chat = { ...this.chat, ...next };
+    this.listeners.forEach((tell) => tell());
+  };
+  subscribe = (tell: () => void) => {
+    this.listeners.add(tell);
+    return () => void this.listeners.delete(tell);
+  };
+  get = () => this.chat;
+  say(role: Entry["role"], body: string, tasks?: number[]): number {
+    this.change({ entries: [...this.chat.entries, { id: ++lastId, role, body, tasks }] });
+    return lastId;
+  }
+  begin(next: Partial<Chat>) {
+    this.round++;
+    this.threadId = null;
+    this.letters = [];
+    this.change({ ...EMPTY, ...next });
+  }
+
+  /** Brings the open letters to the server, oldest first. */
+  private async deliver(round: number): Promise<{ error?: string; warning?: string; body?: string }> {
+    let last: { warning?: string; body?: string } = {};
+    while (this.letters.length && round === this.round) {
+      const [letter] = this.letters;
+      const failed = "I couldn't reach the team just now. Please try again.";
+      try {
+        const res = await fetch("/api/support/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ threadId: this.threadId, message: letter.message }),
+        });
+        const data = (await res.json()) as {
+          threadId?: string;
+          message?: { body: string };
+          choices?: string[];
+          link?: Chat["link"];
+          state?: AssistantState;
+          reported?: boolean;
+          warning?: string;
+          error?: string;
+        };
+        if (round !== this.round) return {};
+        if (!res.ok || !data.message) return { error: data.error ?? failed };
+        this.threadId = data.threadId ?? this.threadId;
+        this.letters = this.letters.slice(1);
+        last = { warning: data.warning, body: data.message.body };
+        // The server knows best, for example when the admin has just taught it more.
+        const { body } = data.message;
+        const { entries } = this.chat;
+        const newest = entries.at(-1)?.id === letter.entry && !this.letters.length;
+        if (letter.entry && body !== letter.reply) {
+          this.change({
+            entries: entries.map((e) => (e.id === letter.entry ? { ...e, body } : e)),
+            ...(newest ? { choices: data.choices ?? [], link: data.link ?? null, support: data.state ?? this.chat.support } : {}),
+          });
+        }
+        if (data.reported) this.change({ reports: this.chat.reports + 1 });
+      } catch {
+        return { error: navigator.onLine ? failed : "You seem to be offline. Please try again." };
+      }
+    }
+    return last;
+  }
+  send(letter: Letter) {
+    this.letters.push(letter);
+    const { round } = this;
+    const sent = this.post.then(() => this.deliver(round));
+    this.post = sent;
+    return sent;
+  }
+}
+
+const chats: Record<Who, Conversation> = { main: new Conversation(), support: new Conversation() };
+
+// --- What it knows -----------------------------------------------------------
+
+type Brain = typeof import("@/lib/assistant/brain");
+let brain: Promise<Brain> | null = null;
+const getBrain = () =>
+  (brain ??= import("@/lib/assistant/brain").catch((error) => {
+    // Offline for a moment? Try again with the next message.
+    brain = null;
+    throw error;
+  }));
+
+let matcher: { from: AssistantInfo | null | undefined; made: Matcher } | null = null;
+function getMatcher(b: Brain, info: AssistantInfo | null | undefined): Matcher {
+  if (!matcher || matcher.from !== info) matcher = { from: info, made: b.learn(info?.taught ?? []) };
+  return matcher.made;
+}
+
+/** The support assistant's name, greeting and the answers that the admin wrote. */
+let asked: { owner: string; at: number; info: Promise<AssistantInfo | null | undefined> } | null = null;
+function loadInfo(owner: string) {
+  if (asked?.owner === owner && Date.now() - asked.at < 300_000) return asked.info;
+  const info = fetch("/api/support?brief=1", { cache: "no-store" })
+    .then(async (res) => {
+      if (!res.ok) throw new Error();
+      return ((await res.json()) as { assistant: AssistantInfo | null }).assistant;
+    })
+    .catch(() => {
+      asked = null;
+      return undefined;
+    });
+  asked = { owner, at: Date.now(), info };
+  return info;
+}
 
 async function until(ready: () => boolean, most: number) {
   for (const end = Date.now() + most; !ready() && Date.now() < end; ) {
@@ -112,6 +220,7 @@ function worldOf(app: App): World {
       allowed: canUseTheme(t.id, app.profile, app.settings, app.isSuperAdmin).allowed,
     })),
     theme: app.theme,
+    name: app.profile.full_name?.trim().split(/\s+/)[0]?.slice(0, 24) || undefined,
   };
 }
 
@@ -161,103 +270,157 @@ export interface Answer {
   /** What to read aloud. */
   speech: string;
   ok: boolean;
+  /** The person is done, so voice mode ends. */
+  bye?: boolean;
+  /** It wants to show the voice settings. */
+  panel?: "voice";
 }
 
-export function useAssistant({ onLeave }: { onLeave?: () => void } = {}) {
+export function useAssistant(who: Who, { onLeave }: { onLeave?: () => void } = {}) {
   const app = useAurelia();
   const router = useRouter();
   const owner = app.profile.id;
+  const talk = chats[who];
   const latest = useRef({ app, router, onLeave });
   useEffect(() => {
     latest.current = { app, router, onLeave };
   });
 
-  const now = useSyncExternalStore(subscribe, () => chat, () => EMPTY);
+  const now = useSyncExternalStore(talk.subscribe, talk.get, () => EMPTY);
   // Someone else logged in on this device: nothing of the last person's chat may show.
   useEffect(() => {
-    if (chat.owner !== owner) change({ ...EMPTY, owner });
-  }, [owner]);
+    if (talk.chat.owner !== owner) talk.begin({ owner });
+  }, [owner, talk]);
   const state = now.owner === owner ? now : EMPTY;
 
+  // It learns everything while the person is still reading the greeting.
+  useEffect(() => {
+    let gone = false;
+    void getBrain().catch(() => {});
+    void loadInfo(owner).then((info) => {
+      if (!gone && info !== undefined && talk.chat.owner === owner) talk.change({ info });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [owner, talk]);
+
   const setInfo = useCallback(
-    (info: AssistantInfo | null) => change(chat.owner === owner ? { info } : { ...EMPTY, owner, info }),
-    [owner]
+    (info: AssistantInfo | null) => {
+      asked = { owner, at: Date.now(), info: Promise.resolve(info) };
+      if (talk.chat.owner === owner) talk.change({ info });
+      else talk.begin({ owner, info });
+    },
+    [owner, talk]
   );
 
-  const support = useCallback(async (message: string): Promise<Answer> => {
-    const failed = (error: string): Answer => {
-      change({ error, choices: [] });
-      return { speech: error, ok: false };
+  // The main assistant opens with how the day stands right now.
+  const { loadingData } = app;
+  useEffect(() => {
+    if (who !== "main" || loadingData || talk.chat.entries.length) return;
+    let gone = false;
+    void getBrain()
+      .then((b) => {
+        if (gone || talk.chat.owner !== owner || talk.chat.entries.length) return;
+        const first = b.greeting(worldOf(latest.current.app));
+        talk.change({ hello: first.reply, choices: [...(first.choices ?? []), "What can you do?"].slice(0, 4), memory: first.memory });
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
     };
-    try {
-      const res = await fetch("/api/support/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ threadId: chat.threadId, message }),
-      });
-      const data = (await res.json()) as {
-        threadId?: string;
-        message?: { body: string };
-        choices?: string[];
-        link?: { label: string; href: string } | null;
-        asking?: boolean;
-        reported?: boolean;
-        warning?: string;
-        error?: string;
+  }, [who, owner, loadingData, talk]);
+
+  /** A question about the app. The answer is here at once, and the server gets a copy. */
+  const support = useCallback(
+    async (message: string, turn: AssistantTurn): Promise<Answer> => {
+      const settle = (speech: string): Answer => {
+        talk.change({ choices: turn.choices, link: turn.link, support: turn.state });
+        return { speech, ok: true };
       };
-      if (data.threadId) change({ threadId: data.threadId });
-      if (!res.ok || !data.message) {
-        return failed(data.error ?? "The assistant could not answer. Please try again.");
+      if (turn.report) {
+        if (talk.chat.info === null) {
+          const reply = "I can't reach our team from here right now. Please write to them in Support, under Write to us.";
+          talk.say("assistant", reply);
+          talk.change({ choices: [], link: { label: "Open Support", href: "/support" } });
+          return { speech: reply, ok: true };
+        }
+        // Only what has really arrived is called sent.
+        const letter: Letter = { message, reply: turn.reply, entry: 0 };
+        const { error, warning, body } = await talk.send(letter);
+        if (error) {
+          talk.letters = talk.letters.filter((l) => l !== letter);
+          talk.change({ error, choices: [] });
+          return { speech: error, ok: false };
+        }
+        const reply = body ?? turn.reply;
+        talk.say("assistant", reply);
+        if (warning) talk.change({ error: warning });
+        return settle(reply);
       }
-      say("assistant", data.message.body);
-      change({
-        choices: data.choices ?? [],
-        link: data.link ?? null,
-        asking: Boolean(data.asking),
-        reports: chat.reports + (data.reported ? 1 : 0),
-        error: data.warning ?? "",
-      });
-      return { speech: data.message.body, ok: true };
-    } catch {
-      return failed("You seem to be offline. Please try again.");
-    }
-  }, []);
+      const entry = talk.say("assistant", turn.reply);
+      if (talk.chat.info !== null) void talk.send({ message, reply: turn.reply, entry });
+      return settle(turn.reply);
+    },
+    [talk]
+  );
 
   const answer = useCallback(
-    async (message: string): Promise<Answer> => {
-      const who = chat.owner;
+    async (guesses: string[]): Promise<Answer> => {
+      const { round } = talk;
+      const b = await getBrain();
       await until(() => !latest.current.app.loadingData, 5000);
+      // The admin's own answers count too, but nobody waits long for them.
+      if (talk.chat.info === undefined) {
+        await Promise.race([loadInfo(owner), new Promise((go) => setTimeout(go, 700))]);
+      }
       const before = latest.current.app;
       const world = worldOf(before);
-      const turn = readCommand(message, chat.memory, world, chat.asking);
+      const known = {
+        matcher: getMatcher(b, talk.chat.info),
+        state: talk.chat.support,
+        ctx: {
+          appTitle: before.settings.app_title,
+          isPro: before.isPro,
+          renewsOn: before.profile.stripe_current_period_end
+            ? new Date(before.profile.stripe_current_period_end).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })
+            : null,
+        },
+      };
+      const { message, thought } = b.understand(guesses, who, talk.chat.memory, world, known);
+      if (message !== guesses[0]) {
+        // It heard something else first, so the chat shows what it went by.
+        const { entries } = talk.chat;
+        const at = entries.findLastIndex((e) => e.role === "user" && e.body === guesses[0]);
+        talk.change({ entries: entries.map((e, i) => (i === at ? { ...e, body: message } : e)) });
+      }
+      const bye = b.saysBye(message);
+      if (b.saysAgain(message)) {
+        const said = talk.chat.entries.filter((e) => e.role === "assistant").at(-1)?.body ?? talk.chat.hello;
+        const reply = said || "I haven't said anything yet.";
+        talk.say("assistant", reply);
+        return { speech: reply, ok: true };
+      }
+      if ("support" in thought) {
+        // An old "Delete it?" must not be answered by a "yes" about something else.
+        talk.change({ memory: { undo: talk.chat.memory.undo } });
+        return { ...(await support(message, thought.support)), bye };
+      }
+
+      const { turn } = thought;
+      const actions = turn.actions ?? [];
       // "Nothing is planned" would be wrong when the tasks just aren't here yet.
       const missing = before.loadingData
         ? "Your tasks are still loading. Please ask me again in a moment."
-        : !navigator.onLine && !before.tasks.length
+        : !navigator.onLine && !before.tasks.length && (actions.length || turn.show)
           ? "You seem to be offline, so I can't see your tasks. Please ask me again when you are back online."
           : "";
-      if (turn && missing) {
-        say("assistant", missing);
-        change({ choices: [], link: null });
+      if (who === "main" && missing) {
+        talk.say("assistant", missing);
+        talk.change({ choices: [], link: null });
         return { speech: missing, ok: false };
       }
 
-      if (!turn) {
-        // An old "Delete it?" must not be answered by a "yes" about something else.
-        change({ memory: { undo: chat.memory.undo } });
-        const local =
-          message === NEED_HELP && !chat.threadId
-            ? { reply: "What is it about?", choices: START_CHOICES }
-            : chat.threadId
-              ? null
-              : { reply: smallTalk(message), choices: chat.choices ?? null };
-        if (!local?.reply) return support(message);
-        say("assistant", local.reply);
-        change({ choices: local.choices, link: null });
-        return { speech: local.reply, ok: true };
-      }
-
-      const actions = turn.actions ?? [];
       const go = (href: string) => {
         latest.current.router.push(href);
         latest.current.onLeave?.();
@@ -266,7 +429,7 @@ export function useAssistant({ onLeave }: { onLeave?: () => void } = {}) {
         actions.map((action) => carryOut(action, before, go).catch(() => false as const))
       );
       if (actions.some((a) => a.do === "focus")) latest.current.onLeave?.();
-      if (chat.owner !== who) return { speech: "", ok: false };
+      if (talk.round !== round) return { speech: "", ok: false };
 
       const newTasks = results.filter(
         (made, i): made is number => actions[i].do === "add" && typeof made === "number"
@@ -274,7 +437,7 @@ export function useAssistant({ onLeave }: { onLeave?: () => void } = {}) {
       const undo = actions
         .flatMap((action, i) => {
           const result = results[i];
-          const back = result === false ? null : takeBack(action, world, typeof result === "number" ? result : null);
+          const back = result === false ? null : b.takeBack(action, world, typeof result === "number" ? result : null);
           return back ? [back] : [];
         })
         .reverse();
@@ -286,12 +449,12 @@ export function useAssistant({ onLeave }: { onLeave?: () => void } = {}) {
             ? "That was not saved. Please try again."
             : "You seem to be offline, so that was not saved. Please try again when you are back online."
           : `${actions.length - lost.length} of ${actions.length} were saved. The rest were not. Shall I try them again?`;
-        say("assistant", reply, newTasks);
-        change({
+        talk.say("assistant", reply, newTasks);
+        talk.change({
           choices: ["Try again"],
           link: null,
           memory: {
-            ...remember(chat.memory, { reply, actions: undo, memory: {} }, undo, newTasks),
+            ...b.remember(talk.chat.memory, { reply, actions: undo, memory: {} }, undo, newTasks),
             waiting: { for: "yes", actions: lost, reply: "Done! It is saved now.", no: "Okay, I left it." },
           },
         });
@@ -313,57 +476,50 @@ export function useAssistant({ onLeave }: { onLeave?: () => void } = {}) {
           );
         }, 1000);
       }
-      say("assistant", turn.reply, newTasks.length ? newTasks : turn.show);
-      change({
+      talk.say("assistant", turn.reply, newTasks.length ? newTasks : turn.show);
+      talk.change({
         choices: turn.choices ?? [],
         link: turn.link ?? null,
-        memory: remember(chat.memory, turn, undo, newTasks),
+        memory: b.remember(talk.chat.memory, turn, undo, newTasks),
       });
-      return { speech: turn.speech ?? turn.reply, ok: true };
+      return { speech: turn.speech ?? turn.reply, ok: true, bye, panel: turn.panel };
     },
-    [support]
+    [owner, support, talk, who]
   );
 
+  /** What the person wrote, or everything their browser may have heard. */
   const send = useCallback(
-    (text: string): Promise<Answer> => {
-      const message = text.trim();
-      if (!message) return Promise.resolve({ speech: "", ok: false });
-      if (chat.owner !== owner) change({ ...EMPTY, owner });
-      say("user", message);
-      change({ error: "", waiting: chat.waiting + 1 });
-      const mine = queue.then(async () => {
+    (said: string | string[]): Promise<Answer> => {
+      const guesses = (Array.isArray(said) ? said : [said]).map((text) => text.trim()).filter(Boolean);
+      if (!guesses.length) return Promise.resolve({ speech: "", ok: false });
+      if (talk.chat.owner !== owner) talk.begin({ owner });
+      const { round } = talk;
+      talk.say("user", guesses[0]);
+      talk.change({ error: "", waiting: talk.chat.waiting + 1 });
+      const mine = talk.queue.then(async () => {
         try {
-          return await answer(message);
+          return await answer(guesses);
         } catch (error) {
           console.error("The assistant could not answer:", error);
-          const sorry = "Something went wrong. Please try again.";
-          change({ error: sorry, choices: [] });
+          const sorry = navigator.onLine ? "Something went wrong. Please try again." : "You seem to be offline. Please try again.";
+          if (talk.round === round) talk.change({ error: sorry, choices: [] });
           return { speech: sorry, ok: false };
         } finally {
-          change({ waiting: Math.max(0, chat.waiting - 1) });
+          if (talk.round === round) talk.change({ waiting: Math.max(0, talk.chat.waiting - 1) });
         }
       });
-      queue = mine;
+      talk.queue = mine;
       return mine;
     },
-    [answer, owner]
+    [answer, owner, talk]
   );
 
-  const restart = useCallback(
-    () => change({ ...EMPTY, owner, info: chat.info, reports: chat.reports, waiting: chat.waiting }),
-    [owner]
-  );
+  const restart = useCallback(() => {
+    const { info, hello, reports } = talk.chat;
+    talk.begin({ owner, info, hello, reports });
+  }, [owner, talk]);
 
-  return { state, send, restart, setInfo };
-}
-
-/** Name and greeting for the window. Offline it uses the ones that came with the app. */
-export async function loadInfo(): Promise<AssistantInfo | null> {
-  try {
-    const res = await fetch("/api/support?brief=1", { cache: "no-store" });
-    if (!res.ok) throw new Error();
-    return ((await res.json()) as { assistant: AssistantInfo | null }).assistant;
-  } catch {
-    return { name: DEFAULT_ASSISTANT.name, welcome: DEFAULT_ASSISTANT.welcome };
-  }
+  const name = who === "main" ? app.settings.app_title : (state.info?.name ?? DEFAULT_ASSISTANT.name);
+  const welcome = who === "main" ? state.hello : state.info === null ? "" : (state.info?.welcome ?? DEFAULT_ASSISTANT.welcome);
+  return { state, name, welcome, send, restart, setInfo };
 }

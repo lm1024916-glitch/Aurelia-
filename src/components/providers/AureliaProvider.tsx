@@ -2258,7 +2258,7 @@ export function AureliaProvider({
       <div
         aria-live="polite"
         className={`pointer-events-none fixed inset-x-3 z-[95] flex flex-col gap-2.5 sm:inset-x-auto sm:right-6 sm:w-96 ${
-          activeReminder ? "top-52" : "top-4 sm:top-5"
+          activeReminder ? "top-52" : "toasts"
         }`}
       >
         <AnimatePresence>

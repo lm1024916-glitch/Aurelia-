@@ -145,8 +145,8 @@ export function AdminAssistantPanel({
             <Bot className="h-5 w-5 text-[var(--accent-primary)]" /> Support Assistant
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            It answers users by itself and sends you what it can&apos;t solve. In the
-            last 30 days: {chats} {chats === 1 ? "chat" : "chats"}, {solved} solved
+            It answers questions about the app and sends you what it can&apos;t solve.
+            The main assistant of Pro users knows the same answers. In the last 30 days: {chats} {chats === 1 ? "chat" : "chats"}, {solved} solved
             without you, {reported} sent to you.
           </p>
         </div>

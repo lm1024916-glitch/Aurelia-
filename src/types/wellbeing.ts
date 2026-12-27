@@ -1,4 +1,5 @@
 export type WellbeingProFeatureKey =
+  | "assistant"
   | "targeted_blocking"
   | "strict_mode"
   | "app_limits"

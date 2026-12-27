@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { readState } from "@/lib/assistant/engine";
 import { TOPICS } from "@/lib/assistant/knowledge";
-import { currentWelcome, DEFAULT_ASSISTANT } from "@/lib/assistant/settings";
+import { currentSettings, DEFAULT_ASSISTANT } from "@/lib/assistant/settings";
 import { getServerAppContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { cleanText } from "@/lib/support";
@@ -42,7 +42,7 @@ export async function GET() {
   }
   const states = (chats.data ?? []).map((c) => readState(c.assistant_state));
   return NextResponse.json({
-    settings: currentWelcome(settings.data ?? DEFAULT_ASSISTANT),
+    settings: currentSettings(settings.data ?? DEFAULT_ASSISTANT),
     answers: answers.data ?? [],
     stats: {
       chats: states.length,

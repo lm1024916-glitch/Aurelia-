@@ -23,13 +23,13 @@ async function requireMember() {
 }
 
 export async function GET(request: Request) {
-  // The assistant's window needs only its name and greeting.
+  // The main assistant needs only what the support assistant knows.
   const brief = new URL(request.url).searchParams.has("brief");
   const [member, assistant] = await Promise.all([requireMember(), loadAssistant()]);
   if (!member) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const about = assistant?.settings.enabled
-    ? { name: assistant.settings.name, welcome: assistant.settings.welcome }
+    ? { name: assistant.settings.name, welcome: assistant.settings.welcome, taught: assistant.taught }
     : null;
   if (brief) return NextResponse.json({ assistant: about });
 

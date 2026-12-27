@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Ban,
-  Bot,
   CalendarDays,
   Compass,
   Crown,
@@ -18,7 +17,6 @@ import {
   LifeBuoy,
   LogOut,
   Megaphone,
-  Mic,
   Plus,
   Settings,
   Shield,
@@ -29,6 +27,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useHydratedToday } from "@/lib/useHydratedDate";
+import { AssistantButton } from "@/components/assistant/AssistantButton";
+import { useMainAssistant } from "@/components/assistant/useMainAssistant";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { ThemeGrid, ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
@@ -270,8 +270,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
   const moreActive = moreItems.some((item) => item.href === current);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+  const assistant = useMainAssistant();
 
   useEffect(() => {
     setMoreOpen(false);
@@ -355,19 +354,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="rounded-full bg-[var(--accent-secondary)]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-secondary)]">
                 Audio
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAssistantOpen(true)}
-              aria-haspopup="dialog"
-              className="flex w-full items-center justify-between rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)]"
-            >
-              <span className="flex items-center gap-2">
-                <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
-                Ask or talk
-              </span>
-              <Mic className="h-4 w-4 text-[var(--accent-primary)]" />
             </button>
           </div>
 
@@ -494,7 +480,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Clipped sideways: a page gliding in must never widen the screen */}
       <div className="relative flex min-h-dvh min-w-0 flex-col overflow-x-clip pb-44 md:pb-8 md:pl-[var(--rail)]">
         {/* Mobile Top Bar */}
-        <header className="frost frost-top sticky top-0 z-40 flex items-center justify-between px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
+        <header className="frost frost-top sticky top-0 z-40 flex items-center justify-between px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] max-[359px]:px-2 md:hidden">
           <Link href="/today" onNavigate={() => goTo("/today")} className="flex min-h-11 items-center gap-2">
             <BrandMark size={34} />
             <span className="font-editorial text-2xl leading-none text-[var(--text-primary)]">
@@ -508,7 +494,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onNavigate={() => goTo("/admin")}
                 aria-label="Admin Console"
                 title="Admin Console"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] active:bg-[var(--bg-hover)]"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] active:bg-[var(--bg-hover)] max-[419px]:hidden"
               >
                 <ShieldCheck className="h-5 w-5" />
               </Link>
@@ -543,8 +529,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
             </Link>
+            <AssistantButton round />
           </div>
         </header>
+
+        {/* Computer: the assistant stays in the top right corner */}
+        <div className="pointer-events-none sticky top-3 z-30 hidden justify-end px-5 pt-3 md:flex">
+          <AssistantButton />
+        </div>
 
         {/* Global Announcement Banner (Admin Controlled) */}
         {settings.announcement_enabled &&
@@ -562,7 +554,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-8 sm:py-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-8 sm:py-8 md:pt-4">
           {children}
         </main>
       </div>
@@ -645,25 +637,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Phone: add button, always within reach of the thumb. On Support it would
           cover the message box. */}
       {pathname !== "/support" && (
-      <>
-      <button
-        type="button"
-        onClick={() => setAssistantOpen(true)}
-        aria-label="Ask or talk to the assistant"
-        aria-haspopup="dialog"
-        className="frost fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+9.75rem)] right-[1.4rem] z-30 flex h-12 w-12 items-center justify-center rounded-full text-[var(--accent-primary)] transition active:scale-95 md:hidden"
-      >
-        <Bot className="h-6 w-6" />
-      </button>
-      <button
-        type="button"
-        onClick={() => openQuickAdd()}
-        aria-label="Quick Add"
-        className="btn-bloom fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] right-4 z-30 flex h-15 w-15 items-center justify-center bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ring-4 ring-white/35 md:hidden"
-      >
-        <Plus className="h-7 w-7" />
-      </button>
-      </>
+        <button
+          type="button"
+          onClick={() => openQuickAdd()}
+          aria-label="Quick Add"
+          className="btn-bloom fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] right-4 z-30 flex h-15 w-15 items-center justify-center bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ring-4 ring-white/35 md:hidden"
+        >
+          <Plus className="h-7 w-7" />
+        </button>
       )}
 
       {/* Phone: bottom navigation */}
@@ -696,9 +677,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <QuickAddModal when={quickAddOpen} />
       <FocusStudioModal when={focusStudioOpen} />
       <AssistantWindow
-        when={assistantOpen}
-        open={assistantOpen}
-        onClose={closeAssistant}
+        when={assistant.open}
+        open={assistant.open}
+        onClose={assistant.hide}
       />
     </div>
   );
