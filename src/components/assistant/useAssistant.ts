@@ -366,7 +366,7 @@ export function useAssistant(who: Who, { onLeave }: { onLeave?: () => void } = {
   );
 
   const answer = useCallback(
-    async (guesses: string[]): Promise<Answer> => {
+    async (guesses: string[], spoken: boolean): Promise<Answer> => {
       const { round } = talk;
       const b = await getBrain();
       await until(() => !latest.current.app.loadingData, 5000);
@@ -388,13 +388,14 @@ export function useAssistant(who: Who, { onLeave }: { onLeave?: () => void } = {
         },
       };
       const { message, thought } = b.understand(guesses, who, talk.chat.memory, world, known);
-      if (message !== guesses[0]) {
-        // It heard something else first, so the chat shows what it went by.
+      // It heard something else first, or the phone wrote a word wrong. The chat shows what it went by.
+      const shown = spoken ? b.repair(message, talk.chat.memory.waiting) : message;
+      if (shown !== guesses[0]) {
         const { entries } = talk.chat;
         const at = entries.findLastIndex((e) => e.role === "user" && e.body === guesses[0]);
-        talk.change({ entries: entries.map((e, i) => (i === at ? { ...e, body: message } : e)) });
+        talk.change({ entries: entries.map((e, i) => (i === at ? { ...e, body: shown } : e)) });
       }
-      const bye = b.saysBye(message);
+      const bye = b.saysBye(message, talk.chat.memory.waiting);
       if (b.saysAgain(message)) {
         const said = talk.chat.entries.filter((e) => e.role === "assistant").at(-1)?.body ?? talk.chat.hello;
         const reply = said || "I haven't said anything yet.";
@@ -498,7 +499,7 @@ export function useAssistant(who: Who, { onLeave }: { onLeave?: () => void } = {
       talk.change({ error: "", waiting: talk.chat.waiting + 1 });
       const mine = talk.queue.then(async () => {
         try {
-          return await answer(guesses);
+          return await answer(guesses, Array.isArray(said));
         } catch (error) {
           console.error("The assistant could not answer:", error);
           const sorry = navigator.onLine ? "Something went wrong. Please try again." : "You seem to be offline. Please try again.";
