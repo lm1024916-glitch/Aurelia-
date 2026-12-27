@@ -85,7 +85,7 @@ const toOrdinal = (word: string) => `${ORDINAL_WORDS.indexOf(plain(word)) + 1}th
 const find = (source: string, flags = "gi") => new RegExp(source, flags);
 
 /** Turns what people say, and what a phone writes down for them, into figures. */
-function tidySpeech(text: string): string {
+export function tidySpeech(text: string): string {
   return text
     .replace(/[’`]/g, "'")
     .replace(/(\d)\s*([ap])\.?\s?m\b\.?/gi, "$1 $2m")
