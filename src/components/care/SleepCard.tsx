@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
+import { useScene } from "@/lib/gl/useScene";
 import { useSavedDraft } from "@/lib/useSavedDraft";
+import type { SkyScene } from "@/components/care/skyScene";
 import type { DailyCheckinRecord } from "@/types/aurelia";
 
 const MOST = 12 * 60;
@@ -63,6 +65,41 @@ export function SleepCard({
   const moon = spot(value);
   const start = spot(0);
 
+  const card = useRef<HTMLElement>(null);
+  const { state, scene, refresh } = useScene<SkyScene>(
+    card,
+    async () => (await import("@/components/care/skyScene")).makeSky
+  );
+
+  useEffect(() => {
+    if (state !== "on") return;
+    scene.current?.setSlept(value / MOST);
+    refresh();
+  }, [refresh, scene, state, value]);
+
+  useEffect(() => {
+    const night = card.current;
+    const path = sky.current;
+    if (state !== "on" || !night || !path) return;
+    const measure = () => {
+      const from = night.getBoundingClientRect();
+      const to = path.getBoundingClientRect();
+      const scale = to.width / WIDTH;
+      scene.current?.setPath({
+        x: to.left - from.left + CENTRE.x * scale,
+        y: to.top - from.top + CENTRE.y * scale,
+        ring: RADIUS * scale,
+        moon: 21 * scale,
+      });
+      refresh();
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(night);
+    sizes.observe(path);
+    return () => sizes.disconnect();
+  }, [refresh, scene, state]);
+
   const set = (next: number) => {
     if (disabled) return;
     const kept = Math.max(0, Math.min(MOST, Math.round(next / STEP) * STEP));
@@ -97,24 +134,25 @@ export function SleepCard({
 
   return (
     <section
-      className="night-card flex flex-col rounded-[28px] p-5 text-white sm:p-6"
+      ref={card}
+      className="night-card relative isolate flex flex-col overflow-hidden rounded-[28px] p-5 text-white [text-shadow:0_1px_8px_rgba(12,8,40,0.9)] sm:p-6"
       aria-labelledby="sleep-title"
     >
-      <h2 id="sleep-title" className="font-editorial text-2xl">
+      <h2 id="sleep-title" className="relative font-editorial text-2xl">
         Sleep
       </h2>
-      <p className="mt-1 text-sm text-[#dcd6ff]">
+      <p className="relative mt-1 text-sm text-[#e9e4ff]">
         {minutes === null ? "How long did you sleep last night?" : sleepNote(minutes)}
       </p>
 
       <div
         ref={sky}
-        className="relative mx-auto mt-4 w-full max-w-[17rem] select-none"
+        className="relative mx-auto mt-4 w-full max-w-[17rem] select-none [container-type:inline-size]"
         onClick={(e) => {
           if (e.target instanceof Element && !e.target.closest("[role=slider]")) follow(e);
         }}
       >
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden className="block w-full">
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden className={`block w-full ${state === "off" ? "" : "invisible"}`}>
           {STARS.map(([x, y, r]) => (
             <circle key={x} cx={x} cy={y} r={r} fill="#fff" fillOpacity="0.7" />
           ))}
@@ -140,7 +178,7 @@ export function SleepCard({
           {minutes === null ? (
             <span className="block pb-3 text-[15px] font-bold">Drag the moon</span>
           ) : (
-            <span className="font-editorial block text-[2rem] leading-none">
+            <span className="font-editorial block text-[min(2rem,11.5cqw)] leading-none">
               {sleepLabel(minutes)}
             </span>
           )}
@@ -168,19 +206,21 @@ export function SleepCard({
           onPointerCancel={() => {
             dragging.current = false;
           }}
-          className="moon absolute flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full active:cursor-grabbing"
+          className="absolute flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full active:cursor-grabbing"
           style={{ left: `${(moon.x / WIDTH) * 100}%`, top: `${(moon.y / HEIGHT) * 100}%` }}
         >
-          <svg viewBox="0 0 40 40" aria-hidden className="h-10 w-10">
-            <circle cx="20" cy="20" r="18" fill="#fff4cf" />
-            <circle cx="14" cy="15" r="4" fill="#dccb95" fillOpacity="0.7" />
-            <circle cx="26" cy="25" r="5" fill="#dccb95" fillOpacity="0.6" />
-            <circle cx="25" cy="12" r="2.4" fill="#dccb95" fillOpacity="0.6" />
-          </svg>
+          {state === "off" && (
+            <svg viewBox="0 0 40 40" aria-hidden className="moon h-10 w-10">
+              <circle cx="20" cy="20" r="18" fill="#fff4cf" />
+              <circle cx="14" cy="15" r="4" fill="#dccb95" fillOpacity="0.7" />
+              <circle cx="26" cy="25" r="5" fill="#dccb95" fillOpacity="0.6" />
+              <circle cx="25" cy="12" r="2.4" fill="#dccb95" fillOpacity="0.6" />
+            </svg>
+          )}
         </div>
       </div>
 
-      <ul className="mt-auto flex items-end justify-between gap-1 pt-5" aria-label="Last seven nights">
+      <ul className="relative mt-auto flex items-end justify-between gap-1 pt-5" aria-label="Last seven nights">
         {weekBefore(dateKey).map((day) => {
           const slept =
             day.key === dateKey
@@ -194,7 +234,7 @@ export function SleepCard({
                   style={{ height: `${Math.min(100, ((slept ?? 0) / (10 * 60)) * 100)}%` }}
                 />
               </span>
-              <span aria-hidden className={`text-xs ${day.key === dateKey ? "font-bold" : "text-[#dcd6ff]"}`}>
+              <span aria-hidden className={`text-xs ${day.key === dateKey ? "font-bold" : "text-[#e9e4ff]"}`}>
                 {day.letter}
               </span>
               <span className="sr-only">
