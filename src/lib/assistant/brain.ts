@@ -64,6 +64,9 @@ export function decide(message: string, who: Who, memory: Memory, world: World, 
     const job = readCommand(message, {}, world, !reminds);
     const exact = job?.actions?.some((a) => !["open", "focus", "theme"].includes(a.do)) || job?.memory.waiting?.for === "yes";
     if (job && (exact || !matcher.sure(message))) return { turn: howInstead(job, message, ctx.isPro) };
+    // "I don't have time to study" asks for a plan too, in other words.
+    const loose = asked || (matcher.sure(message) && !/^(?:please )?(?:plan|arrange|organi[sz]e)\b/i.test(message)) ? null : readCommand(message, {}, world);
+    if (loose?.memory.waiting?.for === "yes" && loose.memory.waiting.plan) return { turn: howInstead(loose, message, ctx.isPro) };
     const reply = respond({ message, state, matcher, ctx });
     const wish = reply.unsure ? readCommand(message, {}, world) : null;
     return wish ? { turn: howInstead(wish, message, ctx.isPro) } : { support: reply };

@@ -3,7 +3,8 @@ import type {
   DailyCheckinPatch,
   UpdateTaskInput,
 } from "@/components/providers/AureliaProvider";
-import { addDays, daysBetween, formatEditorialDate, formatTime, parseDateKey, timeToMinutes } from "@/lib/date";
+import type { Offer } from "@/lib/assistant/spread";
+import { daysBetween, formatEditorialDate, formatTime, parseDateKey, timeToMinutes } from "@/lib/date";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import type {
   DailyCheckinRecord,
@@ -66,6 +67,32 @@ export type Job =
   | { kind: "remind"; minutes: number }
   | { kind: "note"; text: string };
 
+/** One thing in a planned day. Without `at` it goes where there is room. */
+export interface PlanItem {
+  title: string;
+  length: number;
+  at: number | null;
+  study: boolean;
+}
+
+/** A suggested day. It is kept while the person thinks about it, so "start at 5" can change it. */
+export interface DayPlan {
+  /** "days" is one session a day, until the exam. */
+  kind: "study" | "steps" | "things" | "days";
+  date: string;
+  /** "maths exam" or "science project". With "days" it is what to do: "Study". */
+  name: string;
+  subjects: string[];
+  /** Minutes of one session, and of all together when that was said. */
+  length: number;
+  minutes: number | null;
+  many: number | null;
+  from: number | null;
+  until: number | null;
+  exam: { title: string; day: string; known: boolean } | null;
+  items: PlanItem[];
+}
+
 export type Waiting =
   | { for: "title"; date: string | null; start: string | null; end: string | null }
   | { for: "day"; tasks: CreateTaskInput[] }
@@ -75,8 +102,10 @@ export type Waiting =
   | { for: "things"; date: string }
   /** The day of an exam or another big day, to plan towards. */
   | { for: "goal-day"; doing: string; name: string }
+  /** The day of a trip or a party, to plan the steps before it. */
+  | { for: "event-day"; name: string }
   /** `or` holds the other buttons, and what each of them does. */
-  | { for: "yes"; actions: Action[]; reply: string; no: string; or?: Record<string, { actions: Action[]; reply: string }> };
+  | { for: "yes"; actions: Action[]; reply: string; no: string; or?: Record<string, { actions: Action[]; reply: string }>; plan?: DayPlan; offer?: Offer };
 
 export interface Memory {
   /** The tasks talked about last, so "move it to Friday" works. */
@@ -150,6 +179,10 @@ export const clock = (minutes: number) =>
 export const DAY_END = 23 * 60 + 59;
 
 export const read = (text: string, world: World) => parseNaturalTaskInput(text, world.today, world.now);
+
+/** Words a task to do starts with. */
+export const DOING =
+  "attend|book|bring|buy|call|check|clean|collect|complete|cook|do|draft|drive|drop|eat|email|exercise|feed|file|finalise|finalize|finish|fix|get|give|go|iron|join|learn|make|meet|message|order|organise|organize|pack|paint|pay|pick|plan|plant|play(?! (?:(?:some|the|a|calm|soft|rain) )*(?:rain|music|songs?|sounds?|lo-?fi))|practice|practise|prepare|print|read|renew|repair|reply|research|return|revise|ring|run|sell|send|ship|shop|sort|stretch|study|submit|take|talk|text|tidy|train|try|update|visit|wake|walk|wash|watch|water|work|write";
 
 // --- Finding things by name --------------------------------------------------
 

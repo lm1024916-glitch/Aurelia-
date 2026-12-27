@@ -5,6 +5,7 @@ import type {
 } from "@/components/providers/AureliaProvider";
 import {
   DAY_END,
+  DOING,
   NO,
   SMALL,
   TOMORROW,
@@ -37,7 +38,10 @@ import {
   type Waiting,
   type World,
 } from "@/lib/assistant/basics";
+import { everyday, simpler } from "@/lib/assistant/everyday";
+import { adjust, asksForPlan, bareList, BUT, event, planThings, planWish, wholePlan } from "@/lib/assistant/dayplan";
 import { lengthIn, think, towards } from "@/lib/assistant/planner";
+import { retime, studyTalk } from "@/lib/assistant/study";
 import { inDanger } from "@/lib/assistant/safety";
 import { DO_CHOICES } from "@/lib/assistant/settings";
 import {
@@ -76,7 +80,7 @@ You can always say "undo".`;
 // --- Words -------------------------------------------------------------------
 
 const POLITE =
-  /^(?:(?:hey|hi|hello|ok(?:ay)?|alright|so|well|now|and|also|then|please|pls|plz|kindly|just|aurelia|assistant|umm?|uhh?|yes|yeah|actually|sorry|wait|oh|no(?=,? (?:make|move|change|put|delete|add|mark|undo)\b))\b[\s,!.]*|(?:can|could|would|will) (?:you|u) (?:please |kindly |also |just )*(?:help me (?:to )?)?|i(?:'d| would)? (?:want|need|like) (?:you|u) to |i want (?:that )?(?:you|u) (?=\w))/i;
+  /^(?:(?:hey|hi|hello|ok(?:ay)?|alright|so|well|now|and|also|then|please|pls|plz|kindly|just|aurelia|assistant|umm?|uhh?|hmm+|yes|yeah|listen|actually|basically|maybe|perhaps|sorry|wait|oh|no(?=,? (?:make|move|change|put|delete|add|mark|undo)\b))\b[\s,!.]*|(?:can|could|would|will) (?:you|u) (?:please |kindly |also |just )*(?:help me (?:to )?)?|i(?:'d| would)? (?:want|need|like) (?:you|u) to |i want (?:that )?(?:you|u) (?=\w)|(?:i (?:think|guess|feel like|believe|suppose)|you know)(?: that)?,? (?=i\b)|my (?:mom|mum|mother|dad|father|sister|brother|teacher|boss|friend|wife|husband|parents) (?:told|asked|wants|reminded) me (?:to|that i (?:should|have to|need to|must)) )/i;
 const VERB =
   "add|create|schedule|set|put|insert|enter|make|delete|remove|erase|cancel|clear|move|reschedule|postpone|delay|push|shift|change|rename|mark|tick|check|complete|finish|show|see|know|list|open|start|note|book|plan|remind|log|switch";
 const WANT = new RegExp(`^(?:i(?:'d| would) like to|(?:i )?(?:want|need|have|wanna)(?: to)?|let me|let's|help me(?: to)?|we need to) (?=(?:${VERB})\\b)`, "i");
@@ -89,9 +93,6 @@ const TROUBLE =
 /** The person's account or the app itself, which this part never touches. */
 const ACCOUNT =
   /\b(account|subscription|subscribe|refund|pro (?:plan|version)|aurelia pro|membership|password|log ?in|sign ?in|sign ?up|e-?mail address|my e-?mail|my name|profile|my (?:data|details|age|phone number)|charged?(?: me)?|debited|premium|(?<!ipad |macbook |iphone )pro|(?:my )?money (?:back|again)|(?:give|return|refund) my money|contact details|parent'?s? e-?mail|about me|the app|this app|aurelia|website|support team|to the team$|a person|a human|someone|customer (?:care|service))\b/i;
-/** Words a task to do starts with. */
-const DOING =
-  "attend|book|bring|buy|call|check|clean|collect|complete|cook|do|draft|drive|drop|email|exercise|feed|file|finalise|finalize|finish|fix|get|give|go|iron|join|learn|make|meet|message|order|organise|organize|pack|paint|pay|pick|plan|plant|practice|practise|prepare|print|read|renew|repair|reply|research|return|revise|ring|run|sell|send|ship|shop|sort|stretch|study|submit|take|talk|text|tidy|train|try|update|visit|wake|walk|wash|watch|water|work|write";
 
 const DOING_FIRST = new RegExp(`^(?:${DOING})\\b`, "i");
 
@@ -121,7 +122,7 @@ function plainly(message: string): string {
     .replace(/[\s.!]+$/, "");
   for (let before = ""; before !== text; ) {
     before = text;
-    text = text.replace(POLITE, "").replace(WANT, "");
+    text = text.replace(POLITE, "").replace(WANT, (all, at: number, whole: string) => (/^(?:finish|complete|check|book|start|change|clear|push)\b/i.test(whole.slice(at + all.length)) ? all : ""));
   }
   return text;
 }
@@ -467,10 +468,18 @@ export function tidyTitle(title: string): string {
       .replace(/\s+(?:to|in|on|into) (?:my|the) (?:to-?do list|task list|tasks?|list|calendar|schedule|planner|plan|plans|diary|agenda|day)$/i, "")
       // "Some work, I have to submit the file"
       .replace(/^(?:(?:a|one|some|this|the|lots? of|a lot of) )*(?:work|tasks?|things?|something)(?: to do)?[\s,:-]+(?:and |that |because )?(?=(?:i|we)(?:'| )\S)/i, "")
+      // What was asked for around it: "... so remind me", "... please plan it".
+      .replace(/[\s,]+(?:(?:so|and|then|please|now|can you|could you)[\s,]+)*(?:remind me|plan (?:it|this|that|my day|my schedule|everything)|make (?:me )?(?:a |my )?(?:study )?(?:plan|schedule|timetable)|help me(?: (?:study|prepare|with it|please))?|what should i do)(?: please| now| today)?$/i, "")
+      .replace(/[\s,]+(?:and|but|so) (?:i(?:'m| am)|i (?:have|did|do|feel|can|know|will))\b.*$/i, "")
+      .replace(/\s+(?:for me|please)$/i, "")
+      .replace(/\b(exams?|tests?|birthday|wedding|party|trip|match|interview)\s+coming(?: up)?$/i, "$1")
+      .replace(/^(?:basically|actually|maybe|perhaps|like|okay|ok|well|please)[\s,]+(?=\S)/i, "")
       .replace(/^(?:that|so|then|and|also|to|for|about|of|is|there(?:'s| is| will be)|it(?:'s| is)|remember to|don'?t forget to)\s+(?=\S)/i, "")
       .replace(/^(?:i|we)(?:'ve| have|'ll| will|'d| would| need| want| should| must| gotta| am| was|'m)?(?: (?:got|have|need|want|like|going|supposed|planning))*(?: to(?= \w))?\s+(?=\S)(?:(?:a|an|the|some)\s+(?=\S))?/i, (all) => (/^(?:i|we)\s+$/i.test(all) ? all : ""))
       .replace(/^(?:a|an|one|some|new|the|my)?\s*(?:new )?(?:task|to-?do|event|reminder|alarm|entry|item)s?\s*(?:called|named|titled|saying|that says|to|for|about|of|that|:|-|,)\s+/i, "")
       .replace(/^(?:a|an)\s+(?=\S)/i, "")
+      // "My dentist" is just the dentist. "My friend's house" keeps its owner.
+      .replace(/^my\s+(?=\S)(?!\w+'s\b)(?!.*\b(?:is|are|comes?|has|have|wants?|needs?)\b)/i, "")
       .replace(/\s*,?\s*(?:so\s+)?(?:please\s+)?(?:add|put|save|note|write|schedule|set) (?:it|this|that)(?: down| up)?(?: (?:in|on|to|into|as) .*)?$/i, "")
       .replace(/\s+(?:and|on|at|for|to|in|is|are|will be)$/i, "");
   }
@@ -478,7 +487,10 @@ export function tidyTitle(title: string): string {
 }
 
 /** Splits "gym at 6 and call Mom at 8" but keeps "bread, eggs and milk" together. */
-function separate(text: string, world: World): string[] {
+function separate(message: string, world: World): string[] {
+  // "I have an exam tomorrow but I need to go to a wedding at 7."
+  const halves = message.split(BUT).map((half) => read(half, world));
+  const text = halves.length === 2 && halves.every((h) => h.hasTitle) && halves.some((h) => h.startTime || h.hasDate) ? message.replace(BUT, "; I ") : message;
   const pieces = text.split(/(\n+|;|,? and then |,? then |, and |, | and | & )/i);
   const doing = new RegExp(`^(?:to )?(?:${DOING})\\b`, "i");
   const parts: string[] = [pieces[0]];
@@ -558,13 +570,19 @@ function added(tasks: CreateTaskInput[], world: World, extra: { notes?: string; 
   };
 }
 
+/** "Exam" becomes "my exam" in a sentence, but "Maths exam" keeps its name. */
+const mine = (title: string) => (title.includes(" ") ? title : `my ${title.toLowerCase()}`);
+
 /** After "maths exam on 9 January" it offers a plan to get ready for it. */
 function bigDay(task: CreateTaskInput, many: number, world: World): string[] {
   if (many > 1 || task.title.length > 40 || task.scheduled_date <= addDays(world.today, 1)) return [];
   if (/\b(?:blood|covid|eye|hearing|urine|lab|medical|pregnancy|allergy|stress|sugar|skin)\b/i.test(task.title)) return [];
-  if (/\b(?:exams?|test|finals|quiz|viva|olympiad)$/i.test(task.title)) return [`Help me study for ${task.title}`];
-  return /\b(?:interview|presentation|competition)$/i.test(task.title) ? [`Help me prepare for ${task.title}`] : [];
+  if (!/^(?:study|practise|revise|prepare)\b/i.test(task.title) && /\b(?:exams?|test|finals|quiz|viva|olympiad)$/i.test(task.title)) return [`Help me study for ${mine(task.title)}`];
+  return /\b(?:interview|presentation|competition)$/i.test(task.title) ? [`Help me prepare for ${mine(task.title)}`] : [];
 }
+
+/** Words that show a title is a sentence, and not the name of a task. */
+const LOOSE = /\b(?:(?:so|but|and|because|that|then|if|when) (?:i|i'm|we|my)|help me|i (?:have|need|want|am|will)|can you|could you|what (?:do|should) i)\b|\bevery$|(?:\S+\s+){11}\S/i;
 
 function add(text: string, world: World, reminding: boolean): Turn {
   const repeat = text.match(EVERY);
@@ -622,7 +640,15 @@ function add(text: string, world: World, reminding: boolean): Turn {
         movedOn = true;
       }
     }
-    tasks.push(toTask(part, date));
+    const task = toTask(part, date);
+    // "Tonight" is 7 PM, but when it is 8 PM already it means soon.
+    if (date === world.today && task.start_time && !/\d/.test(text) && /\b(?:tonight|this (?:morning|afternoon|evening))\b/i.test(text) && timeToMinutes(task.start_time)! <= world.now) {
+      const [length, at] = [getDurationMinutes(task.start_time, task.end_time) ?? 60, Math.ceil((world.now + 10) / 15) * 15];
+      const fits = at + 15 <= DAY_END;
+      task.start_time = fits ? clock(at) : null;
+      task.end_time = fits ? clock(Math.min(DAY_END, at + length)) : null;
+    }
+    tasks.push(task);
   }
 
   const [first] = parts;
@@ -666,6 +692,15 @@ function add(text: string, world: World, reminding: boolean): Turn {
         about: [twin.id],
         waiting: { for: "yes", actions: [{ do: "add", task: tasks[0] }], reply: `Done! I added "${tasks[0].title}" again.`, no: "Okay, I left it as it is." },
       },
+    };
+  }
+
+  // Whole sentences are never saved as a task without asking.
+  if (tasks.length === 1 && LOOSE.test(tasks[0].title)) {
+    return {
+      reply: `I'm not sure I understood all of that. Shall I add "${tasks[0].title}" ${onDay(tasks[0].scheduled_date, world.today)}${atTime(tasks[0].start_time, world)}? Or say it in fewer words, like "Clean my room at 4".`,
+      choices: ["Yes, add it", NO],
+      memory: { waiting: { for: "yes", actions: [{ do: "add", task: tasks[0] }], reply: `Done! "${tasks[0].title}" is planned ${onDay(tasks[0].scheduled_date, world.today)}${atTime(tasks[0].start_time, world)}.`, no: "Okay, I didn't add anything." } },
     };
   }
 
@@ -732,6 +767,7 @@ function manyThings(text: string, world: World): Turn | null {
 // --- Lists -------------------------------------------------------------------
 
 function lists(text: string, world: World, memory: Memory): Turn | null {
+  text = text.replace(/^where(?:'s| is) (?=(?:my|the) (?:timetable|schedule|plan)\b)/i, "show ").replace(/\btimetable\b/i, "schedule");
   const open = world.tasks.filter(isOpen).sort(inOrder(world));
   const mine = /\b(i|my|me|we|our)\b/i.test(text);
 
@@ -790,7 +826,9 @@ function lists(text: string, world: World, memory: Memory): Turn | null {
   // "What do I have on Friday?", "my tasks for tomorrow", "show my week"
   const asks =
     /^(?:what(?:'s| is| are|'re|s)?|which|show(?: me)?|list|read(?: me| out)?|tell me|give me|see|check|view|how many|how (?:is|does)|do i have|have i got|is there|are there|any(?:thing)?|my|today'?s?|tomorrow'?s?|open)\b/i.test(text) &&
-    !/^(?:my|today|tomorrow)\b.*\b(?:is|was|are|at \d)\b/i.test(text);
+    !/^(?:my|today|tomorrow)\b.*\b(?:is|was|are|at \d)\b/i.test(text) &&
+    // "Today I have to do homework" tells, "today's tasks" asks.
+    !/^(?:today|tomorrow),? (?:i|i'm|i'll|we)\b/i.test(text);
   if (!asks) return null;
   const span = /\b(?:this|the|my|next)? ?(week|weekend)\b/i.exec(text);
   const parsed = read(text, world);
@@ -1170,6 +1208,8 @@ const COUNTED = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
 function answer(text: string, waiting: Waiting, world: World, memory: Memory): Turn | null {
   if (waiting.for === "yes") {
+    const changed = waiting.plan ? adjust(text, waiting.plan, world) : waiting.offer ? retime(text, waiting.offer, world) : null;
+    if (changed) return changed;
     const other = Object.entries(waiting.or ?? {}).find(([label]) => label.toLowerCase() === text.toLowerCase());
     if (other) return { ...other[1], choices: [UNDO], memory: {} };
     if (YES_SAID.test(text) || (/^(?:delete|add)(?: (?:it|them|that|the next \d+))?$/i.test(text))) return { reply: waiting.reply, actions: waiting.actions, choices: [UNDO], memory: {} };
@@ -1205,8 +1245,18 @@ function answer(text: string, waiting: Waiting, world: World, memory: Memory): T
     return added(waiting.tasks.map((t) => ({ ...t, scheduled_date: to.date!, ...(to.start ? { start_time: to.start, end_time: to.end ?? clock(Math.min(DAY_END, timeToMinutes(to.start)! + 60)) } : {}) })), world);
   }
   if (waiting.for === "things") {
+    if (YES_SAID.test(text)) return { reply: "Great! What is it? Tell me all of it in one go.", memory: { waiting } };
+    // A question or another order is not something to do.
+    if (QUESTION.test(text) || /^(?:delete|remove|move|show|undo|cancel|reschedule|mark|rename|open|list|tick)\b/i.test(text)) return null;
+    // Said in one go, it becomes a day with times. A single thing is just written down.
+    const plan = planWish(text, world) ?? planThings(text, waiting.date, world);
+    if (plan) return plan;
     const things = itemsOf(text);
     return things.length ? addAll(things, waiting.date, world) : null;
+  }
+  if (waiting.for === "event-day") {
+    const to = onlyWhen(text.replace(/^(?:it(?:'s| is)|on|by|we (?:go|leave)|i (?:go|leave))\s+(?:on )?/i, ""), world);
+    return to?.date ? event(waiting.name, to.date, world) : null;
   }
   if (waiting.for === "goal-day") {
     const to = onlyWhen(text.replace(/^(?:it(?:'s| is)|on|by|the exam is)\s+(?:on )?/i, ""), world);
@@ -1324,10 +1374,10 @@ export function readCommand(message: string, memory: Memory, world: World, stric
   // "I got a dentist appointment on Tuesday" is a plan, "I got the groceries" is news.
   const said = clean(message).replace(/^i(?:'ve)? got (?=an? .*\b(?:on|at|tomorrow|tonight|next|this)\b)/i, "I have ");
   const bare = said.replace(/[.!?]+$/, "");
-  const text = plainly(said);
+  const text = simpler(plainly(said));
 
   // A new command or question may come instead of the answer that was asked for.
-  const fresh = QUESTION.test(text) || new RegExp(`^(?:${VERB})\\b`, "i").test(text);
+  const fresh = QUESTION.test(text) || asksForPlan(text) || new RegExp(`^(?:${VERB})\\b`, "i").test(text);
   if (memory.waiting) {
     const reply = answer(bare, memory.waiting, world, memory) ?? (text !== bare ? answer(text, memory.waiting, world, memory) : null);
     // "Add milk" is a new command. "Book flights" may be the name it asked for.
@@ -1358,6 +1408,9 @@ export function readCommand(message: string, memory: Memory, world: World, stric
     const next = day?.date || /^(?:this |next )?week$/i.test(another[1]) ? lists(`what do I have ${another[1]}`, world, memory) : null;
     if (next) return next;
   }
+  // "Plan my schedule for today, I'm preparing for an exam" must never become a task itself.
+  const plan = (strict ? null : (studyTalk(text, world) ?? everyday(text, world))) ?? planWish(text, world, strict) ?? (strict ? null : (wholePlan(text, world) ?? bareList(text, world)));
+  if (plan) return plan;
   if (!strict) {
     const found = several(text, world, memory) ?? corrected(text, world, memory) ?? think(text, world, tidyTitle) ?? isItThen(text, world, memory) ?? manyThings(text, world);
     if (found) return found;
@@ -1408,7 +1461,7 @@ export function readCommand(message: string, memory: Memory, world: World, stric
   if (changed) return changed;
 
   const order = command.match(
-    /^(?:add|create|schedule|insert|enter|include|new|jot down|note(?: down)?|write down|save|put(?: down)?|set(?: up)?|(?:make|book|plan)(?= (?:(?:a|an|my|the|one|new|another|me)\s+)*(?:task|to-?do|event|reminder|meeting|appointment|call|session|slot|class|plan for)\b))\b[\s,:-]*(.*)$/i
+    /^(?:add|create|schedule|insert|enter|include|new|jot down|note(?: down)?|write down|save|put(?: down)?|set(?: up)?|(?:make|book|plan)(?= (?:(?:a|an|my|the|one|new|another|me)\s+)*(?:task|to-?do|event|reminder|meeting|appointment|call|session|slot|class|dinner|lunch|breakfast|date|visit|movie|walk|game|match|interview|party|trip|picnic|plan for)\b))\b[\s,:-]*(.*)$/i
   );
   if (order) {
     // "New task water the plants" names the task without "called" or "to".

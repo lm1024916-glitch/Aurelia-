@@ -40,41 +40,41 @@ import type { TaskRecord } from "@/types/aurelia";
 
 /** The hours in which it suggests something. */
 const MORNING = 8 * 60;
-const NIGHT = 22 * 60;
+export const NIGHT = 22 * 60;
 const HOUR = 60;
 /** Room to breathe between two things. */
-const BREAK = 15;
+export const BREAK = 15;
 
 interface Span {
   from: number;
   to: number;
 }
-const quarter = (minutes: number) => Math.ceil(minutes / 15) * 15;
+export const quarter = (minutes: number) => Math.ceil(minutes / 15) * 15;
 const span = (task: Pick<TaskRecord, "start_time" | "end_time">): Span | null => {
   const from = timeToMinutes(task.start_time);
   return from === null ? null : { from, to: Math.max(from + 15, timeToMinutes(task.end_time) ?? from + HOUR) };
 };
 
 /** The free stretches of a day, without what has passed already. */
-function freeTime(date: string, world: World, taken: Span[] = [], least = 30): Span[] {
+export function freeTime(date: string, world: World, taken: Span[] = [], least = 30, { since, until } = { since: MORNING, until: NIGHT }): Span[] {
   const busy = world.tasks
     .filter((t) => isOpen(t) && t.scheduled_date === date)
     .flatMap((t) => span(t) ?? [])
     .concat(taken)
     .sort((a, b) => a.from - b.from);
-  let at = date === world.today ? Math.max(MORNING, quarter(world.now + 5)) : MORNING;
+  let at = date === world.today ? Math.max(since, quarter(world.now + 5)) : since;
   const free: Span[] = [];
-  for (const { from, to } of [...busy, { from: NIGHT, to: NIGHT }]) {
-    if (from - at >= least) free.push({ from: at, to: Math.min(from, NIGHT) });
+  for (const { from, to } of [...busy.filter((b) => b.from < until), { from: until, to: until }]) {
+    if (from - at >= least) free.push({ from: at, to: from });
     at = Math.max(at, to);
   }
   return free;
 }
 
 /** Starts that fit, the most suitable hour of the day first. */
-function starts(date: string, length: number, wish: number, world: World, taken: Span[] = []): number[] {
+export function starts(date: string, length: number, wish: number, world: World, taken: Span[] = [], since?: number): number[] {
   const found: number[] = [];
-  for (const { from, to } of freeTime(date, world, taken, length)) {
+  for (const { from, to } of freeTime(date, world, taken, length, since === undefined ? undefined : { since, until: NIGHT })) {
     for (let at = quarter(from); at + length <= to; at += 15) found.push(at);
   }
   return found.sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish) || a - b);
@@ -90,15 +90,15 @@ function usualHour(title: string): number {
   return 10 * 60;
 }
 /** How long something like this takes when nobody said it. */
-const usualLength = (title: string) =>
+export const usualLength = (title: string) =>
   /^(?:call|phone|email|text|pay|buy|order|book|send|reply|print|water|clean|take out|pick up|drop)\b/i.test(title) ? 30 : HOUR;
 
 const times = (at: number, length: number) => ({ start_time: clock(at), end_time: clock(at + length) });
-const hour = (minutes: number, world: World) => formatTime(clock(minutes), world.timeFormat);
-const long = (minutes: number) =>
+export const hour = (minutes: number, world: World) => formatTime(clock(minutes), world.timeFormat);
+export const long = (minutes: number) =>
   minutes % HOUR === 0 ? count(minutes / HOUR, "hour") : minutes > HOUR ? `${Math.floor(minutes / HOUR)} h ${minutes % HOUR} min` : `${minutes} minutes`;
 
-function newTask(title: string, date: string, at: number | null, length: number, world: World): CreateTaskInput {
+export function newTask(title: string, date: string, at: number | null, length: number, world: World): CreateTaskInput {
   const kind = read(title, world);
   return {
     title,
@@ -151,7 +151,7 @@ export function lengthIn(text: string): { minutes: number; rest: string } | null
 /** "Find an hour for a walk tomorrow", "when can I study today?" */
 function findTime(text: string, world: World, tidy: (title: string) => string): Turn | null {
   const m =
-    text.match(/^(?:find|make|get|give|suggest)(?: me)? (?:(?:some|a|an|the|free|good|best) )*((?:(?:half an|one|two|three|\d+) ?(?:hours?|minutes?|mins?) )?)(?:(?:hours?|time|slot|space|room|gap)\b ?)?(?:slot |of time )?(?:for|to) (.+)$/i) ??
+    text.match(/^(?:find|make|get|give|suggest|set(?: aside)?|fix|choose|pick|keep)(?: me)? (?:(?:some|a|an|the|free|good|best) )*((?:(?:half an|one|two|three|\d+) ?(?:hours?|minutes?|mins?) )?)(?:(?:hours?|time|slot|space|room|gap)\b ?)?(?:slot |of time )?(?:for|to) (.+)$/i) ??
     text.match(/^(?:do i have|is there|have i got) (?:(?:any|enough|some|free) )*(?:time|room|space|a slot) (?:today |tomorrow )?()(?:for|to) (.+)$/i) ??
     text.match(/^(?:when|where|what time) (?:can|could|should) i (?:best )?(?:fit(?: in)?|do|go to|go for|have|take)?\s*()(.+)$/i) ??
     text.match(/^(?:can|could) i fit(?: in)? ()(.+)$/i);
@@ -196,7 +196,7 @@ function findTime(text: string, world: World, tidy: (title: string) => string): 
 
 // --- Arranging a day ---------------------------------------------------------
 
-const PLAN_WORDS = new Set("plan organize organise arrange sort structure schedule optimize optimise balance day days today tomorrow evening morning afternoon tasks task todo list out all whole entire make create give build suggest me good daily full nice better up timetable routine help rest remaining what should look like how can you".split(" "));
+const PLAN_WORDS = new Set("plan organize organise arrange sort structure schedule optimize optimise balance day days today tomorrow evening morning afternoon tasks task todo list out all whole entire make create give build suggest me good daily full nice better up timetable routine help rest remaining what should look like how can you everything work works planning properly now time free".split(" "));
 const RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
 
 function planWeek(next: boolean, world: World): Turn {
@@ -209,10 +209,11 @@ function planWeek(next: boolean, world: World): Turn {
   return that.length ? listing(that, world, `${lead}${free}${ask}`, true) : { reply: `${lead}${ask}`, memory: {} };
 }
 
-function planDay(text: string, world: World): Turn | null {
+/** @param sure It is clear that a day should be planned, whatever else was said. */
+export function planDay(text: string, world: World, sure = false): Turn | null {
   const verb = /^(?:plan|organi[sz]e|arrange|sort(?: out)?|structure|schedule|optimi[sz]e|balance)\b/i.test(text);
   const makes = /^(?:make|create|give|build|suggest)(?: me)? (?:(?:a|my|the|good|daily|nice|full|day) )*(?:plan|schedule|timetable|routine)\b/i.test(text);
-  if (!verb && !makes && !/^what should my day look like/i.test(text)) return null;
+  if (!sure && !verb && !makes && !/^what should my day look like/i.test(text)) return null;
   if (/\ba (?:new )?(?:task|event|meeting|reminder)\b/i.test(text)) return null;
   if (/\bmonth\b/i.test(text)) {
     return { reply: "I plan day by day, or one week at a time. Where shall we start?", choices: ["Plan my day", "Plan my week"], memory: {} };
@@ -220,9 +221,9 @@ function planDay(text: string, world: World): Turn | null {
   if (/\bweek\b/i.test(text)) return planWeek(/\bnext\b/i.test(text), world);
   const parsed = read(text, world);
   const rest = (parsed.title.toLowerCase().match(/[\p{L}']+/gu) ?? []).filter((w) => !/^(?:for|my|the|a|an|this|of|with|in|on|to|please|our)$/.test(w));
-  if (parsed.startTime || parsed.badDate || (parsed.hasTitle && rest.some((w) => !PLAN_WORDS.has(w)))) return null;
+  if (parsed.badDate || (!sure && (parsed.startTime || (parsed.hasTitle && rest.some((w) => !PLAN_WORDS.has(w)))))) return null;
   // "Make a plan" and "schedule tasks" say too little without a day.
-  if (!parsed.hasDate && !/\b(?:day|tasks?|evening|morning|afternoon|today|to-?do|list|plan|routine|timetable)\b/i.test(text)) return null;
+  if (!sure && !parsed.hasDate && !/\b(?:day|tasks?|evening|morning|afternoon|today|to-?do|list|plan|routine|timetable)\b/i.test(text)) return null;
 
   const date = parsed.hasDate ? parsed.scheduledDate : world.today;
   if (date < world.today) return null;
@@ -240,7 +241,12 @@ function planDay(text: string, world: World): Turn | null {
   const loose = that.filter((t) => !t.start_time).sort((a, b) => RANK[a.priority] - RANK[b.priority] || a.id - b.id);
   if (!loose.length) {
     const turn = listing(that, world, `${upper(dayName(date, world.today))} is arranged already: ${count(that.length, "task")}, and each has its time.`);
-    return { ...turn, choices: missed };
+    return {
+      ...turn,
+      reply: `${turn.reply} Is there more to do? Tell me what, and I find a time for it.`,
+      choices: missed,
+      memory: { ...turn.memory, waiting: { for: "things", date } },
+    };
   }
   const taken: Span[] = [];
   const placed: { task: TaskRecord; at: number; length: number }[] = [];
@@ -376,7 +382,7 @@ function study(message: string, world: World, tidy: (title: string) => string): 
 }
 
 /** Up to 7 sessions of an hour, spread over the days before. */
-export function towards(doing: string, name: string, day: string, known: boolean, world: World): Turn {
+export function towards(doing: string, name: string, day: string, known: boolean, world: World, { subjects = [], from = 17 * HOUR, length: size = HOUR }: { subjects?: string[]; from?: number; length?: number } = {}): Turn {
   const first = freeTime(world.today, world, [], HOUR).length && world.now < 19 * HOUR ? 0 : 1;
   const left = daysBetween(world.today, day);
   if (left < 0) return { reply: "That day has passed. Which day do you mean?", memory: { waiting: { for: "goal-day", doing, name } } };
@@ -386,29 +392,41 @@ export function towards(doing: string, name: string, day: string, known: boolean
   }
   const many = Math.min(7, days.length);
   const chosen = Array.from({ length: many }, (_, i) => days[many === 1 ? 0 : Math.round((i * (days.length - 1)) / (many - 1))]);
-  const title = `${doing}${name ? `${doing === "Write" || doing === "Read" || doing === "Learn" ? ":" : " for"} ${name}` : ""}`;
+  const joint = /^(?:Write|Read|Learn)$/.test(doing) ? ":" : doing === "Work" ? " on" : " for";
+  // In the middle of a title "Maths exam" is written small, but "NEET" and "My exam" are not.
+  const small = /^(?!My\b)[A-Z][a-z]+(?: |$)/.test(name) && joint !== ":" && !/^(?:English|Hindi|French|Spanish|German|Sanskrit)\b/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
+  const title = `${doing}${name ? `${joint} ${small}` : ""}`;
+  const titled = (i: number) => (subjects.length ? `${doing} ${subjects[i % subjects.length]}` : title);
   const sessions = (length: number) =>
     chosen.flatMap((date) => {
-      const [at] = starts(date, length, 17 * HOUR, world);
+      const [at] = starts(date, length, from, world);
       return at === undefined ? [] : [{ date, at }];
     });
   const build = (length: number): { actions: Action[]; reply: string } => {
     const found = sessions(length);
     const extra: Action[] = known || !name ? [] : [{ do: "add", task: { ...newTask(name, day, null, HOUR, world), priority: "high" } }];
     return {
-      actions: [...found.map(({ date, at }): Action => ({ do: "add", task: newTask(title, date, at, length, world) })), ...extra],
+      actions: [...found.map(({ date, at }, i): Action => ({ do: "add", task: newTask(titled(i), date, at, length, world) })), ...extra],
       reply: `Done! ${count(found.length, "session")} of ${long(length)} ${found.length === 1 ? "is" : "are"} in your plan${extra.length ? `, and "${name}" itself` : ""}. You can do it!`,
     };
   };
-  const hourly = sessions(HOUR);
+  const hourly = sessions(size);
   if (!hourly.length) return { reply: "I can't find a free hour on those days. Shall I look for half hours instead?", choices: ["Yes, do it", NO], memory: { waiting: { for: "yes", ...build(30), no: "Okay, I planned nothing." } } };
-  const lead = `Here is a plan ${name ? `for "${name}"` : ""} until ${dayName(day, world.today)}: ${count(hourly.length, "session")} of 1 hour.`.replace("  ", " ");
+  const lead = `Here is a plan ${name ? `for "${name}"` : ""} until ${dayName(day, world.today)}: ${count(hourly.length, "session")} of ${size === HOUR ? "1 hour" : long(size)}.`.replace("  ", " ");
   const short = "Make them 30 minutes";
   return {
-    reply: `${lead}\n${hourly.map(({ date, at }) => `• ${upper(shortDay(date, world.today))}, ${hour(at, world)}`).join("\n")}\nShall I add them?`,
+    reply: `${lead}\n${hourly.map(({ date, at }, i) => `• ${upper(shortDay(date, world.today))}, ${hour(at, world)}${subjects.length ? ` ${titled(i)}` : ""}`).join("\n")}\nShall I add them?`,
     speech: `${lead} The first is ${dayName(hourly[0].date, world.today)} at ${hour(hourly[0].at, world)}. Shall I add them?`,
-    choices: ["Yes, add them", short, NO],
-    memory: { waiting: { for: "yes", ...build(HOUR), no: "Okay, I planned nothing.", or: { [short]: build(30) } } },
+    choices: ["Yes, add them", ...(size > 30 ? [short] : []), NO],
+    memory: {
+      waiting: {
+        for: "yes",
+        ...build(size),
+        no: "Okay, I planned nothing.",
+        ...(size > 30 ? { or: { [short]: build(30) } } : {}),
+        plan: { kind: "days", date: world.today, name: doing, subjects, length: size, minutes: null, many: null, from, until: null, exam: { title: name, day, known }, items: [] },
+      },
+    },
   };
 }
 
@@ -576,6 +594,8 @@ export function think(text: string, world: World, tidy: (title: string) => strin
     planDay(text, world) ??
     whenFree(text, world) ??
     findTime(text, world, tidy) ??
+    // "Plan the budget" needs an hour, not a copy of the sentence.
+    (/^plan (?:(?:my|the|our|a|an) )?\w+(?: \w+){0,4}$/i.test(text) && !read(text, world).hasDate && !read(text, world).startTime ? findTime(`find time to ${text}`, world, tidy) : null) ??
     lighten(text, world)
   );
 }

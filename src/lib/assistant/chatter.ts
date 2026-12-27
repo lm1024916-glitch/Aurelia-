@@ -289,6 +289,14 @@ export function guess(message: string, world: World, tidy: (title: string) => st
     };
   }
 
+  // News about something that is not in the plan.
+  if (/^i(?:'ve| have)? (?:just |already )?(?:studied|finished|completed|revised|practi[sc]ed|exercised|cleaned|cooked|wrote|gave)\b/i.test(text)) {
+    return { reply: "Well done! It isn't among your open tasks, so there is nothing to tick off.", choices: ["What's next?", "What do I have today?"], memory: {} };
+  }
+
+  const ready = text.match(/^i(?:'m| am) (?:all |fully |so )?(?:ready|prepared) for (?:my |the |an? )?(.{3,40})$/i);
+  if (ready) return { reply: `That's great! Good luck with your ${ready[1].toLowerCase()}!`, choices: ["What's next?", "What do I have today?"], memory: {} };
+
   // It may be something to do.
   const parsed = read(text, world);
   const title = parsed.hasTitle ? tidy(parsed.title) : "";
@@ -329,12 +337,22 @@ export function guess(message: string, world: World, tidy: (title: string) => st
 /** What the support assistant says when someone asks it to do the work itself. */
 export function howInstead(turn: Turn, message: string, isPro: boolean): Turn {
   const { waiting } = turn.memory;
+  const steps = waiting?.for === "yes" && waiting.actions.length > 1 && waiting.actions.every((a) => a.do === "add");
+  const plans = waiting?.for === "event-day" || steps || (waiting?.for === "yes" && Boolean(waiting.plan));
+  if (plans || /\b(?:plan|arrange|organi[sz]e) my (?:day|week|schedule|time)\b/i.test(message)) {
+    return {
+      reply: `I explain things here, but I don't plan for you. To do it yourself, press the plus button and add each part with its time, like "Study maths at 5".\n${isPro ? "Your main assistant, in the top right corner, can build the whole plan for you." : "Or let the main assistant build the whole plan for you. It is in the top right corner and part of Pro."}`,
+      choices: [OPEN_MAIN, "How do I add a task?"],
+      link: { label: "Open Today", href: "/today" },
+      memory: {},
+    };
+  }
   const kind =
     turn.actions?.[0]?.do ??
     (!waiting ? "list" : waiting.for === "yes" ? waiting.actions[0]?.do : waiting.for === "target" || waiting.for === "pick" ? "change" : "add");
   const line = upper(
     clean(message)
-      .replace(/^(?:(?:please|can you|could you|i want to|i need to|i have to)\s+)*(?:(?:add|create|schedule|put|set|make|remind me(?: to| about)?)\s+)?(?:(?:a|an|the|my) (?:new )?(?:task|event|reminder)s?\b(?: (?:to|for|called))?\s*)?/i, "")
+      .replace(/^(?:(?:please|can you|could you|i want to|i need to|i have to|i have(?: got)?|i've got|i got)\s+)*(?:(?:an?|the)\s+(?!(?:new )?(?:task|event|reminder)))?(?:(?:add|create|schedule|put|set|make|remind me(?: to| about)?)\s+)?(?:(?:a|an|the|my) (?:new )?(?:task|event|reminder)s?\b(?: (?:to|for|called))?\s*)?/i, "")
       .replace(/"/g, "")
   ).slice(0, 60);
   const example = turn.actions || waiting?.for === "yes" ? line : "Dentist on Friday at 4";
