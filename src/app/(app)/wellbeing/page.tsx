@@ -114,7 +114,7 @@ function WellbeingHubContent() {
               Restore Purchases
             </button>
             <Link
-              href="/settings"
+              href="/settings?open=subscription"
               className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               Plan settings

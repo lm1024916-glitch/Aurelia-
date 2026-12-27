@@ -42,8 +42,8 @@ export function ThemeGrid({
                 : "border-transparent hover:border-[var(--border-strong)]"
             } ${locked ? "cursor-not-allowed" : ""}`}
           >
-            <span data-theme={preset.id} className={`relative block ${large ? "h-40" : "h-[72px]"}`}>
-              <LivingScene simple={!large} height={large ? "8.5rem" : "72px"} />
+            <span data-theme={preset.id} className={`relative block ${large ? "h-28 sm:h-32" : "h-[72px]"}`}>
+              <LivingScene simple height={large ? "6.75rem" : "72px"} />
               {(locked || active) && (
                 <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--accent-primary)]">
                   {locked ? <Lock className="h-3 w-3" /> : <Check className="h-3.5 w-3.5 stroke-[3]" />}
@@ -144,7 +144,7 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
               />
               {!isPro && (
                 <Link
-                  href="/settings"
+                  href="/settings?open=subscription"
                   onClick={() => setOpen(false)}
                   className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-primary)] transition hover:bg-[var(--accent-soft)]"
                 >

@@ -2305,7 +2305,7 @@ export function AureliaProvider({
                       )}
                     </div>
                   )}
-                  <p className="truncate font-medium text-[var(--text-primary)]">
+                  <p className="line-clamp-3 break-words font-medium text-[var(--text-primary)]">
                     {toast.message}
                   </p>
                   {toast.actionLabel && toast.onAction && (

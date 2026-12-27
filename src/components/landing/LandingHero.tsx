@@ -68,7 +68,7 @@ export function LandingHero({
             >
               Try it live
             </a>
-            <PwaInstallButton variant="button" />
+            <PwaInstallButton />
           </div>
           <div role="group" aria-label="Change the view" className="mt-5 flex w-fit items-center rounded-full bg-[var(--bg-surface)] px-1.5">
             {THEME_PRESETS.map((preset) => (

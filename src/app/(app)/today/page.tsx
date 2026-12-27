@@ -486,7 +486,7 @@ export default function TodayPage() {
               </span>
             </Link>
           )}
-          <Link href="/settings#reminder-song" className={SHORTCUT_CLASS}>
+          <Link href="/settings?open=reminder-song" className={SHORTCUT_CLASS}>
             {resolveReminderSongId(profile.reminder_song) === "off" ? (
               <VolumeX className="h-4 w-4 text-[var(--text-muted)]" />
             ) : (

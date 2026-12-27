@@ -194,7 +194,7 @@ export const TOPICS: Topic[] = [
       "remind me 10 minutes earlier",
     ],
     answer: "Add or edit a task and give it a start time. Then choose the reminder and its melody in the same window. Allow notifications for {app} when your phone or browser asks.",
-    link: { label: "Open Settings", href: "/settings" },
+    link: { label: "Open Settings", href: "/settings?open=alerts" },
   },
   {
     id: "reminder-problem",
@@ -225,8 +225,8 @@ export const TOPICS: Topic[] = [
       "reminder volume is too low",
       "reminder has no sound",
     ],
-    answer: "Try these steps.\n1. In Settings, press Enable OS Alerts and choose Allow.\n2. Check that Task Reminder Melody is on, then press Test 30s Reminder.\n3. Turn up the volume and switch off silent or Do Not Disturb.\n4. If alerts are blocked, allow notifications for {app} in your phone or browser settings.\n5. On a computer, keep {app} open in a tab.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "Try these steps.\n1. In Settings, open Alerts, press Allow pop-ups and choose Allow.\n2. In the same window, check that Task alerts is on, then press Test a reminder. If you hear no song, open Reminder song in Settings and turn it on.\n3. Turn up the volume and switch off silent or Do Not Disturb.\n4. If alerts are blocked, allow notifications for {app} in your phone or browser settings.\n5. On a computer, keep {app} open in a tab.",
+    link: { label: "Open Settings", href: "/settings?open=alerts" },
   },
   {
     id: "reminder-song",
@@ -245,8 +245,8 @@ export const TOPICS: Topic[] = [
       "choose another reminder sound",
       "I don't like the reminder tune",
     ],
-    answer: "In Settings, go to Task Reminder Melody. Choose a melody there, upload your own song, or turn the song off. Your own song stays on this device only.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "In Settings, open Reminder song. Choose a melody there, use your own song, or turn the song off. Your own song stays on this device only.",
+    link: { label: "Open Settings", href: "/settings?open=reminder-song" },
   },
   {
     id: "calendar",
@@ -503,7 +503,7 @@ export const TOPICS: Topic[] = [
       "am I paying right now",
     ],
     answer: "{plan} {renewal}",
-    link: { label: "Open Settings", href: "/settings" },
+    link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {
     id: "buy-pro",
@@ -523,8 +523,8 @@ export const TOPICS: Topic[] = [
       "can I pay by upi",
       "how do I get the paid version",
     ],
-    answer: "Log in on the {app} website and press Upgrade to Pro in Settings or Digital Wellbeing. Payment is through Stripe. If you are under 18, a parent or guardian needs to agree and pay.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "Log in on the {app} website and open Settings, then Subscription, and press Upgrade to Pro. Payment is through Stripe. If you are under 18, a parent or guardian needs to agree and pay.",
+    link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {
     id: "cancel-pro",
@@ -546,8 +546,8 @@ export const TOPICS: Topic[] = [
       "turn off automatic payment",
       "I don't need pro any more",
     ],
-    answer: "In Settings, press Manage Billing and cancel there. You keep Pro until the end of the time you paid for, and you won't be charged again.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "In Settings, open Subscription, press Manage Billing and cancel there. You keep Pro until the end of the time you paid for, and you won't be charged again.",
+    link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {
     id: "pro-missing",
@@ -569,7 +569,7 @@ export const TOPICS: Topic[] = [
       "pro disappeared from my account",
       "I paid yesterday but digital wellbeing is locked",
     ],
-    answer: "First check that you are logged in with the email you paid with. Then press Restore Purchases in Digital Wellbeing or Settings. It checks your payment and turns Pro on.",
+    answer: "First check that you are logged in with the email you paid with. Then open Settings, then Subscription, and press Restore Purchases. It checks your payment and turns Pro on.",
     link: { label: "Open Digital Wellbeing", href: "/wellbeing" },
   },
   {
@@ -592,7 +592,7 @@ export const TOPICS: Topic[] = [
       "payment page is stuck",
     ],
     answer: "Try these steps.\n1. Check the card number, date and code, and that your bank allows online and international payments.\n2. Try another card.\n3. Pay on the {app} website, because Pro can't be bought in the Android app.\nIf a payment failed, no money should be taken.",
-    link: { label: "Open Settings", href: "/settings" },
+    link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {
     id: "refund",
@@ -674,8 +674,8 @@ export const TOPICS: Topic[] = [
       "use a 24 hour clock",
       "change the clock format",
     ],
-    answer: "In Settings, under Profile & Rhythm, you can change your display name and the time format.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "In Settings, open Profile to change your name, or Time to switch between 2:30 PM and 14:30.",
+    link: { label: "Open Settings", href: "/settings?open=profile" },
   },
   {
     id: "change-email",
@@ -709,8 +709,8 @@ export const TOPICS: Topic[] = [
       "remove all my data",
       "I don't want this account anymore",
     ],
-    answer: "In Settings, press Delete Account and type DELETE. It removes your account and everything in it, and cancels Pro. This can't be undone, so you may want to download your data first.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "In Settings, open Delete account, type DELETE and press Delete my account. It removes your account and everything in it, and cancels Pro. This can't be undone, so you may want to download your data first.",
+    link: { label: "Open Settings", href: "/settings?open=delete-account" },
   },
   {
     id: "export-data",
@@ -728,8 +728,8 @@ export const TOPICS: Topic[] = [
       "save my data to my computer",
       "print my tasks",
     ],
-    answer: "In Settings, press Download my data to get everything we keep about you. It's free. The spreadsheet of your tasks is part of Pro.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "In Settings, open Download my data to get everything we keep about you. It's free. The spreadsheet of your tasks is part of Pro.",
+    link: { label: "Open Settings", href: "/settings?open=data" },
   },
   {
     id: "privacy",
@@ -792,8 +792,8 @@ export const TOPICS: Topic[] = [
       "I don't like the colors",
       "how to unlock a theme",
     ],
-    answer: "Press the paint palette, or open Settings, and pick a view. Warm Linen and Minimalist Snow are free. Midnight Obsidian (dark) and Botanical Mist are part of Pro.",
-    link: { label: "Open Settings", href: "/settings" },
+    answer: "Press the paint palette, or open Theme in Settings, and pick a view. Warm Linen and Minimalist Snow are free. Midnight Obsidian (dark) and Botanical Mist are part of Pro.",
+    link: { label: "Open Settings", href: "/settings?open=theme" },
   },
   {
     id: "devices",
