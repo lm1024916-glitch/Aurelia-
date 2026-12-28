@@ -54,6 +54,14 @@ export const isRazorpayConfigured = () =>
 export const isRazorpayWebhookConfigured = () => env("RAZORPAY_WEBHOOK_SECRET") !== null;
 /** With a test key nobody really pays, so only the owner may use the payment page. */
 export const isRazorpayTestMode = () => !getRazorpayKeyId()?.startsWith("rzp_live_");
+/**
+ * May this person start paying? A real key alone sells nothing: the owner also has to
+ * write RAZORPAY_LIVE_PAYMENTS=on. Only new purchases ask this, so people who already
+ * pay can always renew, restore and cancel.
+ */
+export const canBuyPro = (isOwner: boolean) =>
+  isRazorpayConfigured() &&
+  (isRazorpayTestMode() ? isOwner : env("RAZORPAY_LIVE_PAYMENTS")?.toLowerCase() === "on");
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const id = getRazorpayKeyId();

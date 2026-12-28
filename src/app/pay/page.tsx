@@ -6,7 +6,7 @@ import { getAccessState } from "@/lib/access";
 import { getServerAppContext } from "@/lib/auth";
 import { isProAccount } from "@/lib/plans";
 import { readCycle } from "@/lib/pricing";
-import { isRazorpayConfigured, isRazorpayTestMode } from "@/lib/razorpay";
+import { canBuyPro, isRazorpayTestMode } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Get Pro" };
@@ -34,7 +34,7 @@ export default async function PayPage({
       email={ctx.profile.email}
       teen={ctx.profile.age_group === "teen"}
       hasPro={isProAccount(ctx.profile, ctx.isSuperAdmin) && !(test && ctx.isSuperAdmin)}
-      open={isRazorpayConfigured() && (!test || ctx.isSuperAdmin)}
+      open={canBuyPro(ctx.isSuperAdmin)}
       test={test}
     />
   );

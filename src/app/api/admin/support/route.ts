@@ -4,6 +4,7 @@ import { resolveSafeRequestOrigin } from "@/lib/authRedirect";
 import { getLegalOperator } from "@/lib/legal";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
 import {
+  canBuyPro,
   isRazorpayConfigured,
   isRazorpayTestMode,
   isRazorpayWebhookConfigured,
@@ -32,6 +33,7 @@ export async function GET() {
   if (error) console.error("Support inbox could not be loaded:", error.message);
 
   const operator = getLegalOperator();
+  const realKey = isRazorpayConfigured() && !isRazorpayTestMode();
   return NextResponse.json({
     ready: !error,
     threads: data ?? [],
@@ -39,7 +41,8 @@ export async function GET() {
     setup: [
       { id: "secret", done: Boolean(createAdminClient()), name: "SUPABASE_SECRET_KEY", label: "Parent permission and the support assistant" },
       { id: "email", done: isMailConfigured(), name: "SMTP_USER and SMTP_PASS", label: "Emails to parents, users and you" },
-      { id: "razorpay", done: isRazorpayConfigured() && isRazorpayWebhookConfigured() && !isRazorpayTestMode(), name: "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET", label: isRazorpayConfigured() && isRazorpayTestMode() ? "Pro payments (test key now: only you can open the payment page)" : "Pro payments" },
+      { id: "razorpay", done: realKey && isRazorpayWebhookConfigured(), name: "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET", label: isRazorpayConfigured() && isRazorpayTestMode() ? "Pro payments (test key now: only you can open the payment page)" : "Pro payments" },
+      { id: "sales", done: !realKey || canBuyPro(false), name: "RAZORPAY_LIVE_PAYMENTS, with the value on", label: "Real payments (off now: nobody can buy Pro)" },
       { id: "legal", done: Boolean(operator.name && operator.address && operator.governingLaw), name: "LEGAL_OPERATOR_NAME, LEGAL_OPERATOR_ADDRESS and LEGAL_GOVERNING_LAW", label: "Your details in the Privacy Policy and Terms" },
       { id: "inbox", done: ctx.settings.support_email !== DEFAULT_SUPPORT_EMAIL, name: "Support Contact Email, below", label: "A support address that you can open" },
     ],
