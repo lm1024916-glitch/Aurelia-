@@ -74,9 +74,19 @@ const ANDROID_PAUSE = 3500;
 const STOPPING = 800;
 const ANDROID_STOPPING = 2500;
 /** Android stops after half a second of quiet. It listens again, this long, for the rest of the sentence. */
-const GO_ON = 2200;
+const GO_ON = 2800;
+/** A sentence that sounds complete: people often add something, so it listens once more. */
+const ADD_MORE = 1600;
 /** The rest came, but without words. Saying it again takes longer. */
 const SAY_AGAIN = 6000;
+const SAY_MORE_AGAIN = 3500;
+/**
+ * Android needs about half a second to notice a voice. When it notices one sooner after the
+ * microphone opened again, the person was already talking, and the first words are lost.
+ */
+const CUT = 600;
+/** A sentence can come in this many pieces. */
+const MOST_ROUNDS = 8;
 /** Android gives up after five quiet seconds. It listens again until this much time has passed. */
 const PATIENCE = 25_000;
 /** A voice that makes no sound by then doesn't work. The first time, phones need several seconds. */
@@ -96,6 +106,14 @@ const DAY = /^(?:on |for |next |this )*(?:today|tomorrow|tonight|(?:mon|tues|wed
 /** Whether the person is probably only taking a breath. */
 const goesOn = (words: string) =>
   UNFINISHED.test(words) || DAY.test(words) || (TELLS.test(words) && !HOUR.test(words) && !DONE.test(words));
+
+/** Short answers and orders. Nobody wants to wait after "yes". */
+const QUICK =
+  /^(?:(?:ok(?:ay)?|please|and|so|oh|no|yes|yeah)\b[\s,]*)*(?:yes|yeah|yep|yup|no|nope|nah|sure|ok(?:ay)?|correct|right|do it|go ahead|undo(?: (?:that|it|this))?|stop|cancel|(?:good)?bye|good night|never ?mind|(?:delete|add|move|save) (?:it|that|them)|(?:the )?(?:first|second|third|last|both|all)(?: one)?)$/i;
+const ASKED = /^(?:what|when|which|where|how|who|do i|am i|is|are)\b.*\b(?:today|tomorrow|tonight|week|now|next|do)$/i;
+/** How long to listen for more, after Android stopped by itself. Zero: this was all. */
+const restFor = (words: string) =>
+  goesOn(words) ? GO_ON : QUICK.test(words) || ASKED.test(words) || DONE.test(words) ? 0 : ADD_MORE;
 
 /** One turn of the person. On Android it takes several rounds of listening. */
 interface Round {
@@ -229,6 +247,8 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     let pause: ReturnType<typeof setTimeout> | undefined;
     let stopping = false;
     let spoke = false;
+    let opened = 0;
+    let cut = false;
     const mine = () => listening.current === mic;
     const use = (words: string[]) => {
       clearTimeout(pause);
@@ -259,10 +279,12 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     mic.onaudiostart = () => {
       if (!mine()) return;
       worked.current = true;
+      opened = Date.now();
       setReady(true);
-      if (before.length && !guesses.length) waitForRest(again ? SAY_AGAIN : GO_ON);
+      if (before.length && !guesses.length) waitForRest(!again ? restFor(before[0]) : goesOn(before[0]) ? SAY_AGAIN : SAY_MORE_AGAIN);
     };
     mic.onspeechstart = () => {
+      if (!spoke) cut = kind === "android" && before.length > 0 && !again && Date.now() - opened < CUT;
       spoke = true;
       if (mine() && before.length && !guesses.length) waitForRest(SAY_AGAIN);
     };
@@ -299,14 +321,24 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
       setReady(false);
       const fine = !problem || problem === "no-speech" || problem === "no-match";
       if (guesses.length) {
-        // "I have a meeting", and the phone stopped by itself: the rest is still coming.
-        if (fine && kind !== "computer" && !stopping && !said.current && rounds < 4 && goesOn(guesses[0])) {
+        // "With Rahul in the office" arrived as "office". Asking again is better than a wrong task.
+        if (cut && fine && !said.current && rounds < MOST_ROUNDS) {
+          setMissed((times) => times + 1);
+          return listen({ before, rounds: rounds + 1, until, again: true });
+        }
+        // The phone stopped by itself, but the person may only be taking a breath.
+        const more = kind === "android" ? restFor(guesses[0]) > 0 : kind === "iphone" && goesOn(guesses[0]);
+        if (fine && more && !stopping && !said.current && rounds < MOST_ROUNDS) {
           return listen({ before: guesses.slice(0, 2), rounds: rounds + 1, until });
         }
         return use(guesses);
       }
       if (spoke) setMissed((times) => times + 1);
-      if (before.length) return spoke && fine && !said.current && rounds < 4 ? listen({ before, rounds: rounds + 1, until, again: true }) : use(before);
+      if (before.length) {
+        // Noise in the room must not keep a complete sentence waiting for long.
+        const ask = spoke && fine && !said.current && rounds < MOST_ROUNDS && (!again || goesOn(before[0]));
+        return ask ? listen({ before, rounds: rounds + 1, until, again: true }) : use(before);
+      }
       setHeard("");
       // People think before they talk. It goes on listening for a while.
       if (fine && worked.current && Date.now() < until) return listen({ before: [], rounds: 0, until });

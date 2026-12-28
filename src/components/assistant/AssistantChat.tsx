@@ -348,15 +348,18 @@ export function AssistantChat({
                 <Mic className="h-6 w-6" />
               )}
             </span>
-            <span
-              data-voice-label
-              className="line-clamp-4 min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-[var(--text-primary)]"
-            >
-              {voice.heard
-                ? voice.heard + (voice.missed && voice.state === "listening" ? "... I didn't get the rest. Please say it again." : "")
-                : shows === "listening" && voice.missed
-                  ? MISSED[voice.missed > 1 ? 1 : 0]
-                  : VOICE_LABEL[shows]}
+            <span className="min-w-0 flex-1">
+              <span
+                data-voice-label
+                className="line-clamp-4 break-words text-[15px] font-semibold leading-snug text-[var(--text-primary)]"
+              >
+                {voice.heard || (shows === "listening" && voice.missed ? MISSED[voice.missed > 1 ? 1 : 0] : VOICE_LABEL[shows])}
+              </span>
+              {voice.heard && voice.state === "listening" && (
+                <span className={`mt-1 block text-[13px] leading-snug ${voice.missed ? "font-bold text-[var(--text-primary)]" : "text-[var(--text-secondary)]"}`}>
+                  {voice.missed ? "I didn't get the rest. Please say it again." : "Go on, or tap here when you are done."}
+                </span>
+              )}
             </span>
           </button>
           <button
