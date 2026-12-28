@@ -21,6 +21,7 @@ import { getTimeGreeting } from "@/lib/date";
 
 export { greeting, saysAgain, saysBye } from "@/lib/assistant/chatter";
 export { remember, takeBack } from "@/lib/assistant/commands";
+export { repair } from "@/lib/assistant/hearing";
 
 export const learn = (taught: Parameters<typeof mergeTopics>[0]) => new Matcher(mergeTopics(taught));
 

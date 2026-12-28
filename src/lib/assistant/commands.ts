@@ -146,7 +146,8 @@ function toTarget(parsed: ParsedNaturalTask): Target | null {
 }
 
 /** Reads text that is only a day or a time, like "Friday at 6" or "6 pm instead". */
-function onlyWhen(text: string, world: World): Target | null {
+function onlyWhen(said: string, world: World): Target | null {
+  const text = said.replace(/(\d) ?o'clock\b/gi, "$1");
   const parsed = read(
     text.replace(/^(?:make it|change it to|move it to|no,? )\s*/i, "").replace(/\b(?:instead|then|please|is (?:fine|good|okay|ok))\b/gi, ""),
     world
@@ -1301,6 +1302,21 @@ function adjustAll(text: string, waiting: Open, world: World): Turn | null {
 
 const STUDIES = /^(?:study|studying|revise|revision|homework)\b/i;
 
+type NewTask = Extract<Action, { do: "add" }>["task"];
+
+/** "Tomorrow at 3 with John": the day, the time and the person for new tasks. */
+function filled(tasks: NewTask[], said: string, day: string | null, world: World, memory: Memory): Turn | null {
+  const text = said.replace(/(\d) ?o'clock\b/gi, "$1");
+  const more = tasks.length === 1 ? read(text, world) : null;
+  const who = more?.hasTitle && /^(?:with|at|in|about) \p{L}/iu.test(more.title) ? more : null;
+  const all = who ? [{ ...tasks[0], title: `${tasks[0].title} ${who.title}`.slice(0, 300) }] : tasks;
+  const when = who ? toTarget(who) : (onlyWhen(text, world) ?? bareHour(text, world));
+  const to = when && !when.date && when.start ? { ...when, date: day && day > world.today ? day : (timeToMinutes(when.start) ?? 0) > world.now ? world.today : addDays(world.today, 1) } : when;
+  if (!to?.date) return null;
+  if (to.date < world.today) return { reply: "That day has passed too. Which day should I use?", memory };
+  return added(all.map((t) => ({ ...t, scheduled_date: to.date!, ...(to.start ? { start_time: to.start, end_time: to.end ?? clock(Math.min(DAY_END, timeToMinutes(to.start)! + 60)) } : {}) })), world);
+}
+
 function answer(text: string, waiting: Waiting, world: World, memory: Memory): Turn | null {
   if (waiting.for === "yes") {
     const changed = adjustAll(text, waiting, world);
@@ -1308,8 +1324,14 @@ function answer(text: string, waiting: Waiting, world: World, memory: Memory): T
     const other = Object.entries(waiting.or ?? {}).find(([label]) => label.toLowerCase() === text.toLowerCase());
     if (other) return { ...other[1], choices: [UNDO], memory: {} };
     if (YES_SAID.test(text) || (/^(?:delete|add)(?: (?:it|them|that|the next \d+))?$/i.test(text))) return { reply: waiting.reply, actions: waiting.actions, choices: [UNDO], memory: {} };
-    if (NO_SAID.test(text)) return { reply: waiting.no, memory: { about: memory.about } };
-    return null;
+    // "No, tomorrow" is another day, and not a no.
+    const instead = /^no\b[\s,.]*(?:(?:i (?:said|mean|meant)|it(?:'s| is)|for|on|at)\b\s*)*(?:today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d)/i.test(text);
+    if (NO_SAID.test(text) && !instead) return { reply: waiting.no, memory: { about: memory.about } };
+    // "Shall I add Meeting for today?" "Tomorrow at 3 with Rahul." Phones often cut a sentence there.
+    const [one] = waiting.actions;
+    if (one?.do !== "add" || waiting.actions.length > 1 || waiting.plan || waiting.offer) return null;
+    const rest = text.replace(/^(?:(?:yes|yeah|no|ok(?:ay)?|sorry|actually|and|but|for|make it|it(?:'s| is| will be)|i (?:said|mean|meant))\b[\s,.]*)+/i, "");
+    return rest ? filled([one.task], rest, one.task.scheduled_date, world, memory) : null;
   }
   if (NO_SAID.test(text)) return { reply: waiting.for === "things" && waiting.soft ? "Okay. I'm here when you need me." : "Okay, I changed nothing.", memory: { about: memory.about } };
 
@@ -1333,17 +1355,7 @@ function answer(text: string, waiting: Waiting, world: World, memory: Memory): T
     const tasks = world.tasks.filter((t) => waiting.ids.includes(t.id));
     return to && tasks.length ? work({ kind: "move", to }, tasks, world) : null;
   }
-  if (waiting.for === "day") {
-    // "Tomorrow at 3 with John"
-    const more = waiting.tasks.length === 1 ? read(text, world) : null;
-    const who = more?.hasTitle && /^(?:with|at|in|about) \p{L}/iu.test(more.title) ? more : null;
-    const tasks = who ? [{ ...waiting.tasks[0], title: `${waiting.tasks[0].title} ${who.title}`.slice(0, 300) }] : waiting.tasks;
-    const said = who ? toTarget(who) : (onlyWhen(text, world) ?? bareHour(text, world));
-    const to = said && !said.date && said.start ? { ...said, date: (timeToMinutes(said.start) ?? 0) > world.now ? world.today : addDays(world.today, 1) } : said;
-    if (!to?.date) return null;
-    if (to.date < world.today) return { reply: "That day has passed too. Which day should I use?", memory };
-    return added(tasks.map((t) => ({ ...t, scheduled_date: to.date!, ...(to.start ? { start_time: to.start, end_time: to.end ?? clock(Math.min(DAY_END, timeToMinutes(to.start)! + 60)) } : {}) })), world);
-  }
+  if (waiting.for === "day") return filled(waiting.tasks, text, null, world, memory);
   if (waiting.for === "things") {
     if (YES_SAID.test(text)) return { reply: waiting.soft ? `Great! What do you want to do ${dayName(waiting.date, world.today).split(",")[0]}? Tell me all of it in one go.` : "Great! What is it? Tell me all of it in one go.", memory: { waiting } };
     // Asked in passing: only what is clearly something to do counts as the answer.
@@ -1512,6 +1524,10 @@ export function readCommand(message: string, memory: Memory, world: World, stric
 
   // A new command or question may come instead of the answer that was asked for.
   const fresh = QUESTION.test(text) || asksForPlan(text) || new RegExp(`^(?:${VERB})\\b`, "i").test(text);
+  // "Add it again?" "Undo that" closes the question. It is never the name of a task.
+  if (memory.waiting && !(memory.waiting.for === "things" && memory.waiting.soft) && /^(?:undo|revert)(?: (?:that|it|this|please))*$/i.test(bare)) {
+    return answer("no", memory.waiting, world, memory);
+  }
   if (memory.waiting) {
     const reply = answer(bare, memory.waiting, world, memory) ?? (text !== bare ? answer(text, memory.waiting, world, memory) : null);
     // "Add milk" is a new command. "Book flights" may be the name it asked for.
@@ -1561,6 +1577,18 @@ export function readCommand(message: string, memory: Memory, world: World, stric
     const step = shift(` ${command}`, false);
     const go = to ?? (step && !step.rest ? step.to : null);
     if (go) return doJob("it", { kind: "move", to: go }, world, memory, true);
+    // "Tomorrow at 3 with Rahul", right after "I have a meeting"
+    const both = command.match(/^(.+?),? (with (?!\d)\p{L}.{1,60})$/iu);
+    const then = both && memory.about.length === 1 ? onlyWhen(both[1].replace(/^(?:and |it(?:'s| is) )+/i, ""), world) : null;
+    const last = then && world.tasks.find((t) => t.id === memory.about![0] && isOpen(t));
+    if (last && !/\bwith\b/i.test(last.title)) {
+      const moved = doJob("it", { kind: "move", to: then }, world, memory, true);
+      const title = `${last.title} ${both![2]}`.slice(0, 300);
+      const named = doJob("it", { kind: "rename", title }, world, memory, true);
+      if (moved?.actions?.length && named?.actions?.length && !moved.memory.waiting) {
+        return { ...moved, reply: moved.reply.replace(`"${last.title}"`, `"${title}"`), speech: undefined, actions: [...moved.actions, ...named.actions] };
+      }
+    }
   }
   // Only a day: what is planned then?
   if (!strict && !memory.waiting && onlyWhen(command, world)?.date && !onlyWhen(command, world)?.start) return lists(`what do I have ${command}`, world, memory);

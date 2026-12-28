@@ -162,10 +162,12 @@ const Said = memo(function Said({
 
 const VOICE_LABEL = {
   off: "",
-  listening: "I'm listening...",
+  listening: "Talk now, I'm listening.",
   thinking: "One moment...",
-  speaking: "Tap the circle to talk.",
+  speaking: "I'm answering. Tap here to talk.",
 };
+/** It noticed talking, but the phone understood no words: the first time, and after that. */
+const MISSED = ["I didn't get the words. Please say it again.", "I still don't get the words. Please talk a little slower and closer to the phone."];
 
 /** The conversation with one of the two assistants. */
 export function AssistantChat({
@@ -216,6 +218,8 @@ export function AssistantChat({
   };
   const voice = useVoice(who, (guesses) => void ask(guesses, true));
   const talking = voice.state !== "off";
+  // "Talk now" appears only when the microphone is really open.
+  const shows = voice.state === "listening" && !voice.ready ? "thinking" : voice.state;
 
   useEffect(() => {
     const log = logRef.current;
@@ -330,20 +334,31 @@ export function AssistantChat({
             type="button"
             onClick={voice.state === "speaking" ? voice.interrupt : voice.finish}
             aria-label={voice.state === "speaking" ? "Stop reading and listen" : "I finished talking"}
-            className={`${ROUND} h-16 w-16 active:scale-95 ${who === "main" ? "" : "assistant-mic relative bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"}`}
-            data-state={voice.state}
+            className="flex min-w-0 flex-1 items-center gap-4 rounded-[24px] text-left active:opacity-80"
           >
-            {who === "main" ? (
-              <AssistantOrb size={56} state={voice.state} />
-            ) : voice.state === "speaking" ? (
-              <Volume2 className="h-6 w-6" />
-            ) : (
-              <Mic className="h-6 w-6" />
-            )}
+            <span
+              className={`${ROUND} h-16 w-16 ${who === "main" ? "" : "assistant-mic relative bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"}`}
+              data-state={shows}
+            >
+              {who === "main" ? (
+                <AssistantOrb size={56} state={shows} />
+              ) : voice.state === "speaking" ? (
+                <Volume2 className="h-6 w-6" />
+              ) : (
+                <Mic className="h-6 w-6" />
+              )}
+            </span>
+            <span
+              data-voice-label
+              className="line-clamp-4 min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-[var(--text-primary)]"
+            >
+              {voice.heard
+                ? voice.heard + (voice.missed && voice.state === "listening" ? "... I didn't get the rest. Please say it again." : "")
+                : shows === "listening" && voice.missed
+                  ? MISSED[voice.missed > 1 ? 1 : 0]
+                  : VOICE_LABEL[shows]}
+            </span>
           </button>
-          <p className="line-clamp-4 min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
-            {voice.heard || VOICE_LABEL[voice.state]}
-          </p>
           <button
             type="button"
             autoFocus

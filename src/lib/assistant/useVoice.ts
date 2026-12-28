@@ -33,6 +33,8 @@ interface Recognition extends EventTarget {
   start(): void;
   stop(): void;
   abort(): void;
+  onaudiostart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   onresult: ((event: { results: ArrayLike<Heard> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -64,14 +66,49 @@ export const NO_VOICE =
 /** After the last word it waits this long. A sentence that isn't finished gets longer. */
 const PAUSE = 1100;
 const LONG_PAUSE = 2300;
-/** Phones send the words in bursts, so they get a little more time. */
+/** iPhones send the words in bursts, so they get a little more time. */
 const PHONE_EXTRA = 350;
-/** Some browsers are slow to say that they stopped listening. Nobody waits for that. */
+/** Android notices the end of a sentence itself. This is only for when it doesn't. */
+const ANDROID_PAUSE = 3500;
+/** Some browsers are slow to say that they stopped listening. Nobody waits longer than that. */
 const STOPPING = 800;
-/** A voice that makes no sound by then doesn't work. */
-const SILENT = 2500;
+const ANDROID_STOPPING = 2500;
+/** Android stops after half a second of quiet. It listens again, this long, for the rest of the sentence. */
+const GO_ON = 2200;
+/** The rest came, but without words. Saying it again takes longer. */
+const SAY_AGAIN = 6000;
+/** Android gives up after five quiet seconds. It listens again until this much time has passed. */
+const PATIENCE = 25_000;
+/** A voice that makes no sound by then doesn't work. The first time, phones need several seconds. */
+const SILENT = 7000;
+const SILENT_AGAIN = 3000;
+/** The end of an answer is still in the room for a moment. */
+const ECHO = 250;
 const UNFINISHED =
   /\b(?:a|an|the|my|to|at|on|in|for|from|with|and|or|but|of|by|about|until|till|next|this|then|every|i|is|are|add|move|delete|remind|remind me|schedule|umm?|uhh?|like|maybe|because|so)$/i;
+const HOUR = /\b(?:\d{1,2}(?::\d\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|o'?clock|a\.?m\.?|p\.?m\.?|every|daily|minutes?|hours?)\b/i;
+/** "I have a meeting": people often take a breath here, and then say when it is. */
+const TELLS =
+  /^(?:(?:ok(?:ay)?|so|well|hey|please|and|also|then|yes|yeah|good (?:morning|afternoon|evening)|hello|hi)\b[\s,]*)*(?:(?:i|we)(?:'ve| have| need| want| will| must| should|'ll|'m going| am going| would like| got| gotta)\b|there(?:'s| is)\b|(?:add|create|make|put|remind|schedule|set|book|plan)\b(?! my (?:day|week|tomorrow|evening|morning|afternoon)\b)|(?:meeting|appointment|exam|class|call|dentist|doctor|dinner|lunch)\b)/i;
+const DONE = /\?\s*$|\b(?:done|finished|completed|did it|that's (?:all|it)|please|thanks|thank you)$/i;
+/** "Tomorrow", said as the answer to "When is it?". */
+const DAY = /^(?:on |for |next |this )*(?:today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$/i;
+/** Whether the person is probably only taking a breath. */
+const goesOn = (words: string) =>
+  UNFINISHED.test(words) || DAY.test(words) || (TELLS.test(words) && !HOUR.test(words) && !DONE.test(words));
+
+/** One turn of the person. On Android it takes several rounds of listening. */
+interface Round {
+  /** What was understood in the rounds before: the best guess first. */
+  before: string[];
+  rounds: number;
+  until: number;
+  /** The rest of the sentence was said, but not understood. */
+  again?: boolean;
+}
+type Device = "computer" | "android" | "iphone";
+const device = (): Device =>
+  !matchMedia("(pointer: coarse)").matches ? "computer" : /android/i.test(navigator.userAgent) ? "android" : "iphone";
 
 /** A long answer is read only as far as people listen. The rest is on the screen. */
 function toSpeak(text: string): string[] {
@@ -100,6 +137,10 @@ function toSpeak(text: string): string[] {
 export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
   const [state, setState] = useState<VoiceState>("off");
   const [heard, setHeard] = useState("");
+  /** The microphone is really open. It takes up to a second after the tap. */
+  const [ready, setReady] = useState(false);
+  /** How often in a row it noticed talking, but understood no words. */
+  const [missed, setMissed] = useState(0);
   const [error, setError] = useState("");
   const [voices, setVoices] = useState<VoiceChoice[]>([]);
   const [settings, setSettings] = useState<VoiceSettings>({ aloud: true, voice: null, speed: 1, accent: null });
@@ -111,8 +152,10 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
   const worked = useRef(false);
   /** Kept, because browsers forget a speech nobody holds and then never say it ended. */
   const saying = useRef<SpeechSynthesisUtterance[]>([]);
-  /** This device made no sound, so this talk goes on with words on the screen. */
-  const mute = useRef(false);
+  /** The person tapped to say that this was all. */
+  const said = useRef(false);
+  /** How often this device made no sound. After the second time, the talk goes on with words on the screen. */
+  const silent = useRef(0);
   const latest = useRef({ onHeard, settings, voices });
   useEffect(() => {
     latest.current = { onHeard, settings, voices };
@@ -166,26 +209,32 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     setState("off");
   }, [quiet]);
 
-  /** `before`: the first half of a sentence the phone cut off. `again`: it heard nothing a moment ago. */
-  const listen = useCallback((before = "", again = false) => {
+  const listen = useCallback((round?: Round) => {
     const Maker = getMaker();
     if (!Maker || !on.current) return;
+    const { before, rounds, until, again }: Round = round ?? { before: [], rounds: 0, until: Date.now() + PATIENCE };
     listening.current?.abort();
-    const phone = matchMedia("(pointer: coarse)").matches;
+    said.current = false;
+    const kind = device();
     const mic = new Maker();
     listening.current = mic;
     mic.lang = latest.current.settings.accent ?? homeAccent();
     mic.interimResults = true;
     mic.maxAlternatives = 4;
     // Phones notice the end of a sentence themselves, and repeat words in this mode.
-    mic.continuous = !phone;
+    mic.continuous = kind === "computer";
     if (local.current) mic.processLocally = true;
     let guesses: string[] = [];
     let problem = "";
     let pause: ReturnType<typeof setTimeout> | undefined;
     let stopping = false;
+    let spoke = false;
+    const mine = () => listening.current === mic;
     const use = (words: string[]) => {
+      clearTimeout(pause);
       listening.current = null;
+      setReady(false);
+      setHeard(words[0]);
       setState("thinking");
       latest.current.onHeard(words);
     };
@@ -193,70 +242,114 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
       stopping = true;
       mic.stop();
       pause = setTimeout(() => {
-        if (listening.current !== mic) return;
+        if (!mine()) return;
         use(guesses);
         mic.abort();
-      }, STOPPING);
+      }, kind === "android" ? ANDROID_STOPPING : STOPPING);
+    };
+    /** The rest of the sentence doesn't come, so what there is counts. */
+    const waitForRest = (time: number) => {
+      clearTimeout(pause);
+      pause = setTimeout(() => {
+        if (!mine()) return;
+        use(before);
+        mic.abort();
+      }, time);
+    };
+    mic.onaudiostart = () => {
+      if (!mine()) return;
+      worked.current = true;
+      setReady(true);
+      if (before.length && !guesses.length) waitForRest(again ? SAY_AGAIN : GO_ON);
+    };
+    mic.onspeechstart = () => {
+      spoke = true;
+      if (mine() && before.length && !guesses.length) waitForRest(SAY_AGAIN);
     };
     mic.onresult = (event) => {
-      if (listening.current !== mic) return;
+      if (!mine()) return;
       worked.current = true;
+      setReady(true);
       const results = Array.from(event.results);
       // The browser's first guess is not always the best one, so all of them are kept.
       const most = Math.max(...results.map((r) => r.length || 1));
-      guesses = [
-        ...new Set(
-          Array.from({ length: most }, (_, i) =>
-            [before, ...results.map((r) => (r[i] ?? r[0]).transcript)].join(" ").replace(/\s+/g, " ").trim()
-          )
-        ),
-      ].filter(Boolean);
-      const words = guesses[0] ?? "";
+      const fresh = Array.from({ length: most }, (_, i) =>
+        results.map((r) => (r[i] ?? r[0]).transcript).join(" ").replace(/\s+/g, " ").trim()
+      ).filter(Boolean);
+      // Android says "nothing yet" a few times before the first word.
+      if (!fresh.length) return;
+      guesses = [...new Set(before.length ? before.flatMap((first) => fresh.map((rest) => `${first} ${rest}`)) : fresh)];
+      const words = guesses[0];
       setHeard(words);
+      setMissed(0);
       if (stopping) return;
       clearTimeout(pause);
-      if (words) pause = setTimeout(enough, (UNFINISHED.test(words) ? LONG_PAUSE : PAUSE) + (phone ? PHONE_EXTRA : 0));
+      pause = setTimeout(
+        enough,
+        kind === "android" ? ANDROID_PAUSE : (goesOn(words) ? LONG_PAUSE : PAUSE) + (kind === "iphone" ? PHONE_EXTRA : 0)
+      );
     };
     mic.onerror = (event) => {
       problem = event.error;
     };
     mic.onend = () => {
       clearTimeout(pause);
-      if (listening.current !== mic) return;
+      if (!mine()) return;
       listening.current = null;
-      const fine = !problem || problem === "no-speech";
-      if (guesses.length && fine) {
-        // "Remind me to", and the phone stopped by itself: the rest is still coming.
-        if (phone && !stopping && !before && UNFINISHED.test(guesses[0])) listen(guesses[0]);
-        else use(guesses);
+      setReady(false);
+      const fine = !problem || problem === "no-speech" || problem === "no-match";
+      if (guesses.length) {
+        // "I have a meeting", and the phone stopped by itself: the rest is still coming.
+        if (fine && kind !== "computer" && !stopping && !said.current && rounds < 4 && goesOn(guesses[0])) {
+          return listen({ before: guesses.slice(0, 2), rounds: rounds + 1, until });
+        }
+        return use(guesses);
+      }
+      if (spoke) setMissed((times) => times + 1);
+      if (before.length) return spoke && fine && !said.current && rounds < 4 ? listen({ before, rounds: rounds + 1, until, again: true }) : use(before);
+      setHeard("");
+      // People think before they talk. It goes on listening for a while.
+      if (fine && worked.current && Date.now() < until) return listen({ before: [], rounds: 0, until });
+      // The microphone was still busy with something else. That passes.
+      if (/^(?:aborted|audio-capture|network)$/.test(problem) && worked.current && rounds < 2) {
+        const turn = talking.current;
+        setTimeout(() => talking.current === turn && on.current && listen({ before: [], rounds: rounds + 1, until }), 500);
         return;
       }
-      if (before) return use([before]);
-      setHeard("");
-      // People think for a moment before they talk. It listens once more, and then no longer.
-      if (fine && !again && worked.current) return listen("", true);
       // Nothing was said, so it stops listening instead of staying on by itself.
       on.current = false;
       setState("off");
       if (worked.current && problem === "not-allowed") {
         // Some phones listen again only after a tap.
         setError("Tap the microphone when you want to talk again.");
-      } else if (problem !== "aborted") {
-        setError(ERRORS[problem] ?? (problem && problem !== "no-speech" ? "I couldn't listen just now. Please try again." : "I'm here when you need me. Tap the microphone and talk."));
+      } else {
+        setError(ERRORS[problem] ?? (fine ? "I'm here when you need me. Tap the microphone and talk." : "I couldn't listen just now. Please try again."));
       }
     };
     try {
       mic.start();
-      setHeard(before);
+      setHeard(before[0] ?? "");
+      setReady(false);
       setState("listening");
+      // Nobody waits for a microphone that doesn't open again.
+      if (before.length) waitForRest(LONG_PAUSE);
     } catch {
       listening.current = null;
-      if (before) return use([before]);
+      if (before.length) return use(before);
       on.current = false;
       setState("off");
       setError("I couldn't listen just now. Please try again.");
     }
   }, []);
+
+  /** Listens a moment later, unless something else happens first. */
+  const soon = useCallback(
+    (time: number) => {
+      const turn = ++talking.current;
+      setTimeout(() => talking.current === turn && listen(), time);
+    },
+    [listen]
+  );
 
   /** Reads the sentences one after the other, then goes on. */
   const speak = useCallback(
@@ -273,10 +366,13 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
       let lang = homeAccent();
       let next = 0;
       let sound = false;
+      let tries = 0;
       let watch: ReturnType<typeof setTimeout> | undefined;
       const finished = () => {
         clearTimeout(watch);
         if (!mine()) return;
+        // A voice that comes too late would talk into the open microphone.
+        speechSynthesis.cancel();
         talking.current++;
         saying.current = [];
         then();
@@ -308,7 +404,7 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
           if (!mine()) return;
           // Then the device's own choice, here and in plain American. After that it stays quiet.
           if (!spare && !voice && (late || lang === "en-US")) {
-            mute.current = !sound;
+            silent.current += sound ? 0 : 1;
             return finished();
           }
           if (!spare && !voice) lang = "en-US";
@@ -317,7 +413,13 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
           sayNext();
         });
         speech.onstart = () => {
+          if (!mine()) {
+            // It was given up already, and the microphone may be open.
+            if (listening.current) speechSynthesis.cancel();
+            return;
+          }
           sound = true;
+          silent.current = 0;
           clearTimeout(watch);
           // Some browsers never say that they finished.
           watch = setTimeout(after, 4000 + (part.length * 120) / wish.speed);
@@ -326,13 +428,11 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
         speech.onerror = failed;
         saying.current.push(speech);
         speechSynthesis.speak(speech);
-        // Some browsers don't say when they start. Then it is enough that they are busy.
         const patience = () => {
           late = true;
-          if (voice && !voice.online && speechSynthesis.speaking) watch = setTimeout(failed, SILENT + part.length * 130);
-          else failed();
+          failed();
         };
-        watch = setTimeout(patience, voice?.online ? 3500 : SILENT);
+        watch = setTimeout(patience, voice?.online ? 3500 : tries++ || silent.current ? SILENT_AGAIN : SILENT);
       };
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       sayNext();
@@ -350,28 +450,33 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
     // iPhones read aloud only after the first sound was started by a tap.
     if (typeof speechSynthesis !== "undefined") speechSynthesis.speak(new SpeechSynthesisUtterance(""));
     on.current = true;
-    mute.current = false;
+    // A device without a sound gets one more short chance.
+    silent.current = Math.min(silent.current, 1);
+    setMissed(0);
     listen();
     return true;
   }, [listen, quiet]);
 
   /** The person finished talking before the browser noticed. */
-  const finish = useCallback(() => listening.current?.stop(), []);
+  const finish = useCallback(() => {
+    said.current = true;
+    listening.current?.stop();
+  }, []);
 
   /** Reads an answer aloud, then listens again. */
   const answer = useCallback(
     (text: string) => {
       if (!on.current) return;
       setHeard("");
-      if (latest.current.settings.aloud && !mute.current && typeof speechSynthesis !== "undefined" && text) {
+      setMissed(0);
+      if (latest.current.settings.aloud && silent.current < 2 && typeof speechSynthesis !== "undefined" && text) {
         setState("speaking");
-        speak(text, () => listen());
+        speak(text, () => soon(device() === "computer" ? 0 : ECHO));
         return;
       }
-      const turn = ++talking.current;
-      setTimeout(() => talking.current === turn && listen(), 150);
+      soon(150);
     },
-    [listen, speak]
+    [soon, speak]
   );
 
   /** Cuts an answer short and listens at once. */
@@ -409,7 +514,7 @@ export function useVoice(who: Who, onHeard: (guesses: string[]) => void) {
   }, [stop]);
 
   return {
-    state, heard, error, setError, start, stop, finish, answer, interrupt, sample, quiet,
+    state, heard, ready, missed, error, setError, start, stop, finish, answer, interrupt, sample, quiet,
     voices, settings, choose, current: chosenVoice(who, settings, voices).choice,
   };
 }

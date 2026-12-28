@@ -26,7 +26,35 @@ const find = (source: string, flags = "gi") => new RegExp(source, flags);
 // --- Words the phone gets wrong ------------------------------------------------
 
 const DO = `(?:${DOING})\\b`;
+/** What often comes before an order: "okay", "can you", "I want to". */
+const ASKING = "((?:(?:ok(?:ay)?|please|yes|yeah|hey|so|now|and|just|(?:can|could|will) you|(?:i|we)(?:'ll|'d)?(?: (?:will|was|want|need|would like|have))?(?: (?:just|only|you|to)){0,3})[ ,]+){0,4})";
+const SOON = `(?:today|tomorrow|tonight|on (?:${WEEKDAY})|at \\d)`;
 const WRONG: [RegExp, string][] = [
+  // Written down by real Android phones for "add a task", "plan my day" and "undo that".
+  [find(`^${ASKING}(?:adidas|(?:edit|ad|add|at|had|added|and) (?:an? )?ask|(?:ad|at) tasks?|add (?:attached|attach|attacks?)|attached|attack)(?= for me\\b| please$|$|[ ,]+(?:(?:for|to|called) |${SOON}|${DO}))`, "i"), "$1add a task"],
+  [find(`^${ASKING}ad(?:d |d? ?)just (?=(?:by|buy|for|to|${DO}) ?)`, "i"), "$1add a task to "],
+  [/^((?:ok(?:ay)? )?(?:i|we) (?:want|need|would like) to|(?:can|could) you) adjust(?= for me$|$)/i, "$1 add a task"],
+  [/^(add a task) to (?=(?:to|for)\b)/i, "$1 "],
+  [/\b(add(?: a task)?(?: to)?|ad) by (?=[a-z])(?!(?:today|tomorrow|tonight|noon|then|the|next|mon|tues|wednes|thurs|fri|satur|sun))/gi, "$1 buy "],
+  [/^ad (?=[a-z])/i, "add "],
+  [/\bi haven (?=(?:an? )?(?:exam|appointment|interview|event|assignment|idea|hour)\b)/gi, "I have an "],
+  [/^at (?=.+ (?:to|on|in|into) (?:my|the) (?:list|to-?do list|calendar|tasks?|plan|planner|schedule)\b)/i, "add "],
+  [/^had (?=(?:an?|one|my) .*\b(?:tomorrow|tonight|next)\b)/i, "add "],
+  [find(`^(?:amazing|a mating) (?=(?:tomorrow|on (?:${WEEKDAY})|(?:today )?at \\d))`, "i"), "a meeting "],
+  [/\b(at|(?:move|change|shift) (?:it|this|that|them) to) sex\b/gi, "$1 6"],
+  [/^(?:movie|movies|move) sex$/i, "move it to 6"],
+  [/^(add a task|(?:add|at|create|make|new) (?:a )?(?:new )?task) called (?=(?:the|my|mom|mum|mummy|dad|papa|mother|father|sister|brother|grandma|grandpa|doctor|dentist|bank)\b)/i, "add a task call "],
+  [/^(?:movie|movies|moving|move eat) (?:to|two|2|too) (?=\d)/i, "move it to "],
+  [find(`^will ((?:the|my|this|that) (?:\\S+ ){1,4}?(?:to|for) (?:today|tomorrow|${WEEKDAY}|\\d{1,2}(?::\\d\\d)?(?: ?[ap]\\.?m\\.?| o'clock)?))$`, "i"), "move $1"],
+  [/^((?:ok(?:ay)? |please |can you |now )*)(?:lion|line|when|find|fine|blind|land|lan|play|glen|climb|pan|plan|planned) my (?:day|die|dye|they)(?=$|,? (?:for )?(?:today|tomorrow|please)$)/i, "$1plan my day"],
+  [/\b(delete|remove|move|finish|edit|change|cancel|open|undo) ((?:the |my |this |that )(?:last |first |next )?)ask\b/gi, "$1 $2task"],
+  [/^(?:watch|which|what|whats|was) next$/i, "what's next"],
+  [/^(?:once|ones|one's|was|watch) on my (?=(?:schedule|plan|list|calendar)\b)/i, "what's on my "],
+  [/(?<!\b(?:morning|afternoon|evening|night)) and (?=(?:morning|evening|afternoon)$)/i, " in the "],
+  [find(`^((?!.*\\b(?:today|tomorrow|${WEEKDAY})\\b.* and ).+) and (?=(?:${WEEKDAY}) at \\d)`, "i"), "$1 on "],
+  [/\bactually (?:a|i|o|the|eye)'? ?clock\b/gi, "at 3 o'clock"],
+  [/^(?:what|march|marc|mac|mock|marked) ((?!(?:is|are|all|else|tasks?|day|time)\b)\S+(?: \S+)?) (?:is|as) done$/i, "mark $1 as done"],
+  [/^(?:set|put|create|add|make)(?: me)? (?:an? |the |my )?alarm (?:for|at) (\d{1,2}(?::\d\d)?(?: ?a\.?m\.?| o'clock)?(?: in the morning| tomorrow morning| tomorrow)?)$/i, "wake me up at $1"],
   [/\b(?:to|two|2)[ -]?mor+ow\b/gi, "tomorrow"],
   [/\b(?:tommorow|tomorow|tommorrow|tomarrow|tmrw|tmr)\b/gi, "tomorrow"],
   [/(\d) ?(?:o|oh|a|of|0) ?clock\b/gi, "$1 o'clock"],
@@ -81,11 +109,31 @@ const END = find(
 );
 const ADD_IT =
   /[\s,.]+(?:(?:and|so|then|please|kindly|now|just|also|okay|ok)[\s,]+)*(?:(?:can|could|will|would) you |i want you to |you (?:can|should|have to) )?(?:please |just |also |kindly )*(?:add|save|note|write|put|schedule|keep|store|insert|record) (?:it|that|this|this one)(?: down| in| up)?(?: (?:for me|please|now|(?:to|in|on|into) (?:my|the) (?:list|tasks?|calendar|plan|planner|schedule|app)))*[?!.]*$/i;
+/** Whole sentences that sound like something else. Only while it waits for no answer. */
+const ALONE: [RegExp, string][] = [
+  [/^(?:(?:and|anju|under|on|an|end|i am|i'm|hundred) (?:you|do|to|due) that|(?:and|anju|under|on) that|undo dat|undue(?: that)?|until|and do|and you)$/i, "undo that"],
+  [/^(?:i |a |the |one )?(?:task|tusk|ask)$/i, "add a task"],
+];
 const ANSWERS = /^(?:yes|yeah|yep|yup|ya|no|nope|nah|sure|ok|okay|please|go ahead|of course|don'?t|do not|and|just|then)\b/i;
 
 /** Says the same again: "I have I have a meeting", "tomorrow tomorrow at 5". */
 const TWICE = /\b(\w+(?:'\w+)? \w+(?:'\w+)?(?: \w+)?)[, ]+\1\b/gi;
 const WORD_TWICE = /\b(?!(?:bye|hello|hi|hey|very|so|really|no|yes|ha|blah|la|knock|good|now|testing|one|two|\d+)\b)([a-z']+)[, ]+\1\b/gi;
+
+/** These can't be the answer to a question either. */
+const UNDO_HEARD = /^(?:(?:anju|hundred) (?:(?:you|do|to|due) )?that|and you that|undo dat|undue that)$/i;
+
+/** Whole sentences are only repaired while no question is open. */
+function alone(text: string, waiting: Waiting | undefined): string {
+  if (waiting && !(waiting.for === "things" && waiting.soft)) return text.replace(UNDO_HEARD, "undo that");
+  return ALONE.reduce((now, [wrong, right]) => now.replace(wrong, right), text);
+}
+
+/** The sentence as it was said, for the chat: "Adidas for tomorrow" is "add a task for tomorrow". */
+export function repair(message: string, waiting?: Waiting): string {
+  const said = clean(message);
+  return alone(WRONG.reduce((now, [wrong, right]) => now.replace(wrong, right), said), waiting);
+}
 
 function trimmed(message: string, waiting: Waiting | undefined): Heard {
   let text = clean(message)
@@ -95,6 +143,8 @@ function trimmed(message: string, waiting: Waiting | undefined): Heard {
     .trim();
   for (const [wrong, right] of WRONG) text = text.replace(wrong, right);
   text = text.replace(TWICE, "$1").replace(WORD_TWICE, "$1");
+  // Before and after the "okay" and "and" are gone: "and you that" is "undo that".
+  text = alone(text, waiting);
 
   let hello = false;
   const greet = find(`^${GREETING}(?:[\\s,.!]+(?:and )?|$)`, "i");
@@ -119,6 +169,7 @@ function trimmed(message: string, waiting: Waiting | undefined): Heard {
       .replace(/^(i|we)(?: (?:also|just|really|actually|basically|already))+ (?=(?:have|need|want|got|must)\b)/i, "$1 ");
   }
   if (!text) return { text: clean(message), hello: false };
+  text = alone(text, waiting);
 
   // "... okay?" and "... so just add it" at the end.
   for (let before = ""; before !== text; ) {
@@ -228,7 +279,7 @@ function shorter(text: string, waiting: Waiting | undefined): string {
   text = text.replace(/(?<!\b(?:table|room|seats?|tickets?|dinner|lunch|people|food|cake)) for (\d{1,2}(?::\d\d)?)(?= (?:this (?:morning|afternoon|evening)|in the|tonight|tomorrow|today|o'clock|[ap]\.?m)\b)/i, " at $1");
 
   // "Tomorrow 3 o'clock meeting", "tomorrow 5"
-  m = text.match(find(`^((?:this )?(?:today|tomorrow|tonight|${WEEKDAY})(?: (?:morning|afternoon|evening))?),? (?:at )?(\\d{1,2}(?::\\d\\d)?(?: ?[ap]\\.?m\\.?| ?o'clock)?),? (?!(?:in|at|to|and|or|minutes?|hours?|tasks?|days?|times|glasses|people|st|nd|rd|th)\\b)([a-z].+|[a-z]+)$`, "i"));
+  m = text.match(find(`^((?:this )?(?:today|tomorrow|tonight|${WEEKDAY})(?: (?:morning|afternoon|evening))?),? (?:at )?(\\d{1,2}(?::\\d\\d)?(?: ?[ap]\\.?m\\.?| ?o'clock)?),? (?!(?:in|at|to|and|or|o'clock|minutes?|hours?|tasks?|days?|times|glasses|people|st|nd|rd|th)\\b)([a-z].+|[a-z]+)$`, "i"));
   if (m && !/\?$/.test(text) && waiting?.for !== "day" && !/^(?:with|at|in|about|is|was|instead|please)\b/i.test(m[3])) return `add ${m[3].replace(/^(?:i|we) have (?:an? )?/i, "")} ${m[1]} at ${m[2]}`;
   text = text.replace(find(`\\b(today|tomorrow|tonight|${WEEKDAY}|morning|afternoon|evening) (\\d{1,2})(?=$| with\\b)`), (all, day: string, hour: string) => (Number(hour) > 0 && Number(hour) < 13 ? `${day} at ${hour}` : all));
 

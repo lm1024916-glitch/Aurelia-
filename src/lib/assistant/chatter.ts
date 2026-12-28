@@ -13,6 +13,7 @@ import {
   upper,
   words,
   type Turn,
+  type Waiting,
   type World,
 } from "@/lib/assistant/basics";
 import { brief } from "@/lib/assistant/planner";
@@ -48,8 +49,11 @@ const BYE =
 const OKAY = /^ok(?:ay)?$/i;
 
 const plain = (message: string) => clean(message).replace(/[\s.!?]+$/, "");
-/** The talk is over, so voice mode can stop listening. */
-export const saysBye = (message: string) => BYE.test(plain(message)) && !OKAY.test(plain(message));
+/** The talk is over, so voice mode can stop listening. "Never mind" may only answer the open question. */
+export const saysBye = (message: string, waiting?: Waiting) =>
+  BYE.test(plain(message)) &&
+  !OKAY.test(plain(message)) &&
+  !(waiting && !(waiting.for === "things" && waiting.soft) && /^(?:never|forget|leave|no|nothing)\b/i.test(plain(message)));
 
 /** Says the last answer again. */
 export const saysAgain = (message: string) =>
@@ -317,8 +321,11 @@ function whatNow(world: World, lead: string): Turn {
       ? "Nothing is left for today."
       : "Your day is still free.";
   const day = late ? addDays(world.today, 1) : world.today;
+  const ask = late ? "Shall we plan tomorrow?" : "What shall we do today?";
   return {
-    reply: `${lead} ${stands} ${late ? "Shall we plan tomorrow?" : "What shall we do today?"}`,
+    reply: `${lead} ${stands} ${ask}`,
+    // Said aloud it is short, so the person is soon heard again.
+    speech: `${lead} ${ask}`,
     // A few, starting with the next one. A long list would push the question off a phone.
     show: open.slice(next ? open.indexOf(next) : 0).slice(0, 3).map((t) => t.id),
     choices: late ? ["Plan my day for tomorrow", "Add a task", "What do I have tomorrow?"] : ["Plan my day", "Add a task", "What do I have today?"],
