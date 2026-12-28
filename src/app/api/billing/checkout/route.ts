@@ -4,8 +4,8 @@ import { getServerAppContext } from "@/lib/auth";
 import { isProAccount } from "@/lib/plans";
 import { readCycle } from "@/lib/pricing";
 import {
+  canBuyPro,
   getRazorpayKeyId,
-  isRazorpayConfigured,
   isRazorpayTestMode,
   openSubscription,
   saveSubscription,
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
-  if (!isRazorpayConfigured() || !admin || (isRazorpayTestMode() && !ctx.isSuperAdmin)) {
+  if (!admin || !canBuyPro(ctx.isSuperAdmin)) {
     return fail("Pro can't be bought yet. Please try again later.", 503);
   }
 
