@@ -33,6 +33,8 @@ const contentSecurityPolicy = (razorpay = "") =>
   `default-src 'self'; script-src ${scriptSrc}${razorpay}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://*.googleusercontent.com data: blob:${razorpay}; media-src 'self' blob: data:; connect-src 'self' https://${supabaseHost} wss://${supabaseHost}${razorpay}; frame-src 'self'${razorpay}; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://${supabaseHost}${razorpay}; upgrade-insecure-requests;`;
 
 const nextConfig: NextConfig = {
+  // Set by the Dockerfile: a small copy that runs without node_modules. Vercel builds its own way.
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
   devIndicators: false,
   experimental: {
     // Pages prefetched by the menu stay ready for 30 minutes, so switching is

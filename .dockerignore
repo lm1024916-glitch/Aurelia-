@@ -1,0 +1,14 @@
+# Only what the website needs is sent to the builder. Anything new stays out until it is listed.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!src
+!public
+
+# Never keys, wherever they are
+**/.env*
+**/*.pem
+**/*.key
