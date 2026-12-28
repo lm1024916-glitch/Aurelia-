@@ -51,16 +51,22 @@ function isTrustedForwardedHost(
     if (vh && bare === vh.trim().toLowerCase()) return true;
   }
 
-  const siteUrl = maybeProcess?.env?.NEXT_PUBLIC_SITE_URL?.trim();
-  if (siteUrl) {
-    try {
-      const siteHost = new URL(siteUrl).hostname.toLowerCase();
-      if (bare === siteHost) return true;
-    } catch {
-      // Ignore malformed env URL
-    }
+  const siteOrigin = configuredSiteOrigin();
+  return siteOrigin !== null && bare === new URL(siteOrigin).hostname;
+}
+
+/** The one address this copy of Aurelia lives at, when NEXT_PUBLIC_SITE_URL names it. */
+function configuredSiteOrigin(): string | null {
+  const siteUrl = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process?.env?.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!siteUrl) return null;
+  try {
+    const { origin, protocol } = new URL(siteUrl);
+    return protocol === "https:" || protocol === "http:" ? origin : null;
+  } catch {
+    return null;
   }
-  return false;
 }
 
 export function resolveSafeRequestOrigin(request: Request): string {
@@ -73,11 +79,19 @@ export function resolveSafeRequestOrigin(request: Request): string {
     .toLowerCase();
   const safeProto = rawProto === "http" ? "http" : "https";
 
+  // Some hosts, such as AWS Amplify, copy x-forwarded-host into Host, so a visitor
+  // could fake both. With a named address, any host we don't know means that address.
+  const siteOrigin = configuredSiteOrigin();
+
   if (forwardedHost) {
     const cleanForwarded = forwardedHost.split(",")[0].trim();
-    if (isTrustedForwardedHost(cleanForwarded, hostHeader)) {
+    if (isTrustedForwardedHost(cleanForwarded, siteOrigin ? null : hostHeader)) {
       return `${safeProto}://${cleanForwarded}`;
     }
+  }
+
+  if (siteOrigin && !isTrustedForwardedHost(hostHeader?.trim() ?? "", null)) {
+    return siteOrigin;
   }
 
   if (hostHeader && VALID_HOST_REGEX.test(hostHeader.trim())) {
