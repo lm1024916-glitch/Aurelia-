@@ -4,7 +4,7 @@ import { resolveSafeRequestOrigin } from "@/lib/authRedirect";
 import { createConsentToken, findConsentByToken } from "@/lib/consent";
 import { TERMS_VERSION } from "@/lib/legal";
 import { sendMail } from "@/lib/mailer";
-import { cancelSubscriptionsBeforeAccountDeletion } from "@/lib/stripe";
+import { cancelSubscriptionsBeforeAccountDeletion } from "@/lib/razorpay";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanText } from "@/lib/support";
 

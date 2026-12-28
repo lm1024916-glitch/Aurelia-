@@ -2,11 +2,10 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CreditCard, Crown, RefreshCw, Shield } from "lucide-react";
+import { Crown, RefreshCw, Shield } from "lucide-react";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { useWellbeing } from "@/components/wellbeing/WellbeingProvider";
 import { FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
-import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
 
 const BUTTON =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-bold disabled:opacity-60";
@@ -18,35 +17,43 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
   const { profile, settings, isPro, refreshProfile, pushToast } = useAurelia();
   const { openPaywall } = useWellbeing();
   const [restoring, setRestoring] = useState(false);
-  const [openingPortal, setOpeningPortal] = useState(false);
-  const [isNativeApp] = useState(() => getNativeBridge() !== null);
+  const [asking, setAsking] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
-  const handleManageBilling = async () => {
-    setOpeningPortal(true);
+  const cancelPro = async () => {
+    setCancelling(true);
     try {
-      const res = await fetch("/api/billing/portal", { method: "POST" });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        pushToast(
-          data.error ?? "Unable to open Stripe billing portal right now.",
-          "error"
-        );
-        setOpeningPortal(false);
+      const res = await fetch("/api/billing/cancel", { method: "POST" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        pushToast(data.error ?? "Your renewal could not be cancelled.", "error");
         return;
       }
-      window.location.assign(data.url);
+      await refreshProfile();
+      setAsking(false);
+      pushToast("Cancelled. You won't be charged again.");
     } catch {
-      pushToast("Unable to connect to Stripe billing portal.", "error");
-      setOpeningPortal(false);
+      pushToast("There is no internet connection, so nothing was cancelled.", "error");
+    } finally {
+      setCancelling(false);
     }
   };
 
   const formattedRenewal = profile.stripe_current_period_end
     ? new Date(profile.stripe_current_period_end).toLocaleDateString(
         undefined,
-        { month: "short", day: "numeric", year: "numeric" }
+        { month: "long", day: "numeric", year: "numeric" }
       )
     : null;
+  const status = profile.stripe_subscription_status ?? "";
+  const renews = status === "active" || status === "pending";
+  const period = !formattedRenewal
+    ? null
+    : status === "active"
+      ? `It renews by itself on ${formattedRenewal}.`
+      : status === "cancelling" || status === "cancelled"
+        ? `You cancelled it. Pro stays on until ${formattedRenewal}, and you won't be charged again.`
+        : null;
 
   const handleRestore = async () => {
     setRestoring(true);
@@ -78,9 +85,15 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
       </p>
       <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
         {isPro
-          ? `You have your own assistant, feed blocking, Strict Mode, app limits, usage insights, every theme and the tasks spreadsheet.${formattedRenewal ? ` This period ends on ${formattedRenewal}.` : ""}`
+          ? `You have your own assistant, feed blocking, Strict Mode, app limits, usage insights, every theme and the tasks spreadsheet.${period ? ` ${period}` : ""}`
           : `Calendar, tasks, reminders and up to ${FREE_RECURRING_BOUNDARY_LIMIT} daily boundaries stay free forever. Pro adds an assistant that does things for you, feed blocking, Strict Mode, app limits, usage insights, every theme and a spreadsheet of your tasks.`}
       </p>
+      {status === "pending" && (
+        <p className="rounded-2xl bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-primary)]">
+          Your last payment didn&apos;t go through. Razorpay tries again over the next few
+          days, and its email to you has a link for changing your card.
+        </p>
+      )}
 
       {isPro ? (
         <Link href="/wellbeing" className={`btn-bloom ${BUTTON} bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]`}>
@@ -98,17 +111,6 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
           <Crown className="h-4 w-4" /> Upgrade to Pro
         </button>
       )}
-      {isPro && profile.stripe_customer_id && !isNativeApp && (
-        <button
-          type="button"
-          disabled={openingPortal}
-          onClick={() => void handleManageBilling()}
-          className={`${BUTTON} ${PLAIN}`}
-        >
-          <CreditCard className="h-4 w-4" />
-          {openingPortal ? "Opening..." : "Manage Billing"}
-        </button>
-      )}
       <button
         type="button"
         disabled={restoring}
@@ -118,6 +120,42 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
         <RefreshCw className={`h-4 w-4 ${restoring ? "animate-spin" : ""}`} />
         {restoring ? "Checking..." : "Restore Purchases"}
       </button>
+      {renews &&
+        (asking ? (
+          <div className="space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-4">
+            <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+              {status === "active" && formattedRenewal
+                ? `Cancel Pro? It stays on until ${formattedRenewal}, and you won't be charged again.`
+                : "Cancel Pro? It ends now, and you won't be charged again."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => void cancelPro()}
+                className="min-h-12 flex-1 rounded-full bg-[var(--danger)] px-5 text-sm font-bold text-[var(--bg-surface)] disabled:opacity-60"
+              >
+                {cancelling ? "Cancelling..." : "Yes, cancel Pro"}
+              </button>
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => setAsking(false)}
+                className={`min-h-12 flex-1 rounded-full px-5 text-sm font-bold ${PLAIN}`}
+              >
+                Keep Pro
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="min-h-12 w-full rounded-full px-5 text-sm font-bold text-[var(--text-secondary)] underline-offset-4 hover:underline"
+          >
+            Cancel Pro
+          </button>
+        ))}
     </div>
   );
 }

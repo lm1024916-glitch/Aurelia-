@@ -348,8 +348,8 @@ export function fillAnswer(answer: string, ctx: AssistantContext): string {
       "{renewal}",
       ctx.isPro
         ? ctx.renewsOn
-          ? `The time you paid for runs until ${ctx.renewsOn}. Manage Billing, under Subscription in Settings, shows whether it renews.`
-          : "Manage Billing, under Subscription in Settings, shows your payments."
+          ? `The time you paid for runs until ${ctx.renewsOn}. Subscription in Settings shows whether it renews.`
+          : "Subscription in Settings shows your plan."
         : "Nothing will be charged."
     )
     .trim();

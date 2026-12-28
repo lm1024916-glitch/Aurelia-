@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerAppContext } from "@/lib/auth";
-import { cancelSubscriptionsBeforeAccountDeletion } from "@/lib/stripe";
+import { cancelSubscriptionsBeforeAccountDeletion } from "@/lib/razorpay";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -127,9 +127,7 @@ export async function DELETE(
   const supabase = await createClient();
   const { data: targetUser } = await supabase
     .from("users")
-    .select(
-      "id, email, stripe_customer_id, stripe_subscription_id, stripe_subscription_status"
-    )
+    .select("id, email, stripe_subscription_id, stripe_subscription_status")
     .eq("id", id)
     .maybeSingle();
 
@@ -152,7 +150,7 @@ export async function DELETE(
     return NextResponse.json(
       {
         error:
-          "Could not cancel this user's Stripe subscription, so the account was not deleted.",
+          "Could not cancel this user's subscription at Razorpay, so the account was not deleted.",
       },
       { status: 502 }
     );

@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { after } from "next/server";
+import { checkSubscription, needsSubscriptionCheck } from "@/lib/razorpay";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { resolveThemeId } from "@/lib/themes";
@@ -222,6 +223,8 @@ export const getServerAppContext = cache(async (): Promise<ServerAppContext> => 
         }
       });
     }
+
+    if (needsSubscriptionCheck(profile)) after(() => checkSubscription(profile));
 
     const isSuperAdmin = checkSuperAdminMatch(claimEmail, profile, emailVerified);
 

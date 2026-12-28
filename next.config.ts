@@ -28,6 +28,10 @@ const scriptSrc =
     ? "'self' 'unsafe-inline' 'unsafe-eval'"
     : "'self' 'unsafe-inline'";
 
+// Only /pay may load and talk to Razorpay. Everywhere else its program is blocked.
+const contentSecurityPolicy = (razorpay = "") =>
+  `default-src 'self'; script-src ${scriptSrc}${razorpay}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://*.googleusercontent.com data: blob:${razorpay}; media-src 'self' blob: data:; connect-src 'self' https://${supabaseHost} wss://${supabaseHost}${razorpay}; frame-src 'self'${razorpay}; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://${supabaseHost}${razorpay}; upgrade-insecure-requests;`;
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   experimental: {
@@ -84,8 +88,17 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value:
-              `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://*.googleusercontent.com data: blob:; media-src 'self' blob: data:; connect-src 'self' https://${supabaseHost} wss://${supabaseHost}; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://${supabaseHost} https://checkout.stripe.com https://billing.stripe.com; upgrade-insecure-requests;`,
+            value: contentSecurityPolicy(),
+          },
+        ],
+      },
+      {
+        // The last rule for a header wins.
+        source: "/pay",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: contentSecurityPolicy(" https://*.razorpay.com"),
           },
         ],
       },

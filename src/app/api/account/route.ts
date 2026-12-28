@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerAppContext } from "@/lib/auth";
-import { cancelSubscriptionsBeforeAccountDeletion } from "@/lib/stripe";
+import { cancelSubscriptionsBeforeAccountDeletion } from "@/lib/razorpay";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
