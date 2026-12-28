@@ -11,7 +11,7 @@ export async function POST() {
   if (!ctx.userId || !ctx.profile) return fail("Please sign in first.", 401);
   const status = ctx.profile.stripe_subscription_status ?? "";
   if (status === "cancelling") return NextResponse.json({ cancelled: true });
-  if (!["active", "pending", "halted"].includes(status)) {
+  if (!["active", "pending", "halted", "pausing", "paused"].includes(status)) {
     return fail("There is no renewal to cancel.", 404);
   }
   try {

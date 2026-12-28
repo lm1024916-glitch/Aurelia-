@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Script from "next/script";
-import { ArrowLeft, Check, CircleAlert, Lock, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, CreditCard, RefreshCw, Smartphone } from "lucide-react";
 import { PlanPrice } from "@/components/billing/ProPlanCards";
 import { LivingScene } from "@/components/scenery/LivingScene";
 import { CYCLES, PRO_PRICES, type BillingCycle } from "@/lib/pricing";
@@ -26,6 +26,7 @@ declare global {
 }
 
 type Stage = "choose" | "opening" | "paying" | "checking" | "waiting" | "done";
+type Method = "upi" | "card";
 
 const post = async (path: string, body?: unknown) => {
   const res = await fetch(`/api/billing/${path}`, {
@@ -36,8 +37,10 @@ const post = async (path: string, body?: unknown) => {
   return { ok: res.ok, data: await res.json().catch(() => ({})) };
 };
 
-const BIG_BUTTON =
-  "btn-bloom flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-6 text-base font-bold text-[var(--accent-primary-ink)] disabled:opacity-60";
+const BUTTON =
+  "flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-base font-bold disabled:opacity-60";
+const BIG_BUTTON = `btn-bloom ${BUTTON} bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]`;
+const PLAIN_BUTTON = `${BUTTON} border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]`;
 
 export function PayClient({
   firstChoice,
@@ -97,7 +100,7 @@ export function PayClient({
     setStage("waiting");
   };
 
-  const pay = async () => {
+  const pay = async (method: Method) => {
     setStage("opening");
     setMessage("");
     try {
@@ -117,7 +120,8 @@ export function PayClient({
         subscription_id: data.subscriptionId,
         name: `${appTitle} Pro`,
         description: `${PRO_PRICES[cycle].price} a ${PRO_PRICES[cycle].per}, renews by itself`,
-        prefill: data.prefill,
+        // Opens on this one. Every other way to pay is one step back.
+        prefill: { ...data.prefill, method },
         theme: { color },
         handler: (paid: Paid) => void confirm(paid),
         modal: {
@@ -140,6 +144,7 @@ export function PayClient({
 
   const { price, per } = PRO_PRICES[cycle];
   const busy = stage === "opening" || stage === "paying" || stage === "checking";
+  const blocked = busy || razorpay !== "ready" || (teen && !parentAgrees);
 
   return (
     <main className="relative isolate min-h-dvh">
@@ -261,24 +266,41 @@ export function PayClient({
               {message && <Notice>{message}</Notice>}
 
               <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => void pay()}
-                  disabled={busy || razorpay !== "ready" || (teen && !parentAgrees)}
-                  className={BIG_BUTTON}
-                >
-                  {busy ? (
-                    <>
-                      <RefreshCw className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-                      {stage === "checking" ? "Checking your payment..." : "Opening Razorpay..."}
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-5 w-5" /> Pay {price} with Razorpay
-                    </>
-                  )}
-                </button>
-                <p className="text-center text-sm leading-relaxed text-[var(--text-secondary)]">
+                {busy ? (
+                  <button type="button" disabled className={BIG_BUTTON}>
+                    <RefreshCw className="h-5 w-5 animate-spin motion-reduce:animate-none" />
+                    {stage === "checking" ? "Checking your payment..." : "Opening Razorpay..."}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void pay("upi")}
+                      disabled={blocked || test}
+                      aria-describedby="upi-help"
+                      className={test ? PLAIN_BUTTON : BIG_BUTTON}
+                    >
+                      <Smartphone className="h-5 w-5" /> Pay {price} with UPI
+                    </button>
+                    <p
+                      id="upi-help"
+                      className="pb-2 text-center text-sm leading-relaxed text-[var(--text-secondary)]"
+                    >
+                      {test
+                        ? "Razorpay's test mode has no UPI apps or QR code. They work with your real key, so test with a card."
+                        : "On a phone, choose your UPI app and approve it there. On a computer, scan the QR code with your UPI app."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void pay("card")}
+                      disabled={blocked}
+                      className={test ? BIG_BUTTON : PLAIN_BUTTON}
+                    >
+                      <CreditCard className="h-5 w-5" /> Pay {price} with a card
+                    </button>
+                  </>
+                )}
+                <p className="pt-2 text-center text-sm leading-relaxed text-[var(--text-secondary)]">
                   For {email}. Razorpay takes the payment, so we never see your card or bank
                   details. See the{" "}
                   <Link href="/terms#billing" className="font-semibold underline">

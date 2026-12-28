@@ -194,7 +194,7 @@ function matches(message: string, secret: string | null, signature: string) {
 }
 
 /** Pro came from a subscription in one of these, so its end takes Pro away again. */
-const GAVE_PRO = ["active", "cancelling", "pending", "cancelled", "completed"];
+const GAVE_PRO = ["active", "cancelling", "pausing", "pending", "cancelled", "completed"];
 
 type Row = Pick<
   UserProfile,
@@ -203,9 +203,9 @@ type Row = Pick<
 
 /**
  * What an account should say, given what Razorpay says now. Besides Razorpay's own
- * words there are two of ours: "cancelling" (paid until the end of the period, then
- * over) and "ended" (over, and Pro taken away once, so a Pro plan that the admin
- * gives later is left alone).
+ * words there are three of ours: "cancelling" (paid until the end of the period, then
+ * over), "pausing" (paused in a UPI app, with paid time left) and "ended" (over, and
+ * Pro taken away once, so a Pro plan that the admin gives later is left alone).
  */
 function decide(row: Row, sub: RazorpaySubscription) {
   const current = row.stripe_subscription_id === sub.id;
@@ -218,8 +218,9 @@ function decide(row: Row, sub: RazorpaySubscription) {
       ? new Date(sub.current_end * 1000).toISOString()
       : ((current && row.stripe_current_period_end) || null);
   const over = OVER.includes(sub.status);
+  const paused = sub.status === "paused";
   const timeLeft =
-    over &&
+    (over || paused) &&
     before !== null &&
     GAVE_PRO.includes(before) &&
     paidUntil !== null &&
@@ -239,7 +240,9 @@ function decide(row: Row, sub: RazorpaySubscription) {
         ? "cancelling"
         : over && !timeLeft
           ? "ended"
-          : sub.status,
+          : paused && timeLeft
+            ? "pausing"
+            : sub.status,
     stripe_current_period_end: paidUntil,
   };
 }
@@ -273,7 +276,11 @@ export async function saveSubscription(id: string, userId: string): Promise<Save
     if (row.stripe_subscription_id !== id) {
       // Old news about an earlier subscription.
       if (!isRunning(sub)) return "not_current";
-      if (["active", "pending", "cancelling"].includes(row.stripe_subscription_status ?? "")) {
+      if (
+        ["active", "pending", "cancelling", "pausing"].includes(
+          row.stripe_subscription_status ?? ""
+        )
+      ) {
         console.error("A second subscription for one account was cancelled:", id);
         await cancelSubscription(id, false);
         return "not_current";

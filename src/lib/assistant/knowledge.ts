@@ -530,7 +530,7 @@ export const TOPICS: Topic[] = [
       "can I pay by upi",
       "how do I get the paid version",
     ],
-    answer: "Log in on the {app} website and open Settings, then Subscription, and press Upgrade to Pro. Choose monthly or yearly, then pay with Razorpay. If you are under 18, a parent or guardian needs to agree and pay.",
+    answer: "Log in on the {app} website and open Settings, then Subscription, and press Upgrade to Pro. Choose monthly or yearly, then pay with UPI or a card. If you are under 18, a parent or guardian needs to agree and pay.",
     link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {

@@ -46,14 +46,16 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
       )
     : null;
   const status = profile.stripe_subscription_status ?? "";
-  const renews = status === "active" || status === "pending";
+  const renews = ["active", "pending", "pausing"].includes(status);
   const period = !formattedRenewal
     ? null
     : status === "active"
       ? `It renews by itself on ${formattedRenewal}.`
       : status === "cancelling" || status === "cancelled"
         ? `You cancelled it. Pro stays on until ${formattedRenewal}, and you won't be charged again.`
-        : null;
+        : status === "pausing"
+          ? `You paused it in your UPI app. Pro stays on until ${formattedRenewal}. To keep it after that, start it again in your UPI app.`
+          : null;
 
   const handleRestore = async () => {
     setRestoring(true);
@@ -88,6 +90,12 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
           ? `You have your own assistant, feed blocking, Strict Mode, app limits, usage insights, every theme and the tasks spreadsheet.${period ? ` ${period}` : ""}`
           : `Calendar, tasks, reminders and up to ${FREE_RECURRING_BOUNDARY_LIMIT} daily boundaries stay free forever. Pro adds an assistant that does things for you, feed blocking, Strict Mode, app limits, usage insights, every theme and a spreadsheet of your tasks.`}
       </p>
+      {status === "paused" && !isPro && (
+        <p className="rounded-2xl bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-primary)]">
+          Your Pro payment is paused. Start it again in your UPI app, then press Restore
+          Purchases.
+        </p>
+      )}
       {status === "pending" && (
         <p className="rounded-2xl bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-primary)]">
           Your last payment didn&apos;t go through. Razorpay tries again over the next few
@@ -124,7 +132,7 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
         (asking ? (
           <div className="space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-4">
             <p className="text-sm leading-relaxed text-[var(--text-primary)]">
-              {status === "active" && formattedRenewal
+              {(status === "active" || status === "pausing") && formattedRenewal
                 ? `Cancel Pro? It stays on until ${formattedRenewal}, and you won't be charged again.`
                 : "Cancel Pro? It ends now, and you won't be charged again."}
             </p>
