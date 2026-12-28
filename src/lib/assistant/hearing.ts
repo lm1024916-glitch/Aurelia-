@@ -38,6 +38,7 @@ const WRONG: [RegExp, string][] = [
   [/\b(add(?: a task)?(?: to)?|ad) by (?=[a-z])(?!(?:today|tomorrow|tonight|noon|then|the|next|mon|tues|wednes|thurs|fri|satur|sun))/gi, "$1 buy "],
   [/^ad (?=[a-z])/i, "add "],
   [/\bi haven (?=(?:an? )?(?:exam|appointment|interview|event|assignment|idea|hour)\b)/gi, "I have an "],
+  [/\bi have been (?=(?:exam|appointment|interview|event|assignment)\b)/gi, "I have an "],
   [/^at (?=.+ (?:to|on|in|into) (?:my|the) (?:list|to-?do list|calendar|tasks?|plan|planner|schedule)\b)/i, "add "],
   [/^had (?=(?:an?|one|my) .*\b(?:tomorrow|tonight|next)\b)/i, "add "],
   [find(`^(?:amazing|a mating) (?=(?:tomorrow|on (?:${WEEKDAY})|(?:today )?at \\d))`, "i"), "a meeting "],
