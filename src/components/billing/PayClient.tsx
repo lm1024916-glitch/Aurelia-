@@ -17,7 +17,10 @@ declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => {
       open: () => void;
-      on: (event: string, handler: () => void) => void;
+      on: (
+        event: "payment.failed",
+        handler: (failed: { error?: { description?: string } }) => void
+      ) => void;
     };
   }
 }
@@ -71,7 +74,7 @@ export function PayClient({
   }, []);
 
   /** Asks our server, which asks Razorpay. Pro usually starts within seconds. */
-  const confirm = async (paid?: Paid) => {
+  const confirm = async (paid?: Paid, failure = "") => {
     setStage("checking");
     setMessage("");
     const proof = paid && {
@@ -86,7 +89,10 @@ export function PayClient({
       if (ok && data.status === "active") return setStage("done");
       if (tries > 1) await new Promise((go) => setTimeout(go, 2000));
       else if (!ok && data.error) setMessage(data.error);
-      else if (!paid && data.status === "created") return setStage("choose");
+      else if (!paid && data.status === "created") {
+        setMessage(failure);
+        return setStage("choose");
+      }
     }
     setStage("waiting");
   };
@@ -105,6 +111,7 @@ export function PayClient({
       const color = getComputedStyle(document.documentElement)
         .getPropertyValue("--accent-primary")
         .trim();
+      let failure = "";
       const checkout = new window.Razorpay({
         key: data.keyId,
         subscription_id: data.subscriptionId,
@@ -115,8 +122,13 @@ export function PayClient({
         handler: (paid: Paid) => void confirm(paid),
         modal: {
           // Someone may close the window after paying, so this looks before it answers.
-          ondismiss: () => void confirm(),
+          ondismiss: () => void confirm(undefined, failure),
         },
+      });
+      // Razorpay tells why in its own window and lets people try again there. This is
+      // for those who close it instead.
+      checkout.on("payment.failed", ({ error }) => {
+        failure = `The payment didn't go through. ${error?.description ?? ""} You can try again.`;
       });
       setStage("paying");
       checkout.open();
