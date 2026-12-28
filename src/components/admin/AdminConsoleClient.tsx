@@ -58,8 +58,15 @@ interface AdminOverviewResponse {
   waitlist: WaitlistEntry[];
 }
 
+type FeatureKey =
+  | "feature_not_to_do"
+  | "feature_goals_habits"
+  | "feature_pro_themes"
+  | "feature_signups_enabled"
+  | "waitlist_mode";
+
 export function AdminConsoleClient() {
-  const { profile, applySettingsUpdate, pushToast } = useAurelia();
+  const { profile, settings, applySettingsUpdate, pushToast } = useAurelia();
 
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,20 +78,28 @@ export function AdminConsoleClient() {
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
 
-  // App-wide settings form state
-  const [appTitle, setAppTitle] = useState("Aurelia");
-  const [defaultTheme, setDefaultTheme] = useState<ThemeId>("warm-linen");
-  const [supportEmail, setSupportEmail] = useState("hello@aurelia.app");
-  const [announcementEnabled, setAnnouncementEnabled] = useState(false);
-  const [announcementText, setAnnouncementText] = useState("");
-  const [announcementTone, setAnnouncementTone] =
-    useState<AnnouncementTone>("warm");
-  const [featureNotToDo, setFeatureNotToDo] = useState(true);
-  const [featureGoalsHabits, setFeatureGoalsHabits] = useState(true);
-  const [featureProThemes, setFeatureProThemes] = useState(true);
-  const [featureSignups, setFeatureSignups] = useState(true);
-  const [waitlistMode, setWaitlistMode] = useState(false);
+  // App-wide settings form state. The feature switches have none: they show what is saved.
+  const saved = data?.settings ?? settings;
+  const [appTitle, setAppTitle] = useState(settings.app_title);
+  const [defaultTheme, setDefaultTheme] = useState<ThemeId>(settings.default_theme);
+  const [supportEmail, setSupportEmail] = useState(settings.support_email);
+  const [announcementEnabled, setAnnouncementEnabled] = useState(
+    settings.announcement_enabled
+  );
+  const [announcementText, setAnnouncementText] = useState(settings.announcement_text);
+  const [announcementTone, setAnnouncementTone] = useState<AnnouncementTone>(
+    settings.announcement_tone
+  );
   const [savingSettings, setSavingSettings] = useState(false);
+
+  const fillForm = useCallback((s: AppSettings) => {
+    setAppTitle(s.app_title);
+    setDefaultTheme(s.default_theme);
+    setSupportEmail(s.support_email);
+    setAnnouncementEnabled(s.announcement_enabled);
+    setAnnouncementText(s.announcement_text);
+    setAnnouncementTone(s.announcement_tone);
+  }, []);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -96,24 +111,13 @@ export function AdminConsoleClient() {
       }
       const json = (await res.json()) as AdminOverviewResponse;
       setData(json);
-      const s = json.settings;
-      setAppTitle(s.app_title);
-      setDefaultTheme(s.default_theme as ThemeId);
-      setSupportEmail(s.support_email);
-      setAnnouncementEnabled(s.announcement_enabled);
-      setAnnouncementText(s.announcement_text);
-      setAnnouncementTone(s.announcement_tone as AnnouncementTone);
-      setFeatureNotToDo(s.feature_not_to_do);
-      setFeatureGoalsHabits(s.feature_goals_habits !== false);
-      setFeatureProThemes(s.feature_pro_themes);
-      setFeatureSignups(s.feature_signups_enabled);
-      setWaitlistMode(s.waitlist_mode);
+      fillForm(json.settings);
     } catch {
       pushToast("Network error loading admin console metrics", "error");
     } finally {
       setLoading(false);
     }
-  }, [pushToast]);
+  }, [fillForm, pushToast]);
 
   useEffect(() => {
     void loadOverview();
@@ -197,52 +201,61 @@ export function AdminConsoleClient() {
     void loadOverview();
   };
 
-  const handleSaveGlobalControls = async (
-    override?: Partial<{
-      feature_not_to_do: boolean;
-      feature_goals_habits: boolean;
-      feature_pro_themes: boolean;
-      feature_signups_enabled: boolean;
-      waitlist_mode: boolean;
-      announcement_enabled: boolean;
-    }>
-  ) => {
+  /** Sends only what changed, so a page opened earlier can't put its old values back. */
+  const saveSettings = async (changes: Partial<AppSettings>) => {
     setSavingSettings(true);
-    const body = {
-      app_title: appTitle,
-      default_theme: defaultTheme,
-      support_email: supportEmail,
-      announcement_enabled:
-        override?.announcement_enabled ?? announcementEnabled,
-      announcement_text: announcementText,
-      announcement_tone: announcementTone,
-      feature_not_to_do: override?.feature_not_to_do ?? featureNotToDo,
-      feature_goals_habits:
-        override?.feature_goals_habits ?? featureGoalsHabits,
-      feature_pro_themes: override?.feature_pro_themes ?? featureProThemes,
-      feature_signups_enabled:
-        override?.feature_signups_enabled ?? featureSignups,
-      waitlist_mode: override?.waitlist_mode ?? waitlistMode,
-    };
-
     const res = await fetch("/api/admin/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = (await res.json().catch(() => ({}))) as {
+      body: JSON.stringify(changes),
+    }).catch(() => null);
+    const json = ((await res?.json().catch(() => null)) ?? {}) as {
       settings?: AppSettings;
       error?: string;
     };
     setSavingSettings(false);
 
-    if (!res.ok || !json.settings) {
+    if (!res?.ok || !json.settings) {
       pushToast(json.error ?? "Failed to update global controls", "error");
-      return;
+      return null;
     }
 
     applySettingsUpdate(json.settings);
     pushToast("Global controls updated across all workspaces");
+    return json.settings;
+  };
+
+  const markSaved = (changes: Partial<AppSettings>) =>
+    setData((prev) =>
+      prev ? { ...prev, settings: { ...prev.settings, ...changes } } : prev
+    );
+
+  const toggleFeature = async (key: FeatureKey, next: boolean) => {
+    markSaved({ [key]: next });
+    if (!(await saveSettings({ [key]: next }))) markSaved({ [key]: !next });
+  };
+
+  const publishBranding = async () => {
+    const form = {
+      app_title: appTitle,
+      default_theme: defaultTheme,
+      support_email: supportEmail,
+      announcement_enabled: announcementEnabled,
+      announcement_text: announcementText,
+      announcement_tone: announcementTone,
+    };
+    const changes = Object.fromEntries(
+      Object.entries(form).filter(([key, value]) => value !== saved[key as keyof typeof form])
+    );
+    if (Object.keys(changes).length === 0) {
+      pushToast("Nothing has changed, so nothing was saved", "info");
+      return;
+    }
+    const next = await saveSettings(changes);
+    if (next) {
+      markSaved(next);
+      fillForm(next);
+    }
   };
 
   const handleDeleteWaitlist = async (entryId: number) => {
@@ -452,8 +465,8 @@ export function AdminConsoleClient() {
             <div className="flex justify-end">
               <button
                 type="button"
-                disabled={savingSettings}
-                onClick={() => void handleSaveGlobalControls()}
+                disabled={!data || savingSettings}
+                onClick={() => void publishBranding()}
                 className="btn-bloom rounded-2xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)] disabled:opacity-60"
               >
                 {savingSettings ? "Publishing..." : "Publish Branding & Banner"}
@@ -481,47 +494,37 @@ export function AdminConsoleClient() {
             <FeatureToggleRow
               title="Not-To-Do List Module"
               description="Show daily boundaries workspace in user navigation."
-              checked={featureNotToDo}
-              onToggle={(val) => {
-                setFeatureNotToDo(val);
-                void handleSaveGlobalControls({ feature_not_to_do: val });
-              }}
+              checked={saved.feature_not_to_do}
+              disabled={!data || savingSettings}
+              onToggle={(val) => void toggleFeature("feature_not_to_do", val)}
             />
             <FeatureToggleRow
               title="2027 Goals, Habits & Forest"
               description="Show North Star goals, daily habits, and Forest consistency sanctuary."
-              checked={featureGoalsHabits}
-              onToggle={(val) => {
-                setFeatureGoalsHabits(val);
-                void handleSaveGlobalControls({ feature_goals_habits: val });
-              }}
+              checked={saved.feature_goals_habits !== false}
+              disabled={!data || savingSettings}
+              onToggle={(val) => void toggleFeature("feature_goals_habits", val)}
             />
             <FeatureToggleRow
               title="Curated Pro Themes"
               description="Make Midnight Obsidian & Botanical Mist presets available to Pro members."
-              checked={featureProThemes}
-              onToggle={(val) => {
-                setFeatureProThemes(val);
-                void handleSaveGlobalControls({ feature_pro_themes: val });
-              }}
+              checked={saved.feature_pro_themes}
+              disabled={!data || savingSettings}
+              onToggle={(val) => void toggleFeature("feature_pro_themes", val)}
             />
             <FeatureToggleRow
               title="New User Signups"
               description="Allow visitors to register new accounts openly."
-              checked={featureSignups}
-              onToggle={(val) => {
-                setFeatureSignups(val);
-                void handleSaveGlobalControls({ feature_signups_enabled: val });
-              }}
+              checked={saved.feature_signups_enabled}
+              disabled={!data || savingSettings}
+              onToggle={(val) => void toggleFeature("feature_signups_enabled", val)}
             />
             <FeatureToggleRow
               title="Waitlist Mode"
               description="Show waitlist capture form instead of instant sign-up."
-              checked={waitlistMode}
-              onToggle={(val) => {
-                setWaitlistMode(val);
-                void handleSaveGlobalControls({ waitlist_mode: val });
-              }}
+              checked={saved.waitlist_mode}
+              disabled={!data || savingSettings}
+              onToggle={(val) => void toggleFeature("waitlist_mode", val)}
             />
           </div>
         </div>
@@ -882,11 +885,13 @@ function FeatureToggleRow({
   title,
   description,
   checked,
+  disabled,
   onToggle,
 }: {
   title: string;
   description: string;
   checked: boolean;
+  disabled: boolean;
   onToggle: (next: boolean) => void;
 }) {
   return (
@@ -901,8 +906,9 @@ function FeatureToggleRow({
         type="button"
         role="switch"
         aria-checked={checked}
+        disabled={disabled}
         onClick={() => onToggle(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
           checked ? "bg-[var(--accent-primary)]" : "bg-[var(--border-strong)]"
         }`}
       >
