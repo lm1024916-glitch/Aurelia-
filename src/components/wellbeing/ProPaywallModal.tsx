@@ -6,15 +6,14 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
-  CreditCard,
   Crown,
   Lock,
   RefreshCw,
   Shield,
-  Sparkles,
   X,
 } from "lucide-react";
 import { setMainAssistant } from "@/components/assistant/useMainAssistant";
+import { ProPlanCards } from "@/components/billing/ProPlanCards";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
 import { WELLBEING_PRO_FEATURES } from "@/lib/wellbeing/plans";
@@ -33,14 +32,7 @@ export function ProPaywallModal({
 }: ProPaywallModalProps) {
   const router = useRouter();
   const { profile, settings, refreshProfile, pushToast } = useAurelia();
-  const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">(
-    "annual"
-  );
   const [restoring, setRestoring] = useState(false);
-  const [checkingOut, setCheckingOut] = useState(false);
-  const [parentAgrees, setParentAgrees] = useState(false);
-  const needsParent = profile.age_group === "teen";
-  const [showSupportFallback, setShowSupportFallback] = useState(false);
   const [isNativeApp, setIsNativeApp] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
 
@@ -65,58 +57,12 @@ export function ProPaywallModal({
     else router.push("/wellbeing");
   };
 
-  const handleStripeCheckout = async () => {
-    setCheckingOut(true);
-    setRestoreMessage(null);
-    setShowSupportFallback(false);
-    try {
-      const res = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ billingCycle, parentAgrees }),
-      });
-      const data = (await res.json()) as {
-        url?: string;
-        configured?: boolean;
-        alreadyPro?: boolean;
-        error?: string;
-      };
-
-      if (data.alreadyPro) {
-        await refreshProfile();
-        pushToast("Your account already has Aurelia Pro active!");
-        setCheckingOut(false);
-        openWhatTheyWanted();
-        return;
-      }
-
-      if (!res.ok || !data.url) {
-        if (res.status === 503 && data.configured === false) {
-          setShowSupportFallback(true);
-        }
-        setRestoreMessage(
-          data.error ?? "Unable to start Stripe checkout right now."
-        );
-        setCheckingOut(false);
-        return;
-      }
-
-      window.location.assign(data.url);
-    } catch {
-      setRestoreMessage(
-        "Could not connect to Stripe checkout. Please check your connection and try again."
-      );
-      setCheckingOut(false);
-    }
-  };
-
   const handleRestorePurchases = async () => {
     setRestoring(true);
     setRestoreMessage(null);
     try {
       const res = await fetch("/api/billing/restore", { method: "POST" });
       const data = (await res.json()) as {
-        restored?: boolean;
         isPro?: boolean;
         error?: string;
       };
@@ -146,13 +92,6 @@ export function ProPaywallModal({
       setRestoring(false);
     }
   };
-
-  const mailtoSubject = encodeURIComponent(
-    `${settings.app_title} Pro Wellbeing Upgrade (${billingCycle === "annual" ? "$79/yr" : "$9/mo"}) — ${profile.email}`
-  );
-  const mailtoBody = encodeURIComponent(
-    `Hello ${settings.app_title} team,\n\nI would like to activate ${settings.app_title} Pro (${billingCycle}) for my account:\nEmail: ${profile.email}\n\nThank you!`
-  );
 
   return (
     <AnimatePresence>
@@ -209,33 +148,36 @@ export function ProPaywallModal({
               </button>
             </div>
 
-            {/* Billing Cycle Switch */}
-            <div className="mt-5 flex rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 p-1">
-              <button
-                type="button"
-                onClick={() => setBillingCycle("annual")}
-                className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                  billingCycle === "annual"
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Annual · $79/yr{" "}
-                <span className="ml-1 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[11px] text-[var(--accent-primary)]">
-                  Save 27%
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBillingCycle("monthly")}
-                className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                  billingCycle === "monthly"
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Monthly · $9/mo
-              </button>
+            <div className="mt-5">
+              {isNativeApp ? (
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Pro can&apos;t be bought in the Android app
+                  </p>
+                  <p className="mt-1">
+                    If your account already has Pro, tap{" "}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Restore Purchases
+                    </span>{" "}
+                    below.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <ProPlanCards />
+                  <p className="mt-3 text-balance text-center text-sm leading-relaxed text-[var(--text-secondary)]">
+                    Renews by itself until you cancel in Settings. See the{" "}
+                    <Link
+                      href="/terms#billing"
+                      target="_blank"
+                      className="font-semibold text-[var(--accent-primary)] underline"
+                    >
+                      Terms
+                    </Link>
+                    .
+                  </p>
+                </>
+              )}
             </div>
 
             {/* Feature Checklist */}
@@ -282,84 +224,8 @@ export function ProPaywallModal({
               </p>
             )}
 
-            {/* Upgrade & Restore Actions */}
-            <div className="mt-5 space-y-2.5">
-              {isNativeApp ? (
-                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  <p className="font-semibold text-[var(--text-primary)]">
-                    Pro can&apos;t be bought in the Android app
-                  </p>
-                  <p className="mt-1">
-                    If your account already has Pro, tap{" "}
-                    <span className="font-medium text-[var(--text-primary)]">
-                      Restore Purchases
-                    </span>{" "}
-                    below.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {needsParent && (
-                    <label className="flex items-start gap-3 rounded-2xl bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-primary)]">
-                      <input
-                        type="checkbox"
-                        checked={parentAgrees}
-                        onChange={(e) => setParentAgrees(e.target.checked)}
-                        className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--accent-primary)]"
-                      />
-                      My parent or guardian agrees to this payment and is paying
-                      for it.
-                    </label>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={checkingOut || (needsParent && !parentAgrees)}
-                    onClick={() => void handleStripeCheckout()}
-                    className="btn-bloom flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 py-3 text-sm font-semibold text-[var(--accent-primary-ink)] disabled:opacity-70"
-                  >
-                    {checkingOut ? (
-                      <>
-                        <RefreshCw className="h-4 w-4 animate-spin" />
-                        Opening Secure Stripe Checkout...
-                      </>
-                    ) : (
-                      <>
-                        <CreditCard className="h-4 w-4" />
-                        Pay &amp; Subscribe with Stripe (
-                        {billingCycle === "annual" ? "$79/yr" : "$9/mo"})
-                      </>
-                    )}
-                  </button>
-
-                  <p className="text-center text-sm leading-relaxed text-[var(--text-secondary)]">
-                    Renews automatically at{" "}
-                    {billingCycle === "annual" ? "$79 a year" : "$9 a month"}, plus
-                    any tax, until you cancel in Settings. Paid through Stripe. See
-                    the{" "}
-                    <Link
-                      href="/terms#billing"
-                      target="_blank"
-                      className="font-semibold text-[var(--accent-primary)] underline"
-                    >
-                      Terms
-                    </Link>
-                    .
-                  </p>
-
-                  {showSupportFallback && (
-                    <a
-                      href={`mailto:${settings.support_email}?subject=${mailtoSubject}&body=${mailtoBody}`}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Need help setting up billing? Email {settings.support_email}
-                    </a>
-                  )}
-                </>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="mt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={restoring}

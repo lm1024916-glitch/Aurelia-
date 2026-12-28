@@ -86,11 +86,7 @@ export default function SettingsPage() {
     // Older links name the setting after a #.
     const old = window.location.hash.slice(1);
     if (isWindow(old)) router.replace(`/settings?open=${old}`, { scroll: false });
-    if (new URLSearchParams(window.location.search).get("checkout") === "cancelled") {
-      pushToast("Payment cancelled. No charge was made.", "info");
-      router.replace("/settings", { scroll: false });
-    }
-  }, [pushToast, router]);
+  }, [router]);
 
   const song = resolveReminderSongId(profile.reminder_song);
   const row = (id: WindowId, icon: typeof User, color: string, value: string) => (

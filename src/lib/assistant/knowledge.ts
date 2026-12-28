@@ -1,4 +1,5 @@
 import { FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
+import { PRO_PRICES } from "@/lib/pricing";
 import type { SupportCategory } from "@/lib/support";
 
 /**
@@ -486,7 +487,7 @@ export const TOPICS: Topic[] = [
       "do I have to pay for this app",
       "difference in the paid version",
     ],
-    answer: "The planner, calendar, goals, habits and reminders are free. Pro adds the main assistant that plans and does things for you, Digital Wellbeing (feed blocking, app limits, Strict Mode and insights), more themes, unlimited recurring rules and a spreadsheet of your tasks. It costs $9 a month or $79 a year, plus any tax, and renews until you cancel.",
+    answer: `The planner, calendar, goals, habits and reminders are free. Pro adds the main assistant that plans and does things for you, Digital Wellbeing (feed blocking, app limits, Strict Mode and insights), more themes, unlimited recurring rules and a spreadsheet of your tasks. It costs ${PRO_PRICES.monthly.price} a month, billed monthly, or ${PRO_PRICES.annual.price} a year, billed yearly. It renews by itself until you cancel.`,
     link: { label: "See Pro", href: "/wellbeing" },
   },
   {
@@ -529,7 +530,7 @@ export const TOPICS: Topic[] = [
       "can I pay by upi",
       "how do I get the paid version",
     ],
-    answer: "Log in on the {app} website and open Settings, then Subscription, and press Upgrade to Pro. Payment is through Stripe. If you are under 18, a parent or guardian needs to agree and pay.",
+    answer: "Log in on the {app} website and open Settings, then Subscription, and press Upgrade to Pro. Choose monthly or yearly, then pay with Razorpay. If you are under 18, a parent or guardian needs to agree and pay.",
     link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {
@@ -552,7 +553,7 @@ export const TOPICS: Topic[] = [
       "turn off automatic payment",
       "I don't need pro any more",
     ],
-    answer: "In Settings, open Subscription, press Manage Billing and cancel there. You keep Pro until the end of the time you paid for, and you won't be charged again.",
+    answer: "In Settings, open Subscription and press Cancel Pro. You keep Pro until the end of the time you paid for, and you won't be charged again.",
     link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {
@@ -589,7 +590,7 @@ export const TOPICS: Topic[] = [
       "cannot pay",
       "checkout does not open",
       "payment error",
-      "stripe is not working",
+      "razorpay is not working",
       "the upgrade button does nothing",
       "cannot pay with my debit card",
       "checkout page is not opening",
@@ -597,7 +598,7 @@ export const TOPICS: Topic[] = [
       "payment keeps failing",
       "payment page is stuck",
     ],
-    answer: "Try these steps.\n1. Check the card number, date and code, and that your bank allows online and international payments.\n2. Try another card.\n3. Pay on the {app} website, because Pro can't be bought in the Android app.\nIf a payment failed, no money should be taken.",
+    answer: "Try these steps.\n1. Check the card number, date and code, and that your bank allows online payments that repeat.\n2. Try another card or UPI.\n3. Turn off any ad blocker on the payment page.\n4. Pay on the {app} website, because Pro can't be bought in the Android app.\nIf a payment failed, no money should be taken.",
     link: { label: "Open Settings", href: "/settings?open=subscription" },
   },
   {

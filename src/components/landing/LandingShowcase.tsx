@@ -21,6 +21,7 @@ import {
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { LandingWellbeing } from "@/components/landing/LandingWellbeing";
 import { LandingHero } from "@/components/landing/LandingHero";
+import { ProPlanCards } from "@/components/billing/ProPlanCards";
 import { BrandMark } from "@/components/scenery/BrandMark";
 import { TRADEMARK_NOTICE } from "@/components/legal/LegalPage";
 import { LivingScene, type SceneProp } from "@/components/scenery/LivingScene";
@@ -793,7 +794,7 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
           </h2>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.7fr]">
           {/* Free Tier */}
           <div className="surface-card surface-interactive card-sprig card-sprig-top flex flex-col justify-between p-7">
             <div>
@@ -803,12 +804,12 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               <p className="mt-1 text-[15px] text-[var(--text-secondary)]">
                 Everything you need to plan your day with intention.
               </p>
-              <div className="tabular-time font-editorial mt-5 text-5xl text-[var(--text-primary)]">
-                $0{" "}
-                <span className="font-sans text-xs text-[var(--text-muted)]">
-                  / forever
+              <p className="tabular-time mt-5 text-4xl font-bold tracking-tight text-[var(--text-primary)]">
+                ₹0{" "}
+                <span className="text-sm font-semibold tracking-normal text-[var(--text-secondary)]">
+                  forever
                 </span>
-              </div>
+              </p>
 
               <ul className="mt-6 space-y-3 text-[15px] text-[var(--text-secondary)]">
                 {[
@@ -844,20 +845,14 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               <p className="mt-1 text-[15px] text-[var(--text-secondary)]">
                 For deliberate builders, founders, and deep creatives.
               </p>
-              <div className="tabular-time font-editorial mt-5 text-5xl text-[var(--text-primary)]">
-                $9{" "}
-                <span className="font-sans text-xs text-[var(--text-muted)]">
-                  / month
-                </span>
+              <div className="mt-5">
+                <ProPlanCards />
               </div>
-              <p className="mt-1 text-xs font-medium text-[var(--accent-primary)]">
-                or $79 / year · Save 27%
-              </p>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                Renews automatically until you cancel. Tax may apply.
+              <p className="mt-3 text-sm text-[var(--text-secondary)]">
+                Renews by itself until you cancel. Cancel any time in Settings.
               </p>
 
-              <ul className="mt-6 space-y-3 text-[15px] text-[var(--text-secondary)]">
+              <ul className="mt-6 grid gap-x-6 gap-y-3 text-[15px] text-[var(--text-secondary)] sm:grid-cols-2">
                 {[
                   "Everything in Essential",
                   "Your own assistant: say it or write it, and it does it",
@@ -868,20 +863,13 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
                   "Tasks export for spreadsheets (CSV)",
                   "Priority support",
                 ].map((f) => (
-                  <li key={f} className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                  <li key={f} className="flex items-start gap-2.5">
+                    <Check className="mt-1 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
                     {f}
                   </li>
                 ))}
               </ul>
             </div>
-
-            <Link
-              href="/auth?mode=signup"
-              className="btn-bloom mt-8 block rounded-2xl bg-[var(--accent-primary)] py-4 text-center text-base font-bold text-[var(--accent-primary-ink)]"
-            >
-              Get {settings.app_title} Pro
-            </Link>
           </div>
         </div>
       </section>
@@ -918,6 +906,12 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
           </Link>
           <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
             Terms
+          </Link>
+          <Link href="/refunds" className="underline hover:text-[var(--text-primary)]">
+            Refunds
+          </Link>
+          <Link href="/contact" className="underline hover:text-[var(--text-primary)]">
+            About and contact
           </Link>
           <Link href="/delete-account" className="underline hover:text-[var(--text-primary)]">
             Delete Account

@@ -1,117 +1,43 @@
 import { NextResponse } from "next/server";
 import { getServerAppContext } from "@/lib/auth";
 import { isProAccount } from "@/lib/plans";
-import {
-  getStripeClient,
-  isStripeCheckoutConfigured,
-  isStripeProStatus,
-  syncSubscriptionToSupabase,
-} from "@/lib/stripe";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { isPaymentSigned, isRazorpayConfigured, saveSubscription } from "@/lib/razorpay";
+
+const fail = (error: string, status: number) =>
+  NextResponse.json({ error }, { status });
 
 /**
- * Authoritatively checks the signed-in user's current plan tier from Supabase,
- * and when a Stripe Checkout sessionId or customerId is present, syncs live Stripe status.
+ * Asks Razorpay about this person's subscription and turns Pro on if it is paid.
+ * Used right after a payment, and by "Restore Purchases".
  */
 export async function POST(request: Request) {
-  try {
-    const ctx = await getServerAppContext();
-    if (!ctx.userId || !ctx.profile) {
-      return NextResponse.json(
-        { error: "Please sign in to restore or verify your subscription." },
-        { status: 401 }
-      );
+  const ctx = await getServerAppContext();
+  if (!ctx.userId || !ctx.profile) return fail("Please sign in first.", 401);
+  if (ctx.profile.status === "suspended") return fail("This account is suspended.", 403);
+
+  const body = (await request.json().catch(() => null)) as {
+    paymentId?: unknown;
+    signature?: unknown;
+  } | null;
+  const id = ctx.profile.stripe_subscription_id;
+  let isPro = isProAccount(ctx.profile, ctx.isSuperAdmin);
+  let status = ctx.profile.stripe_subscription_status ?? null;
+
+  if (id && isRazorpayConfigured()) {
+    const { paymentId, signature } = body ?? {};
+    if (
+      paymentId !== undefined &&
+      !isPaymentSigned(id, String(paymentId), String(signature ?? ""))
+    ) {
+      return fail("This payment could not be confirmed.", 400);
     }
-    if (ctx.profile.status === "suspended") {
-      return NextResponse.json(
-        { error: "This account is suspended." },
-        { status: 403 }
-      );
+    try {
+      const saved = await saveSubscription(id, ctx.userId);
+      if (typeof saved === "object") ({ isPro, status } = saved);
+    } catch (err) {
+      console.error("Checking a subscription failed:", err);
+      if (!isPro) return fail("Your payment can't be checked right now. Please try again in a minute.", 502);
     }
-
-    const body = (await request.json().catch(() => null)) as {
-      sessionId?: string;
-    } | null;
-    const sessionId =
-      typeof body?.sessionId === "string" && body.sessionId.startsWith("cs_")
-        ? body.sessionId.trim()
-        : null;
-
-    if (isStripeCheckoutConfigured() && createAdminClient()) {
-      const stripe = getStripeClient();
-
-      if (sessionId) {
-        const session = await stripe.checkout.sessions.retrieve(sessionId, {
-          expand: ["subscription"],
-        });
-        const ownerMatch =
-          session.metadata?.aurelia_user_id === ctx.userId ||
-          session.client_reference_id === ctx.userId;
-
-        if (!ownerMatch) {
-          return NextResponse.json(
-            { error: "This checkout session belongs to another account." },
-            { status: 403 }
-          );
-        }
-
-        const customerId =
-          typeof session.customer === "string"
-            ? session.customer
-            : session.customer?.id ?? null;
-
-        if (customerId && session.subscription) {
-          const subscription =
-            typeof session.subscription === "string"
-              ? await stripe.subscriptions.retrieve(session.subscription)
-              : session.subscription;
-          await syncSubscriptionToSupabase({
-            userId: ctx.userId,
-            customerId,
-            subscription,
-          });
-        }
-      } else if (ctx.profile.stripe_customer_id) {
-        const subs = await stripe.subscriptions.list({
-          customer: ctx.profile.stripe_customer_id,
-          status: "all",
-          limit: 5,
-        });
-        const preferredSub =
-          subs.data.find((s) => isStripeProStatus(s.status)) ?? subs.data[0];
-
-        if (preferredSub) {
-          await syncSubscriptionToSupabase({
-            userId: ctx.userId,
-            customerId: ctx.profile.stripe_customer_id,
-            subscription: preferredSub,
-          });
-        }
-      }
-    }
-
-    // Re-read fresh user row from DB after any Stripe sync
-    const supabase = await createClient();
-    const { data: freshProfile } = await supabase
-      .from("users")
-      .select("*")
-      .eq("id", ctx.userId)
-      .maybeSingle();
-
-    const effectiveProfile = (freshProfile ?? ctx.profile) as typeof ctx.profile;
-    const isPro = isProAccount(effectiveProfile, ctx.isSuperAdmin);
-
-    return NextResponse.json({
-      restored: isPro,
-      plan: effectiveProfile.plan,
-      role: effectiveProfile.role,
-      status: effectiveProfile.status,
-      isPro,
-      profile: effectiveProfile,
-    });
-  } catch (err) {
-    console.error("Billing restore failed:", err);
-    return NextResponse.json({ error: "Unable to verify subscription status right now." }, { status: 500 });
   }
+  return NextResponse.json({ isPro, status });
 }

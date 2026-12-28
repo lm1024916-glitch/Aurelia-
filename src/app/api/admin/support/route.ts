@@ -3,7 +3,11 @@ import { getServerAppContext } from "@/lib/auth";
 import { resolveSafeRequestOrigin } from "@/lib/authRedirect";
 import { getLegalOperator } from "@/lib/legal";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
-import { isStripeCheckoutConfigured } from "@/lib/stripe";
+import {
+  isRazorpayConfigured,
+  isRazorpayTestMode,
+  isRazorpayWebhookConfigured,
+} from "@/lib/razorpay";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cleanText, MAX_FORM_MESSAGE } from "@/lib/support";
@@ -35,7 +39,7 @@ export async function GET() {
     setup: [
       { id: "secret", done: Boolean(createAdminClient()), name: "SUPABASE_SECRET_KEY", label: "Parent permission and the support assistant" },
       { id: "email", done: isMailConfigured(), name: "SMTP_USER and SMTP_PASS", label: "Emails to parents, users and you" },
-      { id: "stripe", done: isStripeCheckoutConfigured(), name: "STRIPE_SECRET_KEY", label: "Pro payments" },
+      { id: "razorpay", done: isRazorpayConfigured() && isRazorpayWebhookConfigured() && !isRazorpayTestMode(), name: "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET", label: isRazorpayConfigured() && isRazorpayTestMode() ? "Pro payments (test key now: only you can open the payment page)" : "Pro payments" },
       { id: "legal", done: Boolean(operator.name && operator.address && operator.governingLaw), name: "LEGAL_OPERATOR_NAME, LEGAL_OPERATOR_ADDRESS and LEGAL_GOVERNING_LAW", label: "Your details in the Privacy Policy and Terms" },
       { id: "inbox", done: ctx.settings.support_email !== DEFAULT_SUPPORT_EMAIL, name: "Support Contact Email, below", label: "A support address that you can open" },
     ],

@@ -84,8 +84,11 @@ export default async function PrivacyPolicyPage() {
             that you ask an assistant, and reports made from them.
           </li>
           <li>
-            <strong>Payments.</strong> If you buy Pro, Stripe takes the payment. We
-            store Stripe&apos;s customer and subscription numbers and your plan dates.
+            <strong>Payments.</strong> If you buy Pro, Razorpay takes the payment. We give
+            it your name and email address, or neither if you are under 18, and it asks for
+            what the payment needs, such as a phone number and card or UPI details. We
+            never see those. We store Razorpay&apos;s subscription number and your plan
+            dates. Razorpay&apos;s program loads only on the payment page.
             We never see your full card number.
           </li>
           <li>
@@ -133,7 +136,7 @@ export default async function PrivacyPolicyPage() {
             <strong>Vercel</strong> hosts the website.
           </li>
           <li>
-            <strong>Stripe</strong> handles payments.
+            <strong>Razorpay</strong>, in India, handles payments.
           </li>
           <li>
             <strong>Google</strong> handles sign-in, if you choose Google.
@@ -211,7 +214,7 @@ export default async function PrivacyPolicyPage() {
         <p>
           We keep your information while you have an account. When you delete the account,
           it is removed from our database right away. Copies in backups, provider logs and
-          sent emails can remain for a limited time. Stripe keeps payment records as long
+          sent emails can remain for a limited time. Razorpay keeps payment records as long
           as tax and payment laws require.
         </p>
         <p>

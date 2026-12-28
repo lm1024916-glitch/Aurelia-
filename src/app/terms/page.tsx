@@ -4,6 +4,7 @@ import Link from "next/link";
 import { LegalPage, LegalSection, TRADEMARK_NOTICE } from "@/components/legal/LegalPage";
 import { getPublicSettings } from "@/lib/auth";
 import { getLegalOperator } from "@/lib/legal";
+import { PRO_PRICES } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Terms of Service" };
@@ -70,23 +71,33 @@ export default async function TermsOfServicePage() {
       <LegalSection id="billing" title="5. Pro, renewal and cancelling">
         <ul>
           <li>
-            Pro costs <strong>$9 a month or $79 a year</strong>, plus tax where it
-            applies. Stripe shows the full price before you pay.
+            Pro costs{" "}
+            <strong>
+              {PRO_PRICES.monthly.price} a month, billed monthly, or{" "}
+              {PRO_PRICES.annual.price} a year, billed yearly
+            </strong>
+            . Razorpay takes the payment and shows the price before you pay.
           </li>
           <li>
             It <strong>renews automatically</strong> at the end of each period and your
             payment method is charged until you cancel.
           </li>
           <li>
-            Cancel any time in Settings under Manage Billing. Pro then stays on until the
-            end of the period you paid for. Deleting your account cancels it right away.
+            Cancel any time in Settings, under Subscription, with Cancel Pro. Pro then
+            stays on until the end of the period you paid for. Deleting your account
+            cancels it right away.
+          </li>
+          <li>
+            If a renewal payment fails, Razorpay tries again for a few days. If it still
+            fails, Pro turns off.
           </li>
           <li>
             If the price changes, we tell you before your next renewal so you can cancel
             first.
           </li>
           <li>
-            For a wrong charge or a refund request, write to {email}. You keep every
+            For a wrong charge or a refund request, write to {email}. The{" "}
+            <Link href="/refunds">refunds page</Link> says how it works. You keep every
             refund and withdrawal right that the law where you live gives you.
           </li>
           <li>
@@ -127,7 +138,7 @@ export default async function TermsOfServicePage() {
 
       <LegalSection title="9. Other companies">
         <p>{TRADEMARK_NOTICE}</p>
-        <p>Services such as Stripe and Google have their own terms.</p>
+        <p>Services such as Razorpay and Google have their own terms.</p>
       </LegalSection>
 
       <LegalSection title="10. Ending an account">
