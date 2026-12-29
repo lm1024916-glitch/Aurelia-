@@ -25,9 +25,14 @@ function makeHost() {
   return host;
 }
 
+let flying: HTMLElement | null = null;
+
 /** A handful of petals flying out of a point on the screen. */
 function burst(x: number, y: number) {
+  // Quick taps share one handful, so they stay light on a tablet.
+  flying?.remove();
   const host = makeHost();
+  flying = host;
   const count = 14;
   for (let i = 0; i < count; i++) {
     const size = 11 + (i % 4) * 4;
@@ -82,7 +87,10 @@ export function PetalBurst() {
       if (!target || !motionAllowed()) return;
       const icon = target.querySelector("[data-bloom-from]") ?? target;
       const box = icon.getBoundingClientRect();
-      burst(box.left + box.width / 2, box.top + box.height / 2);
+      // The tapped thing itself is drawn first.
+      requestAnimationFrame(() =>
+        window.setTimeout(() => burst(box.left + box.width / 2, box.top + box.height / 2))
+      );
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
