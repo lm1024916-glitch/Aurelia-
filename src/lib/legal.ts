@@ -1,6 +1,6 @@
 /** Stored with each account when it accepts. Change it when the documents change. */
 export const TERMS_VERSION = "2026-12-28.1";
-export const LEGAL_LAST_UPDATED = "December 28, 2026";
+export const LEGAL_LAST_UPDATED = "December 30, 2026";
 export const MIN_PASSWORD_LENGTH = 10;
 
 export interface LegalOperator {

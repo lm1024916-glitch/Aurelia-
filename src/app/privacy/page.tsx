@@ -142,6 +142,12 @@ export default async function PrivacyPolicyPage() {
             <strong>Google</strong> handles sign-in, if you choose Google.
           </li>
           <li>
+            <strong>hCaptcha</strong>, in the United States, checks that a person, not a
+            robot, is signing in by email. It sees technical details, such as your IP
+            address and browser, and how you move the mouse, scroll and press keys on the
+            sign-in page. It doesn&apos;t load if you use Google.
+          </li>
+          <li>
             <strong>Our email provider</strong> delivers messages to you, to parents and
             to our support inbox.
           </li>
