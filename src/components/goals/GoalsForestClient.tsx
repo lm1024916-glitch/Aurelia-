@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { dayId, Edited } from "@/lib/instantEdits";
 import { LivingScene } from "@/components/scenery/LivingScene";
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { addDays, formatShortDate } from "@/lib/date";
@@ -55,6 +56,7 @@ export function GoalsForestClient() {
     setPrimaryGoal,
     deleteGoal,
     createGoalStep,
+    live,
     toggleGoalStep,
     deleteGoalStep,
     createHabit,
@@ -222,42 +224,49 @@ export function GoalsForestClient() {
                 key={step.id}
                 className="group flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 px-3.5 py-2.5 transition hover:border-[var(--border-strong)]"
               >
-                <button
-                  type="button"
-                  data-bloom={step.is_done ? undefined : ""}
-                  onClick={() => void toggleGoalStep(step)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                >
-                  <span
-                    data-bloom-from
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
-                      step.is_done
-                        ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
-                        : "border-[var(--border-strong)] group-hover:border-[var(--accent-primary)]"
-                    }`}
-                  >
-                    {step.is_done && <Check className="h-3 w-3 stroke-[3]" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-sm font-medium ${
-                        step.is_done
-                          ? "text-[var(--text-muted)] line-through"
-                          : "text-[var(--text-primary)]"
-                      }`}
-                    >
-                      <span className="tabular-time mr-1.5 text-xs text-[var(--text-muted)]">
-                        {String(index + 1).padStart(2, "0")}.
-                      </span>
-                      {step.title}
-                    </p>
-                    {step.due_date && (
-                      <p className="tabular-time text-xs text-[var(--text-muted)]">
-                        Target {formatShortDate(step.due_date)}
-                      </p>
-                    )}
-                  </div>
-                </button>
+                <Edited edits={live.steps} id={step.id}>
+                  {(edit) => {
+                    const done = edit?.is_done ?? step.is_done;
+                    return (
+                      <button
+                        type="button"
+                        data-bloom={done ? undefined : ""}
+                        onClick={() => void toggleGoalStep(step)}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      >
+                        <span
+                          data-bloom-from
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
+                            done
+                              ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
+                              : "border-[var(--border-strong)] group-hover:border-[var(--accent-primary)]"
+                          }`}
+                        >
+                          {done && <Check className="h-3 w-3 stroke-[3]" />}
+                        </span>
+                        <div className="min-w-0">
+                          <p
+                            className={`text-sm font-medium ${
+                              done
+                                ? "text-[var(--text-muted)] line-through"
+                                : "text-[var(--text-primary)]"
+                            }`}
+                          >
+                            <span className="tabular-time mr-1.5 text-xs text-[var(--text-muted)]">
+                              {String(index + 1).padStart(2, "0")}.
+                            </span>
+                            {step.title}
+                          </p>
+                          {step.due_date && (
+                            <p className="tabular-time text-xs text-[var(--text-muted)]">
+                              Target {formatShortDate(step.due_date)}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  }}
+                </Edited>
 
                 <div className="flex shrink-0 items-center gap-1">
                   {!step.is_done && (
@@ -772,19 +781,26 @@ export function GoalsForestClient() {
                     className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-3.5 sm:flex-row sm:items-center"
                   >
                     <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        data-bloom={doneToday ? undefined : ""}
-                        onClick={() => void toggleHabitDate(habit, todayKey)}
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                          doneToday
-                            ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
-                            : "border-[var(--border-strong)] hover:border-[var(--accent-secondary)]"
-                        }`}
-                        aria-label={`Toggle ${habit.title} for today`}
-                      >
-                        {doneToday && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                      </button>
+                      <Edited edits={live.habits} id={dayId(habit.id, todayKey)}>
+                        {(edit) => {
+                          const done = edit?.completed ?? doneToday;
+                          return (
+                            <button
+                              type="button"
+                              data-bloom={done ? undefined : ""}
+                              onClick={() => void toggleHabitDate(habit, todayKey)}
+                              className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition after:absolute after:-inset-2 ${
+                                done
+                                  ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
+                                  : "border-[var(--border-strong)] hover:border-[var(--accent-secondary)]"
+                              }`}
+                              aria-label={`Toggle ${habit.title} for today`}
+                            >
+                              {done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                            </button>
+                          );
+                        }}
+                      </Edited>
 
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -826,22 +842,28 @@ export function GoalsForestClient() {
                             `${dayKey}T12:00:00`
                           ).toLocaleDateString("en-US", { weekday: "narrow" });
                           return (
-                            <button
-                              key={dayKey}
-                              type="button"
-                              data-bloom={kept ? undefined : ""}
-                              onClick={() => void toggleHabitDate(habit, dayKey)}
-                              title={`${dayKey} — click to toggle`}
-                              className={`flex h-7 w-7 flex-col items-center justify-center rounded-lg border text-[11px] font-semibold transition ${
-                                kept
-                                  ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
-                                  : isToday
-                                  ? "border-[var(--accent-primary)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"
-                                  : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 text-[var(--text-muted)] hover:border-[var(--border-strong)]"
-                              }`}
-                            >
-                              {label}
-                            </button>
+                            <Edited key={dayKey} edits={live.habits} id={dayId(habit.id, dayKey)}>
+                              {(edit) => {
+                                const done = edit?.completed ?? kept;
+                                return (
+                                  <button
+                                    type="button"
+                                    data-bloom={done ? undefined : ""}
+                                    onClick={() => void toggleHabitDate(habit, dayKey)}
+                                    title={`${dayKey} — click to toggle`}
+                                    className={`relative flex h-7 w-7 after:absolute after:-inset-x-px after:-inset-y-2 flex-col items-center justify-center rounded-lg border text-[11px] font-semibold transition ${
+                                      done
+                                        ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
+                                        : isToday
+                                        ? "border-[var(--accent-primary)] bg-[var(--bg-surface)] text-[var(--accent-primary)]"
+                                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 text-[var(--text-muted)] hover:border-[var(--border-strong)]"
+                                    }`}
+                                  >
+                                    {label}
+                                  </button>
+                                );
+                              }}
+                            </Edited>
                           );
                         })}
                       </div>

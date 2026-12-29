@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import {
   Ban,
   Check,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { SceneHeader } from "@/components/scenery/SceneHeader";
 import { useAurelia } from "@/components/providers/AureliaProvider";
+import { dayId, Edited } from "@/lib/instantEdits";
 import { FREE_RECURRING_BOUNDARY_LIMIT } from "@/lib/plans";
 import { useHydratedToday } from "@/lib/useHydratedDate";
 import type { NotToDoItem } from "@/types/aurelia";
@@ -31,6 +31,7 @@ const STARTER_SUGGESTIONS = [
 
 export default function BoundariesPage() {
   const {
+    live,
     settings,
     isPro,
     boundaries,
@@ -251,6 +252,8 @@ export default function BoundariesPage() {
           title="Recurring Guardrails"
           subtitle="Daily non-negotiables carried across every morning"
           items={recurringRules}
+          live={live}
+          todayKey={todayKey}
           isPro={isPro}
           isKeptToday={isKeptToday}
           onToggle={(item) => void toggleBoundaryKept(item, todayKey)}
@@ -263,6 +266,8 @@ export default function BoundariesPage() {
           title="Today's Rules"
           subtitle="Intentional refusals specific to today"
           items={dailyRules}
+          live={live}
+          todayKey={todayKey}
           isPro={isPro}
           isKeptToday={isKeptToday}
           onToggle={(item) => void toggleBoundaryKept(item, todayKey)}
@@ -278,6 +283,8 @@ function BoundarySection({
   title,
   subtitle,
   items,
+  live,
+  todayKey,
   isPro,
   isKeptToday,
   onToggle,
@@ -287,6 +294,8 @@ function BoundarySection({
   title: string;
   subtitle: string;
   items: NotToDoItem[];
+  live: ReturnType<typeof useAurelia>["live"];
+  todayKey: string;
   isPro: boolean;
   isKeptToday: (item: NotToDoItem) => boolean;
   onToggle: (item: NotToDoItem) => void;
@@ -309,82 +318,86 @@ function BoundarySection({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {items.map((item) => {
-            const kept = isKeptToday(item);
-            return (
-              <motion.div
-                key={item.id}
-                layout
-                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition ${
-                  kept
-                    ? "border-[var(--accent-secondary)]/35 bg-[var(--accent-secondary)]/8"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70"
-                }`}
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onToggle(item)}
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${
+          {items.map((item) => (
+            <Edited key={item.id} edits={live.boundaries} id={dayId(item.id, todayKey)}>
+              {(edit) => {
+                const kept = edit?.kept ?? isKeptToday(item);
+                const streak = edit?.streak_count ?? item.streak_count;
+                return (
+                  <div
+                    className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition ${
                       kept
-                        ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
-                        : "border-[var(--border-strong)] hover:border-[var(--accent-secondary)]"
+                        ? "border-[var(--accent-secondary)]/35 bg-[var(--accent-secondary)]/8"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70"
                     }`}
-                    aria-label="Toggle stayed disciplined"
                   >
-                    {kept ? (
-                      <Check className="h-3.5 w-3.5 stroke-[2.75]" />
-                    ) : (
-                      <Ban className="h-3 w-3 text-[var(--text-muted)]" />
-                    )}
-                  </button>
-
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`text-sm font-medium ${
-                        kept
-                          ? "text-[var(--text-primary)]"
-                          : "text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {item.rule_text}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-secondary)]">
-                        {item.category}
-                      </span>
-                      {item.is_recurring &&
-                        (isPro ? (
-                          <span className="tabular-time inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)]">
-                            <Flame className="h-3 w-3" />
-                            {item.streak_count} day streak
-                          </span>
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onToggle(item)}
+                        aria-pressed={kept}
+                        className={`relative mt-0.5 flex after:absolute after:-inset-2.5 h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${
+                          kept
+                            ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-secondary-ink)]"
+                            : "border-[var(--border-strong)] hover:border-[var(--accent-secondary)]"
+                        }`}
+                        aria-label={`Stayed disciplined: ${item.rule_text}`}
+                      >
+                        {kept ? (
+                          <Check className="h-3.5 w-3.5 stroke-[2.75]" />
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
-                            <Lock className="h-3 w-3" />
-                            Streak analytics · Pro
-                          </span>
-                        ))}
-                      {kept && (
-                        <span className="font-semibold text-[var(--accent-secondary)]">
-                          Avoided · Stayed Disciplined
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                          <Ban className="h-3 w-3 text-[var(--text-muted)]" />
+                        )}
+                      </button>
 
-                <button
-                  type="button"
-                  onClick={() => onDelete(item.id)}
-                  className="rounded-xl p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--danger)]"
-                  aria-label="Delete boundary"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </motion.div>
-            );
-          })}
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-sm font-medium ${
+                            kept
+                              ? "text-[var(--text-primary)]"
+                              : "text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {item.rule_text}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-secondary)]">
+                            {item.category}
+                          </span>
+                          {item.is_recurring &&
+                            (isPro ? (
+                              <span className="tabular-time inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)]">
+                                <Flame className="h-3 w-3" />
+                                {streak} day streak
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                                <Lock className="h-3 w-3" />
+                                Streak analytics · Pro
+                              </span>
+                            ))}
+                          {kept && (
+                            <span className="font-semibold text-[var(--accent-secondary)]">
+                              Avoided · Stayed Disciplined
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onDelete(item.id)}
+                      className="rounded-xl p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--danger)]"
+                      aria-label="Delete boundary"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              }}
+            </Edited>
+          ))}
         </div>
       )}
     </div>

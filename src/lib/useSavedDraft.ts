@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Shows a change at once and saves it shortly after, so ten quick taps become one
@@ -30,7 +30,8 @@ export function useSavedDraft<T>(
     queue.current = queue.current
       .then(() => saveRef.current(next.value))
       .catch(() => undefined)
-      .then(() => setDraft((now) => (now === next ? null : now)));
+      // Not before the saved value itself is drawn, or the old one would flash up.
+      .then(() => startTransition(() => setDraft((now) => (now === next ? null : now))));
   }, []);
 
   const change = useCallback(

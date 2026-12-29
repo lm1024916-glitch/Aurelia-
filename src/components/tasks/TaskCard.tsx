@@ -19,6 +19,7 @@ import {
   formatTime,
   getDurationMinutes,
 } from "@/lib/date";
+import { useEdit } from "@/lib/instantEdits";
 import { formatReminderLeadLabel } from "@/lib/reminderMelody";
 import { COLOR_LABELS, PRIORITY_META } from "@/lib/themes";
 import type { TaskRecord } from "@/types/aurelia";
@@ -66,7 +67,7 @@ function TaskBlossom({ done, color }: { done: boolean; color: string }) {
 }
 
 export function TaskCard({
-  task,
+  task: listed,
   showDate = false,
   compact = false,
 }: {
@@ -75,6 +76,7 @@ export function TaskCard({
   compact?: boolean;
 }) {
   const {
+    live,
     profile,
     toggleTaskCompleted,
     updateTask,
@@ -84,6 +86,10 @@ export function TaskCard({
     triggerTaskReminder,
     pushToast,
   } = useAurelia();
+
+  // A tap shows on this card at once. The rest of the page follows.
+  const edit = useEdit(live.tasks, listed.id);
+  const task: TaskRecord = edit ? { ...listed, ...edit } : listed;
 
   const [expanded, setExpanded] = useState(false);
 
@@ -113,11 +119,8 @@ export function TaskCard({
   };
 
   return (
-    <motion.div
-      layout
-      initial={false}
-      exit={{ opacity: 0, scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 360, damping: 32 }}
+    // Nothing here slides on a tick: the button has to stay under the finger for a quick undo.
+    <div
       className={`surface-interactive group relative overflow-hidden rounded-[26px] border shadow-[var(--shadow-card)] transition-colors ${
         isInProgress
           ? "accent-glow-ring border-[var(--accent-primary)]/45 bg-[var(--bg-surface)]"
@@ -135,108 +138,108 @@ export function TaskCard({
 
       <div className="relative flex items-start gap-3 sm:gap-3.5">
         {/* Completion Toggle Button */}
-        <motion.button
+        <button
           type="button"
           data-bloom={isCompleted ? undefined : ""}
-          whileTap={{ scale: 0.8 }}
           onClick={() => void toggleTaskCompleted(task)}
           aria-label={
             isCompleted ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`
           }
           aria-pressed={isCompleted}
-          className="-m-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+          className="group/tick -m-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
         >
-          <TaskBlossom done={isCompleted} color={colorMeta.dot} />
-        </motion.button>
+          {/* Only the flower shrinks. A shrinking button would lose taps near its edge. */}
+          <span className="transition-transform duration-150 group-active/tick:scale-[0.82]">
+            <TaskBlossom done={isCompleted} color={colorMeta.dot} />
+          </span>
+        </button>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3
-                  className={`text-base font-bold leading-snug transition ${
-                    isCompleted
-                      ? "text-[var(--text-muted)] line-through decoration-2"
-                      : "text-[var(--text-primary)]"
-                  }`}
-                >
-                  {task.title}
-                </h3>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
+              <h3
+                className={`text-base font-bold leading-snug transition ${
+                  isCompleted
+                    ? "text-[var(--text-muted)] line-through decoration-2"
+                    : "text-[var(--text-primary)]"
+                }`}
+              >
+                {task.title}
+              </h3>
 
-                {task.is_milestone && (
+              {task.is_milestone && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-primary)]">
+                  <Sparkles className="h-2.5 w-2.5" /> Milestone
+                </span>
+              )}
+
+              {isInProgress && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent-primary)]" />
+                  In Progress
+                </span>
+              )}
+            </div>
+
+            {/* Metadata row, as wide as the card, so it stays put when buttons come and go */}
+            <div className="flex w-full flex-wrap sm:order-last items-center gap-2 text-xs text-[var(--text-secondary)]">
+              {showDate && (
+                <span className="tabular-time rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium">
+                  {formatShortDate(task.scheduled_date)}
+                </span>
+              )}
+
+              <span className="tabular-time inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium text-[var(--text-primary)]">
+                <Clock className="h-3 w-3 text-[var(--text-muted)]" />
+                {task.start_time
+                  ? `${formatTime(task.start_time, profile.time_format)}${
+                      task.end_time
+                        ? ` – ${formatTime(task.end_time, profile.time_format)}`
+                        : ""
+                    }`
+                  : "Anytime"}
+                {durationMins ? (
+                  <span className="text-[var(--text-muted)]">
+                    · {formatDuration(durationMins)}
+                  </span>
+                ) : null}
+              </span>
+
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                style={{
+                  backgroundColor: colorMeta.bg,
+                  color: colorMeta.text,
+                }}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: colorMeta.dot }}
+                />
+                {task.category}
+              </span>
+
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${priorityMeta.pillClass}`}
+              >
+                {priorityMeta.label}
+              </span>
+
+              {task.checklist.length > 0 && (
+                <span className="tabular-time text-xs text-[var(--text-muted)]">
+                  {doneSubtasks}/{task.checklist.length} steps
+                </span>
+              )}
+
+              {!isCompleted &&
+                task.status !== "archived" &&
+                task.start_time &&
+                task.reminder_minutes_before !== null && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-primary)]">
-                    <Sparkles className="h-2.5 w-2.5" /> Milestone
+                    <Bell className="h-2.5 w-2.5" />
+                    {formatReminderLeadLabel(task.reminder_minutes_before)}
                   </span>
                 )}
-
-                {isInProgress && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent-primary)]" />
-                    In Progress
-                  </span>
-                )}
-              </div>
-
-              {/* Metadata row */}
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-                {showDate && (
-                  <span className="tabular-time rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium">
-                    {formatShortDate(task.scheduled_date)}
-                  </span>
-                )}
-
-                <span className="tabular-time inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium text-[var(--text-primary)]">
-                  <Clock className="h-3 w-3 text-[var(--text-muted)]" />
-                  {task.start_time
-                    ? `${formatTime(task.start_time, profile.time_format)}${
-                        task.end_time
-                          ? ` – ${formatTime(task.end_time, profile.time_format)}`
-                          : ""
-                      }`
-                    : "Anytime"}
-                  {durationMins ? (
-                    <span className="text-[var(--text-muted)]">
-                      · {formatDuration(durationMins)}
-                    </span>
-                  ) : null}
-                </span>
-
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
-                  style={{
-                    backgroundColor: colorMeta.bg,
-                    color: colorMeta.text,
-                  }}
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: colorMeta.dot }}
-                  />
-                  {task.category}
-                </span>
-
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${priorityMeta.pillClass}`}
-                >
-                  {priorityMeta.label}
-                </span>
-
-                {task.checklist.length > 0 && (
-                  <span className="tabular-time text-xs text-[var(--text-muted)]">
-                    {doneSubtasks}/{task.checklist.length} steps
-                  </span>
-                )}
-
-                {!isCompleted &&
-                  task.status !== "archived" &&
-                  task.start_time &&
-                  task.reminder_minutes_before !== null && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-primary)]">
-                      <Bell className="h-2.5 w-2.5" />
-                      {formatReminderLeadLabel(task.reminder_minutes_before)}
-                    </span>
-                  )}
-              </div>
             </div>
 
             {/* Action buttons */}
@@ -380,6 +383,6 @@ export function TaskCard({
           </AnimatePresence>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
