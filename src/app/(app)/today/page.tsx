@@ -50,6 +50,7 @@ import {
 } from "@/lib/date";
 import { useHydratedToday } from "@/lib/useHydratedDate";
 import { isHabitDoneOnDate } from "@/lib/forest";
+import { Edited } from "@/lib/instantEdits";
 import { parseNaturalTaskInput } from "@/lib/naturalLanguage";
 import { getReminderSongLabel } from "@/lib/reminderMelody";
 import { resolveReminderSongId, type MoodPulse } from "@/types/aurelia";
@@ -75,6 +76,7 @@ const MOOD_OPTIONS: {
 
 export default function TodayPage() {
   const {
+    live,
     profile,
     settings,
     tasks,
@@ -212,6 +214,7 @@ export default function TodayPage() {
       .sort((a, b) => a.position - b.position || a.id - b.id);
   }, [goalSteps, primaryGoal]);
 
+  const lastStepTap = useRef(-Infinity);
   const nextGoalStep = useMemo(
     () => primarySteps.find((s) => !s.is_done) ?? null,
     [primarySteps]
@@ -320,7 +323,7 @@ export default function TodayPage() {
             {inProgressCount > 0 && (
               <span className="inline-flex min-h-8 items-center gap-2 rounded-full bg-[var(--bg-surface)] px-3">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-primary)]" />
-                {inProgressCount} active right now
+                {inProgressCount} active<span className="md:max-lg:hidden"> right now</span>
               </span>
             )}
             <Link
@@ -342,11 +345,12 @@ export default function TodayPage() {
             </Link>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:max-md:max-w-[17.5rem]">
+          {/* One line from tablets up, whatever comes next, so a tick further down moves nothing */}
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:max-md:max-w-[17.5rem] md:flex-nowrap">
             <button
               type="button"
               onClick={() => openQuickAdd({ scheduled_date: todayKey })}
-              className="btn-bloom inline-flex min-h-12 items-center gap-2 bg-[var(--accent-primary)] px-5 text-sm font-bold text-[var(--accent-primary-ink)]"
+              className="btn-bloom inline-flex min-h-12 shrink-0 items-center gap-2 bg-[var(--accent-primary)] px-5 text-sm font-bold text-[var(--accent-primary-ink)]"
             >
               <CalendarPlus className="h-4 w-4" /> Add task
             </button>
@@ -354,7 +358,7 @@ export default function TodayPage() {
               type="button"
               onClick={() => openFocusStudio(activeOrNextTask?.task ?? null)}
               title="Enter Ambient Focus Studio"
-              className="inline-flex min-h-12 max-w-full items-center gap-2 rounded-full bg-[var(--bg-surface)] px-5 text-sm font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 active:scale-[0.97]"
+              className="inline-flex min-h-12 min-w-0 max-w-full items-center gap-2 rounded-full bg-[var(--bg-surface)] px-5 text-sm font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 active:scale-[0.97]"
             >
               <Headphones className="h-4 w-4 shrink-0 text-[var(--accent-secondary)]" />
               {activeOrNextTask ? (
@@ -402,41 +406,45 @@ export default function TodayPage() {
               aria-label="Mood"
               className="mt-3 grid grid-cols-5 gap-1"
             >
-              {MOOD_OPTIONS.map((m) => {
-                const selected = activeMood === m.id;
-                const Icon = m.icon;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() =>
-                      void upsertDailyCheckin({
-                        checkin_date: todayKey,
-                        mood: m.id,
-                      })
-                    }
-                    className={`flex min-w-0 flex-col items-center gap-1.5 rounded-[20px] px-0.5 py-2 text-center text-xs leading-tight transition active:scale-95 ${
-                      selected
-                        ? "bg-[var(--bg-subtle)] font-bold text-[var(--text-primary)]"
-                        : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-                    }`}
-                  >
-                    <span
-                      className="petal-badge flex h-12 w-12 items-center justify-center transition"
-                      style={{
-                        background: selected
-                          ? `var(${m.color})`
-                          : `color-mix(in srgb, var(${m.color}) 28%, transparent)`,
-                        color: selected ? "#241430" : "var(--text-primary)",
-                      }}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="max-w-full max-[400px]:text-[11px]">{m.label}</span>
-                  </button>
-                );
-              })}
+              <Edited edits={live.checkins} id={todayKey}>
+                {(edit) =>
+                  MOOD_OPTIONS.map((m) => {
+                    const selected = (edit?.mood ?? activeMood) === m.id;
+                    const Icon = m.icon;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          void upsertDailyCheckin({
+                            checkin_date: todayKey,
+                            mood: m.id,
+                          })
+                        }
+                        className={`flex min-w-0 flex-col items-center gap-1.5 rounded-[20px] px-0.5 py-2 text-center text-xs leading-tight transition active:scale-95 ${
+                          selected
+                            ? "bg-[var(--bg-subtle)] font-bold text-[var(--text-primary)]"
+                            : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                        }`}
+                      >
+                        <span
+                          className="petal-badge flex h-12 w-12 items-center justify-center transition"
+                          style={{
+                            background: selected
+                              ? `var(${m.color})`
+                              : `color-mix(in srgb, var(${m.color}) 28%, transparent)`,
+                            color: selected ? "#241430" : "var(--text-primary)",
+                          }}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <span className="max-w-full max-[400px]:text-[11px]">{m.label}</span>
+                      </button>
+                    );
+                  })
+                }
+              </Edited>
             </div>
           </div>
 
@@ -726,10 +734,25 @@ export default function TodayPage() {
                       <button
                         type="button"
                         data-bloom=""
-                        onClick={() => void toggleGoalStep(nextGoalStep)}
+                        onClick={(e) => {
+                          // The next step takes this place at once, so a double tap must not tick it too.
+                          if (e.timeStamp - lastStepTap.current < 700) return;
+                          lastStepTap.current = e.timeStamp;
+                          void toggleGoalStep(nextGoalStep);
+                        }}
                         className="inline-flex max-w-full items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-left text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-secondary)] hover:text-[var(--text-primary)]"
                       >
-                        <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-[var(--border-strong)]" />
+                        <Edited edits={live.steps} id={nextGoalStep.id}>
+                          {(edit) => (
+                            <span
+                              className={`h-3.5 w-3.5 shrink-0 rounded-full border ${
+                                edit?.is_done
+                                  ? "border-[var(--accent-secondary)] bg-[var(--accent-secondary)]"
+                                  : "border-[var(--border-strong)]"
+                              }`}
+                            />
+                          )}
+                        </Edited>
                         <span className="truncate">
                           Next step: {nextGoalStep.title}
                         </span>

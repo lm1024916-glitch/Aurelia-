@@ -221,6 +221,11 @@ html {
   .world-head ~ * { position: relative; }
 }
 
+/* Two quick taps are done and undo, never a zoom. */
+@layer base {
+  button, a, label, input, select, summary, [role="button"] { touch-action: manipulation; }
+}
+
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
