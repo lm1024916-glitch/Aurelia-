@@ -6,7 +6,9 @@ import { ArrowRight, Check, Plus } from "lucide-react";
 import { Lotus } from "@/components/pond/Lotus";
 import { PondFish } from "@/components/pond/PondFish";
 import { usePondWater } from "@/components/pond/usePondWater";
+import { useAurelia } from "@/components/providers/AureliaProvider";
 import { petalShower } from "@/components/scenery/PetalBurst";
+import { dayId, useEdits } from "@/lib/instantEdits";
 import type { HabitRecord } from "@/types/aurelia";
 
 /** More pads than this and the water disappears. */
@@ -67,7 +69,7 @@ function PondBed() {
 export function LivingPond({
   dateKey,
   habits,
-  isDone,
+  isDone: isSaved,
   loading,
   onToggle,
 }: {
@@ -77,6 +79,11 @@ export function LivingPond({
   loading: boolean;
   onToggle: (habit: HabitRecord) => void;
 }) {
+  // A tapped flower opens at once. The rest of the page follows.
+  const edits = useEdits(useAurelia().live.habits);
+  const isDone = (habit: HabitRecord) =>
+    edits.get(dayId(habit.id, dateKey))?.completed ?? isSaved(habit);
+
   const open = habits.filter(isDone).length;
   const allOpen = habits.length > 0 && open === habits.length;
   const shown = habits.slice(0, MOST_PADS);

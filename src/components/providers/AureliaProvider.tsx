@@ -34,8 +34,17 @@ import {
 } from "@/lib/date";
 import {
   computeForestMetrics,
+  isHabitDoneOnDate,
   type ForestMetrics,
 } from "@/lib/forest";
+import {
+  dayId,
+  keepRow,
+  useCalmState,
+  useInstantEdits,
+  withEdits,
+  type InstantEdits,
+} from "@/lib/instantEdits";
 import {
   findDueTaskNotifications,
   playNotificationChime,
@@ -188,7 +197,17 @@ export type DailyCheckinPatch = Partial<
   >
 >;
 
+/** What was just tapped, before the lists below have caught up. */
+interface LiveEdits {
+  tasks: InstantEdits<number, TaskEdit, TaskRecord>;
+  steps: InstantEdits<number, StepEdit, GoalStepRecord>;
+  habits: InstantEdits<string, HabitEdit, HabitLogRecord>;
+  boundaries: InstantEdits<string, BoundaryEdit, { log: NotToDoLog; item: NotToDoItem | null }>;
+  checkins: InstantEdits<string, CheckinEdit, DailyCheckinRecord>;
+}
+
 interface AureliaContextValue {
+  live: LiveEdits;
   profile: UserProfile;
   settings: AppSettings;
   isSuperAdmin: boolean;
@@ -358,12 +377,26 @@ function upsertById<T extends { id: number }>(
   incoming: T,
   prepend = false
 ): T[] {
-  const exists = prev.some((item) => item.id === incoming.id);
-  if (exists) {
-    return prev.map((item) => (item.id === incoming.id ? incoming : item));
-  }
-  return prepend ? [incoming, ...prev] : [...prev, incoming];
+  const old = prev.find((item) => item.id === incoming.id);
+  if (!old) return prepend ? [incoming, ...prev] : [...prev, incoming];
+  const row = keepRow(old, incoming);
+  return row === old ? prev : prev.map((item) => (item === old ? row : item));
 }
+
+/** The browser's own words for "no internet" help nobody. */
+function saveProblem(message: string | undefined, fallback: string): string {
+  if (!navigator.onLine || /^TypeError|Failed to fetch|Load failed|NetworkError/i.test(message ?? "")) {
+    return "No internet, so that was not saved. Please try again.";
+  }
+  return message || fallback;
+}
+
+type TaskEdit = UpdateTaskInput & Partial<Pick<TaskRecord, "completed_at">>;
+type StepEdit = Pick<GoalStepRecord, "is_done" | "completed_at">;
+type HabitEdit = Pick<HabitLogRecord, "habit_id" | "log_date" | "completed">;
+type CheckinEdit = DailyCheckinPatch & Pick<DailyCheckinRecord, "checkin_date">;
+type BoundaryEdit = Pick<NotToDoLog, "item_id" | "log_date" | "kept"> &
+  Pick<NotToDoItem, "streak_count">;
 
 function upsertManyById<T extends { id: number }>(prev: T[], items: T[]): T[] {
   return items.reduce((acc, item) => upsertById(acc, item), prev);
@@ -422,7 +455,13 @@ export function AureliaProvider({
       isSuperAdmin
     )
   );
-  const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  // What the database has. The lists the pages see are these with the newest taps on top.
+  const [savedTasks, setTasks] = useCalmState<TaskRecord[]>([]);
+  const [shownTaskEdits, taskEdits] = useInstantEdits<number, TaskEdit, TaskRecord>();
+  const tasks = useMemo(
+    () => withEdits(savedTasks, shownTaskEdits, (t) => t.id),
+    [savedTasks, shownTaskEdits]
+  );
   const tasksRef = useRef<TaskRecord[]>([]);
   useEffect(() => {
     tasksRef.current = tasks;
@@ -439,14 +478,95 @@ export function AureliaProvider({
   useEffect(() => {
     activeReminderRef.current = activeReminder;
   }, [activeReminder]);
-  const [boundaries, setBoundaries] = useState<NotToDoItem[]>([]);
-  const [boundaryLogs, setBoundaryLogs] = useState<NotToDoLog[]>([]);
-  const [goals, setGoals] = useState<GoalRecord[]>([]);
-  const [goalSteps, setGoalSteps] = useState<GoalStepRecord[]>([]);
-  const [habits, setHabits] = useState<HabitRecord[]>([]);
-  const [habitLogs, setHabitLogs] = useState<HabitLogRecord[]>([]);
-  const [dailyCheckins, setDailyCheckins] = useState<DailyCheckinRecord[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const [savedBoundaries, setBoundaries] = useCalmState<NotToDoItem[]>([]);
+  const [savedBoundaryLogs, setBoundaryLogs] = useCalmState<NotToDoLog[]>([]);
+  const [shownBoundaryEdits, boundaryEdits] = useInstantEdits<
+    string,
+    BoundaryEdit,
+    { log: NotToDoLog; item: NotToDoItem | null }
+  >();
+  const boundaryLogs = useMemo(
+    () =>
+      withEdits(
+        savedBoundaryLogs,
+        new Map(
+          [...shownBoundaryEdits].map(([key, { item_id, log_date, kept }]) => [
+            key,
+            { item_id, log_date, kept },
+          ])
+        ),
+        (l) => dayId(l.item_id, l.log_date),
+        (edit, i) => ({ ...edit, id: -1 - i, user_id: initialProfile.id, created_at: "" })
+      ),
+    [initialProfile.id, savedBoundaryLogs, shownBoundaryEdits]
+  );
+  const boundaries = useMemo(
+    () =>
+      withEdits(
+        savedBoundaries,
+        new Map(
+          [...shownBoundaryEdits.values()].map((edit) => [
+            edit.item_id,
+            { kept_status: edit.kept, streak_count: edit.streak_count },
+          ])
+        ),
+        (b) => b.id
+      ),
+    [savedBoundaries, shownBoundaryEdits]
+  );
+  const [goals, setGoals] = useCalmState<GoalRecord[]>([]);
+  const [savedGoalSteps, setGoalSteps] = useCalmState<GoalStepRecord[]>([]);
+  const [shownStepEdits, stepEdits] = useInstantEdits<number, StepEdit, GoalStepRecord>();
+  const goalSteps = useMemo(
+    () => withEdits(savedGoalSteps, shownStepEdits, (s) => s.id),
+    [savedGoalSteps, shownStepEdits]
+  );
+  const [habits, setHabits] = useCalmState<HabitRecord[]>([]);
+  const [savedHabitLogs, setHabitLogs] = useCalmState<HabitLogRecord[]>([]);
+  const [shownHabitEdits, habitEdits] = useInstantEdits<string, HabitEdit, HabitLogRecord>();
+  const habitLogs = useMemo(
+    () =>
+      withEdits(
+        savedHabitLogs,
+        shownHabitEdits,
+        (l) => dayId(l.habit_id, l.log_date),
+        (edit, i) => ({ ...edit, id: -1 - i, user_id: initialProfile.id, created_at: "" })
+      ),
+    [initialProfile.id, savedHabitLogs, shownHabitEdits]
+  );
+  const [savedCheckins, setDailyCheckins] = useCalmState<DailyCheckinRecord[]>([]);
+  const [shownCheckinEdits, checkinEdits] = useInstantEdits<string, CheckinEdit, DailyCheckinRecord>();
+  const dailyCheckins = useMemo(
+    () =>
+      withEdits(savedCheckins, shownCheckinEdits, (c) => c.checkin_date, (edit, i) => ({
+        id: -1 - i,
+        user_id: initialProfile.id,
+        mood: "calm" as const,
+        intention: "",
+        reflection: "",
+        water_glasses: 0,
+        sleep_minutes: null,
+        // Left out while the database cannot hold them yet, like in the saved rows.
+        ...(savedCheckins.length > 0 && savedCheckins[0].steps === undefined
+          ? {}
+          : { steps: 0, move_minutes: 0, move_kind: null }),
+        created_at: "",
+        updated_at: "",
+        ...edit,
+      })),
+    [initialProfile.id, savedCheckins, shownCheckinEdits]
+  );
+  const [loadingData, setLoadingData] = useCalmState(true);
+  const live = useMemo<LiveEdits>(
+    () => ({
+      tasks: taskEdits,
+      steps: stepEdits,
+      habits: habitEdits,
+      boundaries: boundaryEdits,
+      checkins: checkinEdits,
+    }),
+    [boundaryEdits, checkinEdits, habitEdits, stepEdits, taskEdits]
+  );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddDefaults, setQuickAddDefaults] = useState<QuickAddDefaults>(
@@ -614,6 +734,8 @@ export function AureliaProvider({
     if (!silent) {
       setLoadingData(true);
     }
+    // What is saved from here on may be missing in the lists that are on their way.
+    const asked = performance.now();
     try {
       const [
         tasksRes,
@@ -682,37 +804,70 @@ export function AureliaProvider({
       ]);
 
       if (tasksRes.data) {
+        const known = new Set(tasksRes.data.map((r) => r.id));
         setTasks(
-          tasksRes.data.map((r) => mapTaskRow(r as unknown as Record<string, unknown>))
+          upsertManyById(
+            tasksRes.data.map((r) => mapTaskRow(r as unknown as Record<string, unknown>)),
+            taskEdits.confirmedSince(asked).filter((t) => known.has(t.id))
+          )
         );
       }
       if (boundariesRes.data) {
-        setBoundaries(boundariesRes.data as NotToDoItem[]);
+        const known = new Set(boundariesRes.data.map((b) => b.id));
+        setBoundaries(
+          upsertManyById(
+            boundariesRes.data as NotToDoItem[],
+            boundaryEdits
+              .confirmedSince(asked)
+              .flatMap(({ item }) => (item && known.has(item.id) ? [item] : []))
+          )
+        );
       }
       if (logsRes.data) {
-        setBoundaryLogs(logsRes.data as NotToDoLog[]);
+        setBoundaryLogs(
+          upsertManyById(
+            logsRes.data as NotToDoLog[],
+            boundaryEdits.confirmedSince(asked).map(({ log }) => log)
+          )
+        );
       }
       if (goalsRes.data) {
         setGoals(goalsRes.data as GoalRecord[]);
       }
       if (stepsRes.data) {
-        setGoalSteps(stepsRes.data as GoalStepRecord[]);
+        const known = new Set(stepsRes.data.map((s) => s.id));
+        setGoalSteps(
+          upsertManyById(
+            stepsRes.data as GoalStepRecord[],
+            stepEdits.confirmedSince(asked).filter((s) => known.has(s.id))
+          )
+        );
       }
       if (habitsRes.data) {
         setHabits(habitsRes.data as HabitRecord[]);
       }
       if (habitLogsRes.data) {
-        setHabitLogs(habitLogsRes.data as HabitLogRecord[]);
+        setHabitLogs(
+          upsertManyById(
+            habitLogsRes.data as HabitLogRecord[],
+            habitEdits.confirmedSince(asked)
+          )
+        );
       }
       if (checkinsRes.data) {
-        setDailyCheckins(checkinsRes.data as DailyCheckinRecord[]);
+        setDailyCheckins(
+          upsertManyById(
+            checkinsRes.data as DailyCheckinRecord[],
+            checkinEdits.confirmedSince(asked)
+          )
+        );
       }
     } catch {
       pushToast("Unable to sync workspace data. Check your connection.", "error");
     } finally {
       setLoadingData(false);
     }
-  }, [profile.id, pushToast, supabase]);
+  }, [boundaryEdits, checkinEdits, habitEdits, profile.id, pushToast, stepEdits, supabase, taskEdits]);
 
   useEffect(() => {
     void refreshAll();
@@ -793,12 +948,7 @@ export function AureliaProvider({
             return;
           }
           const mapped = mapTaskRow(payload.new as Record<string, unknown>);
-          setTasks((prev) => {
-            const exists = prev.some((t) => t.id === mapped.id);
-            return exists
-              ? prev.map((t) => (t.id === mapped.id ? mapped : t))
-              : [...prev, mapped];
-          });
+          setTasks((prev) => upsertById(prev, mapped));
         }
       )
       .on(
@@ -852,12 +1002,7 @@ export function AureliaProvider({
             return;
           }
           const goal = payload.new as GoalRecord;
-          setGoals((prev) => {
-            const exists = prev.some((g) => g.id === goal.id);
-            return exists
-              ? prev.map((g) => (g.id === goal.id ? goal : g))
-              : [goal, ...prev];
-          });
+          setGoals((prev) => upsertById(prev, goal, true));
         }
       )
       .on(
@@ -875,12 +1020,7 @@ export function AureliaProvider({
             return;
           }
           const step = payload.new as GoalStepRecord;
-          setGoalSteps((prev) => {
-            const exists = prev.some((s) => s.id === step.id);
-            return exists
-              ? prev.map((s) => (s.id === step.id ? step : s))
-              : [...prev, step];
-          });
+          setGoalSteps((prev) => upsertById(prev, step));
         }
       )
       .on(
@@ -922,12 +1062,7 @@ export function AureliaProvider({
             return;
           }
           const log = payload.new as HabitLogRecord;
-          setHabitLogs((prev) => {
-            const exists = prev.some((l) => l.id === log.id);
-            return exists
-              ? prev.map((l) => (l.id === log.id ? log : l))
-              : [log, ...prev];
-          });
+          setHabitLogs((prev) => upsertById(prev, log, true));
         }
       )
       .on(
@@ -945,12 +1080,7 @@ export function AureliaProvider({
             return;
           }
           const checkin = payload.new as DailyCheckinRecord;
-          setDailyCheckins((prev) => {
-            const exists = prev.some((c) => c.id === checkin.id);
-            return exists
-              ? prev.map((c) => (c.id === checkin.id ? checkin : c))
-              : [checkin, ...prev];
-          });
+          setDailyCheckins((prev) => upsertById(prev, checkin, true));
         }
       )
       .subscribe();
@@ -1090,75 +1220,59 @@ export function AureliaProvider({
 
   const updateTask = useCallback(
     async (id: number, patch: UpdateTaskInput, quiet = false): Promise<TaskRecord | null> => {
-      const prevTask = tasksRef.current.find((t) => t.id === id);
-      const { checklist, ...restPatch } = patch;
-      const dbPatch: Database["public"]["Tables"]["tasks"]["Update"] = {
-        ...restPatch,
-        ...(checklist !== undefined
-          ? { checklist: checklist as unknown as NonNullable<Json> }
-          : {}),
-      };
-      if (patch.status === "completed" && patch.completed_at === undefined) {
-        dbPatch.completed_at = new Date().toISOString();
-      } else if (
-        patch.status &&
-        patch.status !== "completed" &&
-        patch.completed_at === undefined
-      ) {
-        dbPatch.completed_at = null;
+      const before = taskEdits.get(id)?.status ?? tasksRef.current.find((t) => t.id === id)?.status;
+      const edit: TaskEdit = { ...patch };
+      if (patch.status && edit.completed_at === undefined) {
+        edit.completed_at = patch.status === "completed" ? new Date().toISOString() : null;
       }
 
-      const { data, error } = await supabase
-        .from("tasks")
-        .update(dbPatch)
-        .eq("id", id)
-        .eq("user_id", profile.id)
-        .select("*")
-        .single();
-
-      if (error || !data) {
-        pushToast(error?.message ?? "Could not update task", "error");
-        return null;
+      const started = patch.status === "in_progress" && before !== "in_progress";
+      const finished = patch.status === "completed" && before !== "completed";
+      if ((started || finished) && activeReminderRef.current?.taskId === id) {
+        reminderMelodyEngine.stop();
+        setActiveReminder(null);
       }
 
-      const mapped = mapTaskRow(data as unknown as Record<string, unknown>);
-      setTasks((prev) => prev.map((t) => (t.id === id ? mapped : t)));
-
-      if (
-        patch.status === "in_progress" &&
-        prevTask?.status !== "in_progress"
-      ) {
-        if (activeReminderRef.current?.taskId === id) {
-          reminderMelodyEngine.stop();
-          setActiveReminder(null);
+      const saving = taskEdits.save(id, edit, async (all) => {
+        const { data, error } = await supabase
+          .from("tasks")
+          .update(all as unknown as Database["public"]["Tables"]["tasks"]["Update"])
+          .eq("id", id)
+          .eq("user_id", profile.id)
+          .select("*")
+          .single();
+        if (error || !data) {
+          pushToast(saveProblem(error?.message, "Could not update task"), "error");
+          return null;
         }
+        const row = mapTaskRow(data as unknown as Record<string, unknown>);
+        setTasks((prev) => prev.map((t) => (t.id === id ? row : t)));
+        return row;
+      });
+      const turn = taskEdits.turn(id);
+      const mapped = await saving;
+      // After quick taps only the last one is worth a message.
+      if (!mapped || turn !== taskEdits.turn(id)) return mapped;
+
+      if (started) {
         notifyTaskEvent({
           kind: "start",
           title: "Task Started",
           message: mapped.title,
           tag: `task-start-${mapped.id}`,
         });
-      } else if (
-        patch.status === "completed" &&
-        prevTask?.status !== "completed"
-      ) {
-        if (activeReminderRef.current?.taskId === id) {
-          reminderMelodyEngine.stop();
-          setActiveReminder(null);
-        }
-        if (!quiet) {
-          notifyTaskEvent({
-            kind: "complete",
-            title: "Task Completed",
-            message: mapped.title,
-            tag: `task-complete-${mapped.id}`,
-          });
-        }
+      } else if (finished && !quiet) {
+        notifyTaskEvent({
+          kind: "complete",
+          title: "Task Completed",
+          message: mapped.title,
+          tag: `task-complete-${mapped.id}`,
+        });
       }
 
       return mapped;
     },
-    [notifyTaskEvent, profile.id, pushToast, supabase]
+    [notifyTaskEvent, profile.id, pushToast, supabase, taskEdits]
   );
 
   const deleteTask = useCallback(
@@ -1182,14 +1296,16 @@ export function AureliaProvider({
 
   const toggleTaskCompleted = useCallback(
     async (task: TaskRecord) => {
-      const nextStatus: TaskStatus =
-        task.status === "completed" ? "scheduled" : "completed";
-      const updated = await updateTask(task.id, { status: nextStatus });
-      if (updated && nextStatus !== "completed") {
+      const status = taskEdits.get(task.id)?.status ?? task.status;
+      const nextStatus: TaskStatus = status === "completed" ? "scheduled" : "completed";
+      const saving = updateTask(task.id, { status: nextStatus });
+      const turn = taskEdits.turn(task.id);
+      const updated = await saving;
+      if (updated && nextStatus !== "completed" && turn === taskEdits.turn(task.id)) {
         pushToast(`Reopened "${task.title}"`, "info");
       }
     },
-    [pushToast, updateTask]
+    [pushToast, taskEdits, updateTask]
   );
 
   // Automatic scheduled 30s sweet melody task reminders & time-block checks
@@ -1352,77 +1468,75 @@ export function AureliaProvider({
 
   const toggleBoundaryKept = useCallback(
     async (item: NotToDoItem, dateKey = getTodayKey()) => {
+      const key = dayId(item.id, dateKey);
+      const others = boundaryLogs.filter(
+        (l) => !(l.item_id === item.id && l.log_date === dateKey)
+      );
       const existing = boundaryLogs.find(
         (l) => l.item_id === item.id && l.log_date === dateKey
       );
-      const currentlyKept = existing ? existing.kept : item.kept_status && item.date === dateKey;
+      const currentlyKept =
+        boundaryEdits.get(key)?.kept ??
+        (existing ? existing.kept : item.kept_status && item.date === dateKey);
       const nextKept = !currentlyKept;
-
-      const { data: logRow, error: logErr } = await supabase
-        .from("not_to_do_logs")
-        .upsert(
-          {
-            item_id: item.id,
-            user_id: profile.id,
-            log_date: dateKey,
-            kept: nextKept,
-          },
-          { onConflict: "item_id,log_date" }
-        )
-        .select("*")
-        .single();
-
-      if (logErr || !logRow) {
-        pushToast(logErr?.message ?? "Could not update boundary", "error");
-        return;
-      }
-
-      const savedLog = logRow as NotToDoLog;
-      const nextLogs = [
-        ...boundaryLogs.filter(
-          (l) =>
-            l.id !== savedLog.id &&
-            !(l.item_id === item.id && l.log_date === dateKey)
-        ),
-        savedLog,
-      ];
-      setBoundaryLogs((prev) =>
-        upsertById(
-          prev.filter((l) => !(l.item_id === item.id && l.log_date === dateKey)),
-          savedLog,
-          true
-        )
-      );
-
-      const newStreak = item.is_recurring
-        ? computeBoundaryStreak(item.id, nextLogs, dateKey)
+      const day = { item_id: item.id, log_date: dateKey, kept: nextKept };
+      const streak = item.is_recurring
+        ? computeBoundaryStreak(
+            item.id,
+            [...others, { ...day, id: -1, user_id: profile.id, created_at: "" }],
+            dateKey
+          )
         : nextKept
         ? 1
         : 0;
 
-      const { data: updatedItem } = await supabase
-        .from("not_to_do_items")
-        .update({
-          kept_status: nextKept,
-          streak_count: newStreak,
-        })
-        .eq("id", item.id)
-        .eq("user_id", profile.id)
-        .select("*")
-        .single();
+      const saving = boundaryEdits.save(
+        key,
+        { ...day, streak_count: streak },
+        async ({ streak_count, ...entry }) => {
+          const { data: logRow, error: logErr } = await supabase
+            .from("not_to_do_logs")
+            .upsert({ ...entry, user_id: profile.id }, { onConflict: "item_id,log_date" })
+            .select("*")
+            .single();
+          if (logErr || !logRow) {
+            pushToast(saveProblem(logErr?.message, "Could not update boundary"), "error");
+            return null;
+          }
+          const log = logRow as NotToDoLog;
 
-      if (updatedItem) {
-        setBoundaries((prev) =>
-          prev.map((b) => (b.id === item.id ? (updatedItem as NotToDoItem) : b))
-        );
-      }
+          const { data: updatedItem } = await supabase
+            .from("not_to_do_items")
+            .update({ kept_status: entry.kept, streak_count })
+            .eq("id", item.id)
+            .eq("user_id", profile.id)
+            .select("*")
+            .single();
+
+          setBoundaryLogs((prev) =>
+            upsertById(
+              prev.filter((l) => !(l.item_id === item.id && l.log_date === dateKey)),
+              log,
+              true
+            )
+          );
+          if (updatedItem) {
+            setBoundaries((prev) =>
+              prev.map((b) => (b.id === item.id ? (updatedItem as NotToDoItem) : b))
+            );
+          }
+          return { log, item: (updatedItem as NotToDoItem | null) ?? null };
+        }
+      );
+      const turn = boundaryEdits.turn(key);
+      if (!(await saving) || turn !== boundaryEdits.turn(key)) return;
 
       pushToast(
         nextKept ? "Discipline kept — boundary honored" : "Boundary unmarked",
         nextKept ? "success" : "info"
       );
     },
-    [boundaryLogs, profile.id, pushToast, supabase]
+    [boundaryEdits, boundaryLogs, profile.id, pushToast, supabase]
   );
 
   const deleteBoundary = useCallback(
@@ -1639,24 +1753,29 @@ export function AureliaProvider({
 
   const toggleGoalStep = useCallback(
     async (step: GoalStepRecord) => {
-      const nextDone = !step.is_done;
-      const { data, error } = await supabase
-        .from("goal_steps")
-        .update({
-          is_done: nextDone,
-          completed_at: nextDone ? new Date().toISOString() : null,
-        })
-        .eq("id", step.id)
-        .eq("user_id", profile.id)
-        .select("*")
-        .single();
-
-      if (error || !data) {
-        pushToast(error?.message ?? "Could not update step", "error");
-        return;
-      }
-      const updated = data as GoalStepRecord;
-      setGoalSteps((prev) => prev.map((s) => (s.id === step.id ? updated : s)));
+      const nextDone = !(stepEdits.get(step.id)?.is_done ?? step.is_done);
+      const saving = stepEdits.save(
+        step.id,
+        { is_done: nextDone, completed_at: nextDone ? new Date().toISOString() : null },
+        async (edit) => {
+          const { data, error } = await supabase
+            .from("goal_steps")
+            .update(edit)
+            .eq("id", step.id)
+            .eq("user_id", profile.id)
+            .select("*")
+            .single();
+          if (error || !data) {
+            pushToast(saveProblem(error?.message, "Could not update step"), "error");
+            return null;
+          }
+          const updated = data as GoalStepRecord;
+          setGoalSteps((prev) => prev.map((s) => (s.id === step.id ? updated : s)));
+          return updated;
+        }
+      );
+      const turn = stepEdits.turn(step.id);
+      if (!(await saving) || turn !== stepEdits.turn(step.id)) return;
       pushToast(
         nextDone
           ? `Step completed — Forest nourished`
@@ -1664,7 +1783,7 @@ export function AureliaProvider({
         nextDone ? "success" : "info"
       );
     },
-    [profile.id, pushToast, supabase]
+    [profile.id, pushToast, stepEdits, supabase]
   );
 
   const deleteGoalStep = useCallback(
@@ -1714,45 +1833,47 @@ export function AureliaProvider({
 
   const toggleHabitDate = useCallback(
     async (habit: HabitRecord, dateKey = getTodayKey()): Promise<boolean> => {
-      const existing = habitLogs.find(
-        (l) => l.habit_id === habit.id && l.log_date === dateKey
+      const key = dayId(habit.id, dateKey);
+      const nextCompleted = !(
+        habitEdits.get(key)?.completed ?? isHabitDoneOnDate(habit.id, habitLogs, dateKey)
       );
-      const nextCompleted = !(existing?.completed ?? false);
 
-      const { data, error } = await supabase
-        .from("habit_logs")
-        .upsert(
-          {
-            habit_id: habit.id,
-            user_id: profile.id,
-            log_date: dateKey,
-            completed: nextCompleted,
-          },
-          { onConflict: "habit_id,log_date" }
-        )
-        .select("*")
-        .single();
-
-      if (error || !data) {
-        pushToast(error?.message ?? "Could not log habit", "error");
-        return false;
+      const saving = habitEdits.save(
+        key,
+        { habit_id: habit.id, log_date: dateKey, completed: nextCompleted },
+        async (edit) => {
+          const { data, error } = await supabase
+            .from("habit_logs")
+            .upsert({ ...edit, user_id: profile.id }, { onConflict: "habit_id,log_date" })
+            .select("*")
+            .single();
+          if (error || !data) {
+            pushToast(saveProblem(error?.message, "Could not log habit"), "error");
+            return null;
+          }
+          const saved = data as HabitLogRecord;
+          setHabitLogs((prev) => [
+            saved,
+            ...prev.filter(
+              (l) => !(l.habit_id === habit.id && l.log_date === dateKey)
+            ),
+          ]);
+          return saved;
+        }
+      );
+      const turn = habitEdits.turn(key);
+      if (!(await saving)) return false;
+      if (turn === habitEdits.turn(key)) {
+        pushToast(
+          nextCompleted
+            ? `"${habit.title}" checked in — Forest nourished`
+            : `"${habit.title}" unchecked`,
+          nextCompleted ? "success" : "info"
+        );
       }
-      const saved = data as HabitLogRecord;
-      setHabitLogs((prev) => [
-        saved,
-        ...prev.filter(
-          (l) => !(l.habit_id === habit.id && l.log_date === dateKey)
-        ),
-      ]);
-      pushToast(
-        nextCompleted
-          ? `"${habit.title}" checked in — Forest nourished`
-          : `"${habit.title}" unchecked`,
-        nextCompleted ? "success" : "info"
-      );
       return true;
     },
-    [habitLogs, profile.id, pushToast, supabase]
+    [habitEdits, habitLogs, profile.id, pushToast, supabase]
   );
 
   const deleteHabit = useCallback(
@@ -1792,29 +1913,34 @@ export function AureliaProvider({
       { checkin_date: dateKey = getTodayKey(), ...changes }: DailyCheckinPatch,
       message: string | null = "Daily intention saved"
     ): Promise<DailyCheckinRecord | null> => {
-      // Only what changed is sent, so saving one part never undoes another.
-      const { data, error } = await supabase
-        .from("daily_checkins")
-        .upsert(
-          { ...changes, user_id: profile.id, checkin_date: dateKey },
-          { onConflict: "user_id,checkin_date" }
-        )
-        .select("*")
-        .single();
-
-      if (error || !data) {
-        pushToast("That could not be saved. Please try again.", "error");
-        return null;
-      }
-      const saved = data as DailyCheckinRecord;
-      setDailyCheckins((prev) => [
-        saved,
-        ...prev.filter((c) => c.checkin_date !== dateKey),
-      ]);
-      if (message) pushToast(message, "success");
+      const saving = checkinEdits.save(
+        dateKey,
+        { ...changes, checkin_date: dateKey },
+        async (edit) => {
+          // Only what changed is sent, so saving one part never undoes another.
+          const { data, error } = await supabase
+            .from("daily_checkins")
+            .upsert({ ...edit, user_id: profile.id }, { onConflict: "user_id,checkin_date" })
+            .select("*")
+            .single();
+          if (error || !data) {
+            pushToast("That could not be saved. Please try again.", "error");
+            return null;
+          }
+          const saved = data as DailyCheckinRecord;
+          setDailyCheckins((prev) => [
+            saved,
+            ...prev.filter((c) => c.checkin_date !== dateKey),
+          ]);
+          return saved;
+        }
+      );
+      const turn = checkinEdits.turn(dateKey);
+      const saved = await saving;
+      if (saved && message && turn === checkinEdits.turn(dateKey)) pushToast(message, "success");
       return saved;
     },
-    [profile.id, pushToast, supabase]
+    [checkinEdits, profile.id, pushToast, supabase]
   );
 
   const updateProfile = useCallback(
@@ -1962,6 +2088,7 @@ export function AureliaProvider({
 
   const value = useMemo<AureliaContextValue>(
     () => ({
+      live,
       profile,
       settings,
       isSuperAdmin,
@@ -2021,6 +2148,7 @@ export function AureliaProvider({
       clearCustomReminderSong,
     }),
     [
+      live,
       profile,
       settings,
       isSuperAdmin,
