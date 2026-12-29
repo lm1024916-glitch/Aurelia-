@@ -28,9 +28,11 @@ const scriptSrc =
     ? "'self' 'unsafe-inline' 'unsafe-eval'"
     : "'self' 'unsafe-inline'";
 
-// Only /pay may load and talk to Razorpay. Everywhere else its program is blocked.
-const contentSecurityPolicy = (razorpay = "") =>
-  `default-src 'self'; script-src ${scriptSrc}${razorpay}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://*.googleusercontent.com data: blob:${razorpay}; media-src 'self' blob: data:; connect-src 'self' https://${supabaseHost} wss://${supabaseHost}${razorpay}; frame-src 'self'${razorpay}; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://${supabaseHost}${razorpay}; upgrade-insecure-requests;`;
+// Only /pay may load and talk to Razorpay, and only the sign-in page and the front page
+// that leads to it may load hCaptcha. Everywhere else their programs are blocked.
+const HCAPTCHA = " https://hcaptcha.com https://*.hcaptcha.com";
+const contentSecurityPolicy = ({ razorpay = "", hcaptcha = "" } = {}) =>
+  `default-src 'self'; script-src ${scriptSrc}${razorpay}${hcaptcha}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com${hcaptcha}; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://*.googleusercontent.com data: blob:${razorpay}; media-src 'self' blob: data:; connect-src 'self' https://${supabaseHost} wss://${supabaseHost}${razorpay}${hcaptcha}; frame-src 'self'${razorpay}${hcaptcha}; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://${supabaseHost}${razorpay}; upgrade-insecure-requests;`;
 
 const nextConfig: NextConfig = {
   // Set by the Dockerfile: a small copy that runs without node_modules. Vercel builds its own way.
@@ -100,10 +102,19 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: contentSecurityPolicy(" https://*.razorpay.com"),
+            value: contentSecurityPolicy({ razorpay: " https://*.razorpay.com" }),
           },
         ],
       },
+      ...["/", "/auth"].map((source) => ({
+        source,
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: contentSecurityPolicy({ hcaptcha: HCAPTCHA }),
+          },
+        ],
+      })),
       {
         // Landscape pictures never change: a new one gets a new folder number.
         source: "/land/:path*",
