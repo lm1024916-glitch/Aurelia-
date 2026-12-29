@@ -108,6 +108,27 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Navigations: network-first (leveraging navigationPreload) so auth & live sessions never serve stale state.
+  // Every page visit must be answered here. With navigationPreload on, a visit that is left alone is sent
+  // to the server twice, and the one-time code in /auth/callback works only once.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        try {
+          const preload = await event.preloadResponse;
+          if (preload) return preload;
+          return await fetch(request);
+        } catch {
+          return new Response(OFFLINE_HTML, {
+            status: 503,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          });
+        }
+      })()
+    );
+    return;
+  }
+
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/auth/") ||
@@ -136,23 +157,5 @@ self.addEventListener("fetch", (event) => {
       })
     );
     return;
-  }
-
-  // Navigations: network-first (leveraging navigationPreload) so auth & live sessions never serve stale state
-  if (request.mode === "navigate") {
-    event.respondWith(
-      (async () => {
-        try {
-          const preload = await event.preloadResponse;
-          if (preload) return preload;
-          return await fetch(request);
-        } catch {
-          return new Response(OFFLINE_HTML, {
-            status: 503,
-            headers: { "Content-Type": "text/html; charset=utf-8" },
-          });
-        }
-      })()
-    );
   }
 });
