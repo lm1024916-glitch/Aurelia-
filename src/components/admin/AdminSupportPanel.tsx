@@ -67,8 +67,8 @@ export function AdminSupportPanel() {
             <CircleAlert className="h-5 w-5 text-[var(--accent-primary)]" /> Still to set up
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            These parts stay off until you add their settings in Vercel, under
-            Environment Variables, and redeploy.
+            These parts stay off until you add their settings where Aurelia is hosted
+            (Vercel: Environment Variables, Fly.io: Secrets) and redeploy.
           </p>
           <ul className="mt-4 divide-y divide-[var(--border-hairline)]">
             {missing.map((item) => (

@@ -133,7 +133,9 @@ export default async function PrivacyPolicyPage() {
             <strong>Supabase</strong> stores the database and handles logins.
           </li>
           <li>
-            <strong>Vercel</strong> hosts the website.
+            {/* Fly.io sets FLY_APP_NAME on its machines, so each copy names its own host. */}
+            <strong>{process.env.FLY_APP_NAME ? "Fly.io" : "Vercel"}</strong> hosts the
+            website.
           </li>
           <li>
             <strong>Razorpay</strong>, in India, handles payments.

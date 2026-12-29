@@ -51,8 +51,7 @@ function isTrustedForwardedHost(
     if (vh && bare === vh.trim().toLowerCase()) return true;
   }
 
-  const siteOrigin = configuredSiteOrigin();
-  return siteOrigin !== null && bare === new URL(siteOrigin).hostname;
+  return false;
 }
 
 /** The one address this copy of Aurelia lives at, when NEXT_PUBLIC_SITE_URL names it. */
@@ -70,6 +69,10 @@ function configuredSiteOrigin(): string | null {
 }
 
 export function resolveSafeRequestOrigin(request: Request): string {
+  // A named address always wins: outside Vercel, visitors can fake every header read below.
+  const siteOrigin = configuredSiteOrigin();
+  if (siteOrigin) return siteOrigin;
+
   const { origin } = new URL(request.url);
   const hostHeader = request.headers.get("host");
   const forwardedHost = request.headers.get("x-forwarded-host");
@@ -79,19 +82,11 @@ export function resolveSafeRequestOrigin(request: Request): string {
     .toLowerCase();
   const safeProto = rawProto === "http" ? "http" : "https";
 
-  // Some hosts, such as AWS Amplify, copy x-forwarded-host into Host, so a visitor
-  // could fake both. With a named address, any host we don't know means that address.
-  const siteOrigin = configuredSiteOrigin();
-
   if (forwardedHost) {
     const cleanForwarded = forwardedHost.split(",")[0].trim();
-    if (isTrustedForwardedHost(cleanForwarded, siteOrigin ? null : hostHeader)) {
+    if (isTrustedForwardedHost(cleanForwarded, hostHeader)) {
       return `${safeProto}://${cleanForwarded}`;
     }
-  }
-
-  if (siteOrigin && !isTrustedForwardedHost(hostHeader?.trim() ?? "", null)) {
-    return siteOrigin;
   }
 
   if (hostHeader && VALID_HOST_REGEX.test(hostHeader.trim())) {
