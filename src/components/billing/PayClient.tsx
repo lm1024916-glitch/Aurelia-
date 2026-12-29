@@ -144,7 +144,7 @@ export function PayClient({
 
   const { price, per } = PRO_PRICES[cycle];
   const busy = stage === "opening" || stage === "paying" || stage === "checking";
-  const blocked = busy || razorpay !== "ready" || (teen && !parentAgrees);
+  const blocked = !open || busy || razorpay !== "ready" || (teen && !parentAgrees);
 
   return (
     <main className="relative isolate min-h-dvh">
@@ -198,16 +198,25 @@ export function PayClient({
               title="Pro can't be bought in the Android app"
               text="If your account already has Pro, open Settings, then Subscription, and press Restore Purchases."
             />
-          ) : !open ? (
-            <Finished
-              title="Pro can't be bought yet"
-              text="We are still setting up payments. Everything free stays free, and nothing was charged."
-            />
           ) : (
             <>
               <h1 className="font-editorial text-4xl leading-tight text-[var(--text-primary)]">
-                Choose how you pay
+                {open ? "Choose how you pay" : `${appTitle} Pro`}
               </h1>
+
+              {!open && (
+                <p
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-2xl bg-[var(--accent-soft)] p-4 text-[15px] leading-relaxed text-[var(--text-primary)]"
+                >
+                  <CircleAlert className="mt-1 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                  <span>
+                    <strong>Pro can&apos;t be bought yet.</strong> We are still setting up
+                    payments, so nothing is charged. These are the plans you can choose from
+                    soon. Everything free stays free.
+                  </span>
+                </p>
+              )}
 
               <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
                 <legend className="sr-only">Billed monthly or billed yearly</legend>
@@ -233,12 +242,16 @@ export function PayClient({
               </fieldset>
 
               <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                You pay <strong className="text-[var(--text-primary)]">{price} today</strong>, and{" "}
+                You pay{" "}
+                <strong className="text-[var(--text-primary)]">
+                  {price} {open ? "today" : "when you start"}
+                </strong>
+                , and{" "}
                 {price} again every {per} until you cancel. You can cancel at any time in
                 Settings, and Pro stays on for the time you paid for.
               </p>
 
-              {teen && (
+              {teen && open && (
                 <label className="flex items-start gap-3 rounded-2xl bg-[var(--bg-subtle)] p-4 text-[15px] leading-relaxed text-[var(--text-primary)]">
                   <input
                     type="checkbox"
