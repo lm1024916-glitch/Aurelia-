@@ -2,9 +2,8 @@
  * Supabase wants proof that a person, not a robot, is signing in by email (hCaptcha).
  * The site key is public. Its secret half lives only in Supabase.
  */
-const SITE_KEY = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim() || "";
-
-export const HUMAN_CHECK_ON = Boolean(SITE_KEY);
+const SITE_KEY =
+  process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim() || "96a4bea8-d79e-490e-ba3e-af0c761cf690";
 
 /** Pages whose security header in next.config.ts lets hCaptcha load. */
 const ALLOWED_PAGES = ["/", "/auth"];
@@ -38,14 +37,13 @@ const giveUpAfter = (stillFine: () => boolean) =>
 /** Moving here from another page keeps that page's header, which blocks hCaptcha. */
 export function reloadIfHumanCheckIsBlocked() {
   const [loaded] = performance.getEntriesByType("navigation");
-  if (HUMAN_CHECK_ON && loaded && !ALLOWED_PAGES.includes(new URL(loaded.name).pathname)) {
+  if (loaded && !ALLOWED_PAGES.includes(new URL(loaded.name).pathname)) {
     window.location.reload();
   }
 }
 
 /** Loads hCaptcha ahead of time, so the button answers at once. Safe to call often. */
 export function prepareHumanCheck() {
-  if (!HUMAN_CHECK_ON) return null;
   if (ready) return ready;
 
   const script = document.createElement("script");
@@ -82,10 +80,8 @@ export function prepareHumanCheck() {
 }
 
 /** The proof for one request to Supabase. It works once, so ask again for every request. */
-export async function getHumanToken(): Promise<string | undefined> {
-  const prepared = await prepareHumanCheck();
-  if (!prepared) return undefined;
-  const { api, widget } = prepared;
+export async function getHumanToken(): Promise<string> {
+  const { api, widget } = await prepareHumanCheck();
   if (api.getResponse(widget)) api.reset(widget);
   puzzleOpen = false;
   // A puzzle may take a person a while. Without one, no answer means something blocks it.
@@ -108,8 +104,7 @@ export function humanCheckMessage(reason: unknown): string {
 
 /** Supabase's own words for a refused check mean nothing to a visitor. */
 export function emailSignInMessage(error: { code?: string; message: string }): string {
-  if (error.code !== "captcha_failed") return error.message;
-  return HUMAN_CHECK_ON
+  return error.code === "captcha_failed"
     ? "The check that you are a person did not go through. Please press the button again."
-    : "Signing in by email is paused right now. Please continue with Google, or try again later.";
+    : error.message;
 }

@@ -15,7 +15,6 @@ import {
   Under13Notice,
 } from "@/components/legal/AgeFields";
 import {
-  HUMAN_CHECK_ON,
   emailSignInMessage,
   getHumanToken,
   humanCheckMessage,
@@ -86,7 +85,7 @@ export function AuthClient({
   // Not before a new visitor has said they are 13 or older.
   const mayCheckHuman = mode === "login" || (ageGroup !== null && ageGroup !== "under_13");
   const warmUpHumanCheck = () => {
-    if (mayCheckHuman) prepareHumanCheck()?.catch(() => {});
+    if (mayCheckHuman) prepareHumanCheck().catch(() => {});
   };
 
   /** Null means the check failed and the page already says why. */
@@ -723,29 +722,27 @@ export function AuthClient({
                   </button>
                 </div>
               )}
-              {HUMAN_CHECK_ON && (
-                <p className="text-center text-xs text-[var(--text-secondary)]">
-                  This site is protected by hCaptcha and its{" "}
-                  <a
-                    href="https://www.hcaptcha.com/privacy"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline hover:text-[var(--text-primary)]"
-                  >
-                    Privacy Policy
-                  </a>{" "}
-                  and{" "}
-                  <a
-                    href="https://www.hcaptcha.com/terms"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline hover:text-[var(--text-primary)]"
-                  >
-                    Terms of Service
-                  </a>{" "}
-                  apply.
-                </p>
-              )}
+              <p className="text-center text-xs text-[var(--text-secondary)]">
+                This site is protected by hCaptcha and its{" "}
+                <a
+                  href="https://www.hcaptcha.com/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-[var(--text-primary)]"
+                >
+                  Privacy Policy
+                </a>{" "}
+                and{" "}
+                <a
+                  href="https://www.hcaptcha.com/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-[var(--text-primary)]"
+                >
+                  Terms of Service
+                </a>{" "}
+                apply.
+              </p>
             </div>
           )}
         </div>
