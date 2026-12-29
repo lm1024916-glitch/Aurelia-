@@ -14,6 +14,14 @@ import {
   ParentEmailField,
   Under13Notice,
 } from "@/components/legal/AgeFields";
+import {
+  HUMAN_CHECK_ON,
+  emailSignInMessage,
+  getHumanToken,
+  humanCheckMessage,
+  prepareHumanCheck,
+  reloadIfHumanCheckIsBlocked,
+} from "@/lib/humanCheck";
 import { MIN_PASSWORD_LENGTH, TERMS_VERSION } from "@/lib/legal";
 import type { AgeGroup, AppSettings } from "@/types/aurelia";
 
@@ -72,7 +80,25 @@ export function AuthClient({
         ua
       );
     setIsEmbeddedWebView(embedded);
+    reloadIfHumanCheckIsBlocked();
   }, []);
+
+  // Not before a new visitor has said they are 13 or older.
+  const mayCheckHuman = mode === "login" || (ageGroup !== null && ageGroup !== "under_13");
+  const warmUpHumanCheck = () => {
+    if (mayCheckHuman) prepareHumanCheck()?.catch(() => {});
+  };
+
+  /** Null means the check failed and the page already says why. */
+  const passHumanCheck = async () => {
+    try {
+      return { captchaToken: await getHumanToken() };
+    } catch (reason) {
+      setLoading(false);
+      setErrorMsg(humanCheckMessage(reason));
+      return null;
+    }
+  };
 
   const signupsBlocked =
     settings.waitlist_mode || !settings.feature_signups_enabled;
@@ -181,15 +207,18 @@ export function AuthClient({
       if (ageGroup === "under_13" || Object.values(next).some(Boolean)) return;
     }
     setLoading(true);
+    const human = await passHumanCheck();
+    if (!human) return;
 
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
+        options: human,
       });
       setLoading(false);
       if (error) {
-        setErrorMsg(error.message);
+        setErrorMsg(emailSignInMessage(error));
         return;
       }
       router.push(nextPath);
@@ -201,6 +230,7 @@ export function AuthClient({
       email: email.trim(),
       password,
       options: {
+        ...human,
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
         data: {
           full_name: fullName.trim(),
@@ -213,7 +243,7 @@ export function AuthClient({
 
     setLoading(false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(emailSignInMessage(error));
       return;
     }
 
@@ -246,15 +276,18 @@ export function AuthClient({
     }
     setLoading(true);
     if (!otpSent) {
+      const human = await passHumanCheck();
+      if (!human) return;
       const { error } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {
+          ...human,
           shouldCreateUser: !signupsBlocked,
         },
       });
       setLoading(false);
       if (error) {
-        setErrorMsg(error.message);
+        setErrorMsg(emailSignInMessage(error));
         return;
       }
       setOtpSent(true);
@@ -481,7 +514,7 @@ export function AuthClient({
               </div>
 
               {otpMode ? (
-                <form onSubmit={handleOtpAuth} className="space-y-4">
+                <form onSubmit={handleOtpAuth} onFocus={warmUpHumanCheck} className="space-y-4">
                   <label className="flex flex-col gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                     Email Address
                     <div className="relative">
@@ -539,7 +572,7 @@ export function AuthClient({
                   </button>
                 </form>
               ) : (
-              <form onSubmit={handleEmailAuth} className="space-y-4">
+              <form onSubmit={handleEmailAuth} onFocus={warmUpHumanCheck} className="space-y-4">
                 {mode === "signup" && (
                   <AgeQuestion
                     value={ageGroup}
@@ -671,12 +704,15 @@ export function AuthClient({
                         return;
                       }
                       setLoading(true);
+                      const human = await passHumanCheck();
+                      if (!human) return;
                       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+                        ...human,
                         redirectTo: `${window.location.origin}/auth/callback?next=/settings`,
                       });
                       setLoading(false);
                       if (error) {
-                        setErrorMsg(error.message);
+                        setErrorMsg(emailSignInMessage(error));
                         return;
                       }
                       setSuccessMsg("Password setup/reset email sent! Check your inbox.");
@@ -686,6 +722,29 @@ export function AuthClient({
                     Forgot password?
                   </button>
                 </div>
+              )}
+              {HUMAN_CHECK_ON && (
+                <p className="text-center text-xs text-[var(--text-secondary)]">
+                  This site is protected by hCaptcha and its{" "}
+                  <a
+                    href="https://www.hcaptcha.com/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-[var(--text-primary)]"
+                  >
+                    Privacy Policy
+                  </a>{" "}
+                  and{" "}
+                  <a
+                    href="https://www.hcaptcha.com/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-[var(--text-primary)]"
+                  >
+                    Terms of Service
+                  </a>{" "}
+                  apply.
+                </p>
               )}
             </div>
           )}
