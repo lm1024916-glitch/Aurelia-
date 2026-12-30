@@ -1,0 +1,40 @@
+# Aurelia on Fly.io, in Tokyo next to its Supabase database.
+# Publish with: npm run fly:deploy
+app = "aurelia-planner"
+primary_region = "nrt"
+kill_signal = "SIGTERM"
+
+# A new version starts next to the old one and takes over once it answers, so nobody sees a gap.
+[deploy]
+  strategy = "bluegreen"
+
+[build.args]
+  NEXT_PUBLIC_SUPABASE_URL = "https://jguettksbtovsdhkdtol.supabase.co"
+
+[env]
+  NEXT_PUBLIC_SITE_URL = "https://aurelia-planner.fly.dev"
+  # The machine has 512 MB, and pictures need room outside this limit.
+  NODE_OPTIONS = "--max-old-space-size=256"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Always awake: a visit in the moment the machine fell asleep once waited 25 seconds.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/manifest.webmanifest"
+    grace_period = "15s"
+    interval = "30s"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

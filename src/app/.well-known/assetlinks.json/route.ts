@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 /**
  * Digital Asset Links for Google Play Store Android App (`app.aurelia.shield`).
- * Populate `ANDROID_APP_SHA256_CERT_FINGERPRINTS` (comma-separated) in Vercel once
+ * Populate `ANDROID_APP_SHA256_CERT_FINGERPRINTS` (comma-separated) at the host once
  * Google Play Console generates your App Signing SHA-256 fingerprint.
  */
 export async function GET() {

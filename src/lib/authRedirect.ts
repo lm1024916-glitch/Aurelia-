@@ -51,19 +51,28 @@ function isTrustedForwardedHost(
     if (vh && bare === vh.trim().toLowerCase()) return true;
   }
 
-  const siteUrl = maybeProcess?.env?.NEXT_PUBLIC_SITE_URL?.trim();
-  if (siteUrl) {
-    try {
-      const siteHost = new URL(siteUrl).hostname.toLowerCase();
-      if (bare === siteHost) return true;
-    } catch {
-      // Ignore malformed env URL
-    }
-  }
   return false;
 }
 
+/** The one address this copy of Aurelia lives at, when NEXT_PUBLIC_SITE_URL names it. */
+function configuredSiteOrigin(): string | null {
+  const siteUrl = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process?.env?.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!siteUrl) return null;
+  try {
+    const { origin, protocol } = new URL(siteUrl);
+    return protocol === "https:" || protocol === "http:" ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function resolveSafeRequestOrigin(request: Request): string {
+  // A named address always wins: outside Vercel, visitors can fake every header read below.
+  const siteOrigin = configuredSiteOrigin();
+  if (siteOrigin) return siteOrigin;
+
   const { origin } = new URL(request.url);
   const hostHeader = request.headers.get("host");
   const forwardedHost = request.headers.get("x-forwarded-host");

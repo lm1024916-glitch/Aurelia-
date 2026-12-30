@@ -38,7 +38,7 @@ import com.google.android.material.button.MaterialButton
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val START_URL = "https://aurelia-zeta-six.vercel.app/today"
+        private const val START_URL = "https://${WebAppBridge.APP_HOST}/today"
         private val EXTERNAL_LINK_SCHEMES = setOf("https", "http", "mailto", "tel")
         const val ACTION_OPEN_PERMISSIONS = "app.aurelia.shield.ACTION_OPEN_PERMISSIONS"
         const val ACTION_OPEN_APP_PICKER = "app.aurelia.shield.ACTION_OPEN_APP_PICKER"
@@ -368,7 +368,7 @@ class MainActivity : AppCompatActivity() {
     private fun isAllowedInAppUrl(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return false
         val host = uri.host?.lowercase() ?: return false
-        if (scheme == "https" && host == "aurelia-zeta-six.vercel.app") return true
+        if (scheme == "https" && host == WebAppBridge.APP_HOST) return true
         if (scheme == "https" && host == "jguettksbtovsdhkdtol.supabase.co") return true
         return false
     }
