@@ -35,9 +35,14 @@ export const viewport: Viewport = {
   ],
 };
 
+/** Aurelia also answers at its earlier Vercel address; search engines should list this one. */
+const MAIN_ADDRESS = "https://aurelia-planner.fly.dev";
+
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();
   return {
+    metadataBase: new URL(MAIN_ADDRESS),
+    alternates: { canonical: "./" },
     title: `${settings.app_title} — Intentional Calendar & Focus`,
     description:
       "A calm, luxury-minimalist calendar, daily focus planner, rollover tracker, and Not-To-Do boundary workspace.",

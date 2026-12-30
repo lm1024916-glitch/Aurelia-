@@ -95,16 +95,19 @@ class WebAppBridge(
 
     @JavascriptInterface
     fun getAppVersion(): String {
-        return "1.0.0"
+        return "1.1.0"
     }
 
     companion object {
+        /** The only website this app opens and trusts. */
+        const val APP_HOST = "aurelia-planner.fly.dev"
+
         fun isTrustedAppUrl(rawUrl: String?): Boolean {
             if (rawUrl.isNullOrBlank()) return false
             val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
             val scheme = uri.scheme?.lowercase() ?: return false
             val host = uri.host?.lowercase() ?: return false
-            return scheme == "https" && host == "aurelia-zeta-six.vercel.app"
+            return scheme == "https" && host == APP_HOST
         }
     }
 }

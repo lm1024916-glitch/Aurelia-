@@ -1,5 +1,7 @@
 (() => {
   const TRUSTED_AURELIA_ORIGINS = new Set([
+    "https://aurelia-planner.fly.dev",
+    // The earlier address still works.
     "https://aurelia-zeta-six.vercel.app",
     "http://localhost:3000",
     "https://localhost:3000",
@@ -299,7 +301,7 @@
     }
 
     const aureliaLink = document.createElement("a");
-    aureliaLink.href = "https://aurelia-zeta-six.vercel.app/wellbeing";
+    aureliaLink.href = "https://aurelia-planner.fly.dev/wellbeing";
     aureliaLink.textContent = "Open Aurelia Shield";
     aureliaLink.style.cssText =
       "text-decoration:none;border:1px solid rgba(255,255,255,0.18);border-radius:14px;padding:11px 18px;background:transparent;color:#faf8f5;font-size:13px;font-weight:600;";

@@ -28,10 +28,6 @@ kill_signal = "SIGTERM"
     soft_limit = 50
     hard_limit = 100
 
-  # Keeps this copy out of search engines. Remove when it becomes the real site.
-  [http_service.http_options.response.headers]
-    X-Robots-Tag = "noindex"
-
   [[http_service.checks]]
     method = "GET"
     path = "/manifest.webmanifest"

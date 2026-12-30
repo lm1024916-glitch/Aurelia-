@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Aurelia Distraction Shield Companion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Origin-verified browser companion that syncs Aurelia Targeted Blocking rules and Timed Strict Locks in real time.",
   "permissions": ["storage"],
   "host_permissions": [
+    "https://aurelia-planner.fly.dev/*",
     "https://aurelia-zeta-six.vercel.app/*",
     "http://localhost:3000/*",
     "https://localhost:3000/*"

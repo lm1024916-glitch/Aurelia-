@@ -37,9 +37,9 @@ Never commit a `.jks` signing key to a public repository. Keep it private:
    - **App Icon (512x512 PNG):** Included at `android-app/play-store-assets/icon-512.png`.
    - Upload at least 2 phone screenshots of Aurelia + 1 Feature Graphic (`1024x500 PNG`).
 2. **Privacy Policy & Account Deletion URLs (Live & Ready):**
-   - **Privacy Policy URL:** `https://aurelia-zeta-six.vercel.app/privacy`
-   - **Terms of Service URL:** `https://aurelia-zeta-six.vercel.app/terms`
-   - **Account & Data Deletion URL:** `https://aurelia-zeta-six.vercel.app/delete-account`
+   - **Privacy Policy URL:** `https://aurelia-planner.fly.dev/privacy`
+   - **Terms of Service URL:** `https://aurelia-planner.fly.dev/terms`
+   - **Account & Data Deletion URL:** `https://aurelia-planner.fly.dev/delete-account`
      *(Self-service account deletion is live inside the app under `Settings -> Delete Account` via `DELETE /api/account`.)*
 3. **App Access (For Google Play Reviewers):**
    - Create a reviewer demo account (with Pro access enabled in your Admin Console) and enter its Email & Password under **Policy -> App content -> App access** so Play reviewers can log in inside the app without hitting Google OAuth in WebView.
@@ -53,4 +53,4 @@ Never commit a `.jks` signing key to a public repository. Keep it private:
    - **Usage Access (`PACKAGE_USAGE_STATS`) & Overlay (`SYSTEM_ALERT_WINDOW`):**
      - Declared transparently in `PermissionsActivity` and Privacy Policy.
 5. **Digital Asset Links (Optional after upload):**
-   - Once Play Console -> **App integrity** shows your **App signing key certificate SHA-256**, add `ANDROID_APP_SHA256_CERT_FINGERPRINTS` to Vercel Environment Variables so `https://aurelia-zeta-six.vercel.app/.well-known/assetlinks.json` activates automatically.
+   - Once Play Console -> **App integrity** shows your **App signing key certificate SHA-256**, add `ANDROID_APP_SHA256_CERT_FINGERPRINTS` to the Secrets page of `aurelia-planner` at Fly.io so `https://aurelia-planner.fly.dev/.well-known/assetlinks.json` activates automatically.
