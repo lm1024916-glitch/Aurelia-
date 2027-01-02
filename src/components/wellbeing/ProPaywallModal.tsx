@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { setMainAssistant } from "@/components/assistant/useMainAssistant";
-import { ProPlanCards } from "@/components/billing/ProPlanCards";
+import { BlockingNote, ProPlanCards } from "@/components/billing/ProPlanCards";
 import { useAurelia } from "@/components/providers/AureliaProvider";
 import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
 import { WELLBEING_PRO_FEATURES } from "@/lib/wellbeing/plans";
@@ -176,6 +176,9 @@ export function ProPaywallModal({
                     </Link>
                     .
                   </p>
+                  <div className="mt-3">
+                    <BlockingNote app={settings.app_title} />
+                  </div>
                 </>
               )}
             </div>

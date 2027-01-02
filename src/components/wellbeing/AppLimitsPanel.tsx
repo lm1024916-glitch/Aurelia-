@@ -79,8 +79,8 @@ export function AppLimitsPanel() {
               </span>
             </div>
             <p className="text-xs text-[var(--text-secondary)]">
-              Cap daily time per app, set quiet cooldown windows, and monitor
-              daily budgets in real time.
+              Give each app a daily time budget and note the minutes you use. A
+              limit does not close the app.
             </p>
           </div>
         </div>

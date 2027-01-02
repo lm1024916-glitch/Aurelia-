@@ -21,7 +21,7 @@ export const WELLBEING_PRO_FEATURES: WellbeingProFeatureMeta[] = [
     key: "targeted_blocking",
     title: "Targeted Feed Blocking",
     description:
-      "Block short-form feeds like Instagram Reels & YouTube Shorts while keeping DMs, Search, and standard videos usable.",
+      "Block short-form feeds like Instagram Reels & YouTube Shorts while keeping DMs, Search, and standard videos usable. Needs the Android app or the computer add-on.",
     highlight: "Feed-only shielding",
   },
   {
@@ -33,9 +33,9 @@ export const WELLBEING_PRO_FEATURES: WellbeingProFeatureMeta[] = [
   },
   {
     key: "app_limits",
-    title: "App Limits & Schedules",
+    title: "App Limits",
     description:
-      "Set daily time budgets and active lockout schedules for distracting apps with live budget meters.",
+      "Give each distracting app a daily time budget, note the minutes you use, and see how much is left.",
     highlight: "Smart daily caps",
   },
   {
@@ -49,7 +49,7 @@ export const WELLBEING_PRO_FEATURES: WellbeingProFeatureMeta[] = [
     key: "usage_insights",
     title: "Detailed Usage Insights",
     description:
-      "Daily & weekly charts tracking screen time, estimated hours saved by shields, session history, and top distracting apps.",
+      "Daily & weekly charts of your focus sessions, the minutes you note for each app, and the time you saved.",
     highlight: "Daily & weekly trends",
   },
 ];

@@ -24,6 +24,18 @@ export function PlanPrice({ cycle }: { cycle: BillingCycle }) {
   );
 }
 
+/** What people must know before they pay. Keep it true: change it when the apps are in a store. */
+export function BlockingNote({ app }: { app: string }) {
+  return (
+    <p className="rounded-2xl bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-primary)]">
+      <strong>Before you buy:</strong> blocking feeds and apps needs the {app} Android app,
+      or our add-on for Chrome or Edge on a computer. Neither is in an app store yet, and
+      nothing is blocked on an iPhone. App limits and insights use the minutes you write
+      down yourself.
+    </p>
+  );
+}
+
 /**
  * The two ways to pay for Pro, side by side. Plain links on purpose: /pay has its
  * own safety header for Razorpay, and that only counts when the page loads fresh.
