@@ -76,7 +76,7 @@ export function WellbeingTiles({ inPage = false }: { inPage?: boolean }) {
       icon: BarChart3,
       color: "--leaf",
       title: "Insights",
-      value: savedToday > 0 ? `${formatMinutes(savedToday)} saved today` : "Screen time trends",
+      value: savedToday > 0 ? `${formatMinutes(savedToday)} saved today` : "Focus and app minutes",
     },
   ];
 

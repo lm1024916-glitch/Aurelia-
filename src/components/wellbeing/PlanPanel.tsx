@@ -159,7 +159,7 @@ export function PlanPanel({ onLeave }: { onLeave: () => void }) {
           <button
             type="button"
             onClick={() => setAsking(true)}
-            className="min-h-12 w-full rounded-full px-5 text-sm font-bold text-[var(--text-secondary)] underline-offset-4 hover:underline"
+            className={`${BUTTON} ${PLAIN}`}
           >
             Cancel Pro
           </button>

@@ -66,8 +66,8 @@ export function UsageInsightsDashboard() {
               </span>
             </div>
             <p className="text-xs text-[var(--text-secondary)]">
-              Track screen time, reclaimed hours, strict focus streaks, and
-              most-used distracting apps.
+              Your focus sessions, the minutes you noted for each app, and the
+              time you saved.
             </p>
           </div>
         </div>

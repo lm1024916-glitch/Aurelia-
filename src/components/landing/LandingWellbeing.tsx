@@ -15,8 +15,8 @@ const SHIELDS = [
 const TOOLS = [
   { icon: Shield, color: "--bloom-1", title: "Feed blocking", desc: "Hide the endless feeds and keep the useful parts of each app." },
   { icon: Timer, color: "--bloom-2", title: "Strict focus timer", desc: "Pomodoro or deep work that holds until the countdown is done." },
-  { icon: Hourglass, color: "--petal-3", title: "Daily app limits", desc: "Give each app a time budget and a schedule." },
-  { icon: BarChart3, color: "--leaf", title: "Usage insights", desc: "See your screen time and the hours your shields saved." },
+  { icon: Hourglass, color: "--petal-3", title: "Daily app limits", desc: "Give each app a time budget and note the minutes you use." },
+  { icon: BarChart3, color: "--leaf", title: "Usage insights", desc: "See your focus time and the minutes you noted, day by day." },
 ];
 
 export function LandingWellbeing({ appTitle }: { appTitle: string }) {

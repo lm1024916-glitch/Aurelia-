@@ -21,7 +21,7 @@ import {
 import { ForestTreeArtwork } from "@/components/forest/ForestTreeArtwork";
 import { LandingWellbeing } from "@/components/landing/LandingWellbeing";
 import { LandingHero } from "@/components/landing/LandingHero";
-import { ProPlanCards } from "@/components/billing/ProPlanCards";
+import { BlockingNote, ProPlanCards } from "@/components/billing/ProPlanCards";
 import { BrandMark } from "@/components/scenery/BrandMark";
 import { TRADEMARK_NOTICE } from "@/components/legal/LegalPage";
 import { LivingScene, type SceneProp } from "@/components/scenery/LivingScene";
@@ -851,6 +851,9 @@ export function LandingShowcase({ settings }: { settings: AppSettings }) {
               <p className="mt-3 text-sm text-[var(--text-secondary)]">
                 Renews by itself until you cancel. Cancel any time in Settings.
               </p>
+              <div className="mt-4">
+                <BlockingNote app={settings.app_title} />
+              </div>
 
               <ul className="mt-6 grid gap-x-6 gap-y-3 text-[15px] text-[var(--text-secondary)] sm:grid-cols-2">
                 {[

@@ -35,6 +35,9 @@ export function LegalPage({
             <Link href="/terms" className="inline-flex min-h-11 items-center hover:underline">
               Terms
             </Link>
+            <Link href="/contact" className="inline-flex min-h-11 items-center hover:underline">
+              Contact
+            </Link>
             <Link href="/delete-account" className="inline-flex min-h-11 items-center hover:underline">
               Delete Account
             </Link>

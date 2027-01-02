@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { ArrowLeft, Check, CircleAlert, CreditCard, RefreshCw, Smartphone } from "lucide-react";
-import { PlanPrice } from "@/components/billing/ProPlanCards";
+import { BlockingNote, PlanPrice } from "@/components/billing/ProPlanCards";
 import { LivingScene } from "@/components/scenery/LivingScene";
 import { CYCLES, PRO_PRICES, type BillingCycle } from "@/lib/pricing";
 import { getNativeBridge } from "@/lib/wellbeing/nativeBridge";
@@ -250,6 +250,7 @@ export function PayClient({
                 {price} again every {per} until you cancel. You can cancel at any time in
                 Settings, and Pro stays on for the time you paid for.
               </p>
+              <BlockingNote app={appTitle} />
 
               {teen && open && (
                 <label className="flex items-start gap-3 rounded-2xl bg-[var(--bg-subtle)] p-4 text-[15px] leading-relaxed text-[var(--text-primary)]">
@@ -318,10 +319,14 @@ export function PayClient({
                   details. See the{" "}
                   <Link href="/terms#billing" className="font-semibold underline">
                     Terms
-                  </Link>{" "}
-                  and{" "}
+                  </Link>
+                  ,{" "}
                   <Link href="/refunds" className="font-semibold underline">
                     refunds
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/contact" className="font-semibold underline">
+                    contact and complaints
                   </Link>
                   .
                 </p>

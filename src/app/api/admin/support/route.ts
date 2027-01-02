@@ -43,7 +43,7 @@ export async function GET() {
       { id: "email", done: isMailConfigured(), name: "SMTP_USER and SMTP_PASS", label: "Emails to parents, users and you" },
       { id: "razorpay", done: realKey && isRazorpayWebhookConfigured(), name: "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET", label: isRazorpayConfigured() && isRazorpayTestMode() ? "Pro payments (test key now: only you can open the payment page)" : "Pro payments" },
       { id: "sales", done: !realKey || canBuyPro(false), name: "RAZORPAY_LIVE_PAYMENTS, with the value on", label: "Real payments (off now: nobody can buy Pro)" },
-      { id: "legal", done: Boolean(operator.name && operator.address && operator.governingLaw), name: "LEGAL_OPERATOR_NAME, LEGAL_OPERATOR_ADDRESS and LEGAL_GOVERNING_LAW", label: "Your details in the Privacy Policy and Terms" },
+      { id: "legal", done: Object.values(operator).every(Boolean), name: "LEGAL_OPERATOR_NAME, LEGAL_OPERATOR_ADDRESS, LEGAL_OPERATOR_PHONE, LEGAL_GRIEVANCE_OFFICER and LEGAL_GOVERNING_LAW", label: "Your business details on the contact page, in the Privacy Policy and in the Terms" },
       { id: "inbox", done: ctx.settings.support_email !== DEFAULT_SUPPORT_EMAIL, name: "Support Contact Email, below", label: "A support address that you can open" },
     ],
   });

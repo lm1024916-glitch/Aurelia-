@@ -438,7 +438,7 @@ export const TOPICS: Topic[] = [
       "change an app limit",
       "only 1 hour of youtube a day",
     ],
-    answer: "App limits and usage insights are part of Pro. In Digital Wellbeing, open App limits, press Add App Limit, and enter the app, the minutes a day and the hours.",
+    answer: "App limits and usage insights are part of Pro. In Digital Wellbeing, open App limits, press Add App Limit, and enter the app, the minutes a day and the hours. You add the minutes you used yourself: {app} does not measure your screen time, and a limit does not close the app.",
     link: { label: "Open Digital Wellbeing", href: "/wellbeing" },
   },
   {
